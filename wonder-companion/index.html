@@ -133,8 +133,9 @@
   }
   One rule: everything is teacher-only (an Editor or the owner). Every tablet, a child's or the teacher's, is signed in with the teacher's own claude.ai account, so children have no accounts.
   The browser keeps one thing about whose tablet it is: localStorage "wonder-tablet" is {"kind":"child","cid":"<child id>"} or {"kind":"teacher"}. With neither, or with a child id that is not in children, the page says "Ask your teacher to set up this tablet".
-  Paths: children/<cid> (the child's profile); shelves/<cid>/books/<bookId> (the child's books); flags/<cid>/items/<id> and a summary at flags/<cid>; reviews/<cid>/items/<id> and a summary at reviews/<cid>; staff/settings; staffnotes/<cid>__<id>.
+  Paths: children/<cid> (the child's profile; ids are "c_" and 4 to 40 letters or digits); shelves/<cid>/books/<bookId> (the child's books); flags/<cid>/items/<id> and a summary at flags/<cid>; reviews/<cid>/items/<id> and a summary at reviews/<cid>; staff/settings (the school's settings, the DSL, and the teacher PIN as a salted SHA-256 hash); staffnotes/<cid>__<id>.
   A child's tablet writes a new book to reviews/<cid>/items/<bookId>; a teacher approves or sends it back from the inbox, and the child's page then moves an approved book onto their shelf.
+  The teacher PIN is a gate in the page (press and hold the child's name for 3 seconds, then the PIN): it keeps set-up and tablet assignment away from children, but the account behind the page is the teacher's. The PIN is never stored; only its salted hash is, and 5 wrong tries lock the box for 5 minutes (counter in localStorage "wonder-pin-tries").
   Because the page on a child's tablet runs with the teacher's account, the rules cannot tell a child's page from the teacher's: nothing in the page lets a child reach a teacher screen, but this is a limit of the prototype and not a lock. -->
 <style>
 /* An animated storybook. Ask -> Teacher check -> Read the book -> Reflect -> Family note.
@@ -364,6 +365,37 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .flag-detail { display: flex; flex-direction: column; gap: 8px; }
 .flag-detail input[type="text"], .setup input[type="text"], .book-row input[type="text"] { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 12px; padding: 8px 12px; min-width: 0; flex: 1 1 220px; }
 .setup { border-top: 1px dashed var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+/* set-up (teachers only), the PIN box and the tablet checks */
+.hello[data-hold] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; border-radius: 8px; width: fit-content; max-width: 100%; }
+.hello[data-hold]:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.part { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; background: var(--paper); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sitem { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sitem > .row:first-child h4, .sitem h4 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1rem; }
+.tick { color: var(--teal-text); font-weight: 700; }
+.setup-in { font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 8px 12px; min-width: 0; flex: 1 1 200px; }
+.setup-in:focus { outline: none; border-color: var(--teal); }
+.part > .setup-in { flex: none; width: 100%; box-sizing: border-box; }
+.part select { font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; min-height: 40px; max-width: 100%; }
+.kidrow { overflow-wrap: anywhere; }
+.topics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 14px; }
+.topics label, .locked-row { display: flex; gap: 8px; align-items: flex-start; }
+.locked-row { background: var(--gold-soft); border-radius: 12px; padding: 8px 12px; }
+.kidrows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.kidrow { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; background: var(--card); }
+.kidrow select { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; min-height: 40px; }
+.pinback { position: fixed; inset: 0; z-index: 40; background: rgba(20,30,60,.5); display: grid; place-items: center; padding: 14px; }
+.pinbox { background: var(--card); border: 2px solid var(--teal); border-radius: 20px; padding: 18px 20px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 40px -18px rgba(20,30,60,.7); }
+.pinbox input { font: inherit; font-size: 1.5rem; letter-spacing: .35em; text-align: center; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
+.pinbox input:focus { outline: none; border-color: var(--teal); }
+.pinbox input:disabled { opacity: .5; }
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.checks li { display: flex; gap: 12px; align-items: flex-start; }
+.mark { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; flex: none; border-radius: 50%; font-weight: 700; background: var(--line); color: var(--ink); }
+.mark.ok { background: var(--teal-btn); color: var(--on-teal); }
+.mark.bad { background: var(--urgent-bg); color: var(--on-urgent); }
+.picks { display: flex; flex-direction: column; gap: 8px; }
+.picks h3 { font-size: 1rem; }
 
 /* picture life: gentle loops. They stop under reduced motion. */
 svg.scene .amb { transform-box: fill-box; }
@@ -2265,8 +2297,8 @@ const pendRead = () => {
   } catch { return memPend.slice(); }
 };
 const pendWrite = (a) => { memPend = a.slice(-20); try { if (memPend.length) localStorage.setItem(PEND_KEY, JSON.stringify(memPend)); else localStorage.removeItem(PEND_KEY); } catch {} };
-const queueAlert = (tier, category) => { const e = { tier, category, createdAt: Date.now(), uid: Store.cid }; pendWrite([...pendRead(), e]); return e; };
-const unqueueAlert = (e) => pendWrite(pendRead().filter((x) => !(x.createdAt === e.createdAt && x.uid === e.uid)));
+const queueAlert = (tier, category) => { if (!Store.cid) return null; const e = { tier, category, createdAt: Date.now(), uid: Store.cid }; pendWrite([...pendRead(), e]); return e; }; /* with no id nothing could ever send it, so nothing is kept */
+const unqueueAlert = (e) => { if (e) pendWrite(pendRead().filter((x) => !(x.createdAt === e.createdAt && x.uid === e.uid))); };
 async function summarise(cid) { /* the one summary document per child that the inbox lists */
   let rows;
   try { const snap = await dbCap.collection(`flags/${cid}/items`).get(); rows = snap.docs.map((d) => d.data()).filter((v) => v && typeof v === "object" && v.tier !== "test"); } catch { return false; }
@@ -2354,6 +2386,7 @@ const capsReady = (async () => {
 /* ---------- whose tablet this is, and the school's records ---------- */
 /* Every tablet is signed in with the teacher's own account. The browser remembers only which child (or the teacher) the tablet is for. */
 const TABLET_KEY = "wonder-tablet";
+const CID_RE = /^c_[A-Za-z0-9]{4,40}$/; /* the ids addChildren makes: "c_" and 4 to 40 letters or digits. Anything else is not a child of this school. */
 const Tablet = {
   get() { /* exactly {"kind":"teacher"} or {"kind":"child","cid":"<id>"}; anything else is "not set up" */
     try {
@@ -2361,7 +2394,7 @@ const Tablet = {
       const v = JSON.parse(t); if (!v || typeof v !== "object" || Array.isArray(v)) return null;
       const keys = Object.keys(v);
       if (v.kind === "teacher" && keys.length === 1) return { kind: "teacher" };
-      if (v.kind === "child" && keys.length === 2 && typeof v.cid === "string" && v.cid.trim()) return { kind: "child", cid: v.cid };
+      if (v.kind === "child" && keys.length === 2 && typeof v.cid === "string" && CID_RE.test(v.cid)) return { kind: "child", cid: v.cid };
       return null;
     } catch { return null; }
   },
@@ -2373,7 +2406,7 @@ const DEFAULT_SETTINGS = {
   dslName: "", dslContact: "", pinHash: "", pinSalt: "",
   topics: Object.fromEntries(TOPIC_IDS.map((t) => [t, true])),
   childline: { mode: "older", approvedBy: null, approvedAt: null },
-  yearEnd: "08-31", lastSweep: null
+  yearEnd: "08-31", lastSweep: null, topicsOkAt: null, yearEndOkAt: null /* when a teacher pressed "Looks good" on the topics and on the year end */
 };
 function readSettings(v) { /* what is stored is trusted for nothing: every field falls back to its default */
   const d = DEFAULT_SETTINGS, o = v && typeof v === "object" && !Array.isArray(v) ? v : {}, t = o.topics && typeof o.topics === "object" && !Array.isArray(o.topics) ? o.topics : {}, c = o.childline && typeof o.childline === "object" && !Array.isArray(o.childline) ? o.childline : {};
@@ -2382,7 +2415,7 @@ function readSettings(v) { /* what is stored is trusted for nothing: every field
     dslName: strOf(o.dslName, "", 120), dslContact: strOf(o.dslContact, "", 160), pinHash: strOf(o.pinHash, "", 200), pinSalt: strOf(o.pinSalt, "", 200),
     topics: Object.fromEntries(TOPIC_IDS.map((k) => [k, own(t, k) && typeof t[k] === "boolean" ? t[k] : d.topics[k]])),
     childline: { mode: ["older", "all", "none"].includes(c.mode) ? c.mode : d.childline.mode, approvedBy: strOf(c.approvedBy, "", 120) || null, approvedAt: num(c.approvedAt) },
-    yearEnd: typeof o.yearEnd === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(o.yearEnd) ? o.yearEnd : d.yearEnd, lastSweep: num(o.lastSweep)
+    yearEnd: typeof o.yearEnd === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(o.yearEnd) ? o.yearEnd : d.yearEnd, lastSweep: num(o.lastSweep), topicsOkAt: num(o.topicsOkAt), yearEndOkAt: num(o.yearEndOkAt)
   };
 }
 function readChild(cid, v) {
@@ -2392,16 +2425,18 @@ function readChild(cid, v) {
     pronoun: ["he", "she", "they"].includes(v.pronoun) ? v.pronoun : "they", status: v.status === "left" ? "left" : "active", createdAt: Number(v.createdAt) || 0 };
 }
 const School = {
-  children: new Map(), settings: readSettings(null), loaded: false,
+  /* ok: the last read of children worked (so "this child is not here" can be believed). loaded: it has worked at least once. tried: a read has finished, well or badly. settingsOk: the last read of staff/settings worked. */
+  children: new Map(), settings: readSettings(null), loaded: false, ok: false, tried: false, settingsOk: false,
   /* read the children and the school's settings (teacher-only). A missing or unreadable record leaves the defaults; the promise never rejects. */
   async load() {
-    if (!dbCap) return;
+    if (!dbCap) { this.ok = false; this.settingsOk = false; this.tried = true; return; }
     try {
       const snap = await dbCap.collection("children").get(), next = new Map();
       for (const d of snap.docs) { const c = readChild(d.id, d.data()); if (c) next.set(d.id, c); }
-      this.children = next; this.loaded = true;
-    } catch {}
-    try { const st = await dbCap.doc("staff/settings").get(); this.settings = readSettings(st.exists ? st.data() : null); } catch { this.settings = readSettings(null); }
+      this.children = next; this.loaded = true; this.ok = true;
+    } catch { this.ok = false; } /* a read that failed says nothing about whether a child is there */
+    try { const st = await dbCap.doc("staff/settings").get(); this.settings = readSettings(st.exists ? st.data() : null); this.settingsOk = true; } catch { this.settings = readSettings(null); this.settingsOk = false; }
+    this.tried = true;
   },
   /* the child this tablet belongs to: null for the teacher's tablet, an unknown id, or a child who has left */
   child() { const t = Tablet.get(); const c = t && t.kind === "child" ? this.children.get(t.cid) : null; return c && c.status === "active" ? c : null; }
@@ -2409,14 +2444,15 @@ const School = {
 
 /* ---------- the bookshelf: the child's own shelf in teacher-only storage ---------- */
 const Store = {
-  /* role: loading (not known yet), child (a set-up child's tablet), teacher (the teacher's tablet), unset (nobody has set this tablet up, or the viewer is not a teacher) */
-  role: "loading", uid: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
+  /* role: loading (not known yet), child (a set-up child's tablet), teacher (the teacher's tablet), unreachable (a child's tablet whose records could not be read: that says nothing about the child), unset (nobody has set this tablet up, the child is not in the school, or the viewer is not a teacher) */
+  role: "loading", uid: null, canEdit: null, gen: 0, retrying: false, retryTimer: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
   listeners: new Set(),
   /* the id that alerts, books to check and questions to read are filed under: the child's id on a child's tablet (the teacher's account id on the teacher's own tablet) */
   get cid() {
     if (!dbCap) return null;
     if (this.role === "teacher") return this.uid || null;
-    const t = this.role === "child" || this.role === "loading" ? Tablet.get() : null;
+    if (this.canEdit === false) return null; /* this viewer cannot write: nothing can be filed, so nothing may be queued either */
+    const t = Tablet.get(); /* a valid child's id is the id for a question even if the child later turns out to be unknown or to have left: a teacher then sees "Pupil <code>. Name not available" and still reads it */
     return t && t.kind === "child" ? t.cid : null;
   },
   changed() { this.listeners.forEach((f) => { try { f(); } catch {} }); },
@@ -2424,21 +2460,47 @@ const Store = {
     await capsReady;
     let canEdit = false;
     if (dbCap && userCap) { try { this.uid = await userCap.id(); canEdit = !!this.uid && !!(await userCap.canEdit()); } catch { this.uid = null; canEdit = false; } }
+    this.canEdit = canEdit;
     const tab = Tablet.get();
-    if (!canEdit || !tab) { this.role = "unset"; this.note = ""; this.changed(); return; } /* no teacher account on this tablet, or nobody has set it up: nothing is read or written */
+    if (!canEdit) { this.role = "unset"; this.note = ""; this.changed(); return; } /* no teacher account on this tablet: nothing is read or written */
+    if (!tab) { this.role = "unset"; this.note = ""; this.changed(); School.load().then(() => this.changed()); return; } /* nobody has set this tablet up: read the class list so a teacher can (the PIN comes first) */
     if (tab.kind === "teacher") { this.role = "teacher"; this.note = ""; this.changed(); School.load().then(() => this.changed()); flushPending().catch(() => {}); return; }
     this.role = "loading"; this.loading = true; this.changed();
-    const lp = School.load(); let timer;
+    const gen = this.gen, lp = School.load(); let timer;
     const first = await Promise.race([lp.then(() => "ok"), new Promise((r) => { timer = setTimeout(() => r("timeout"), HASHFAST() ? 2500 : 10000); })]); clearTimeout(timer);
-    if (first === "timeout") { this.loading = false; this.note = "Your saved books can’t be reached yet, so you may only see the sample book."; this.changed(); lp.then(() => this.settle()); return; } /* a late answer settles it, as for the shelf below */
+    if (first === "timeout") { this.loading = false; this.note = "Your saved books can’t be reached yet, so you may only see the sample book."; this.changed(); lp.then(() => { if (gen === this.gen) this.settle(); }); return; } /* a late answer settles it, as for the shelf below */
     await this.settle();
   },
-  async settle() { /* the school's records are in: is this tablet a set-up child's? */
+  async settle() { /* the school's records are in (or could not be read): is this tablet a set-up child's? */
     const c = School.child();
-    if (!c) { this.role = "unset"; this.loading = false; this.note = ""; this.changed(); return; }
+    if (!c) {
+      this.loading = false; this.note = "";
+      if (!School.ok && Tablet.get()?.kind === "child") { this.role = "unreachable"; this.changed(); this.scheduleRetry(); return; } /* the read failed: that is not "this child is not in the school" */
+      this.role = "unset"; this.changed(); return;
+    }
+    clearTimeout(this.retryTimer);
     this.role = "child"; this.note = "Saved to your bookshelf"; this.changed();
     await this.loadShelf();
     this.refreshFlags(true).catch(() => {}); this.refreshReviews(true).catch(() => {}); flushPending().catch(() => {});
+  },
+  scheduleRetry() { clearTimeout(this.retryTimer); this.retryTimer = setTimeout(() => this.retry(), HASHFAST() ? 3000 : 20000); },
+  async retry() { /* read the school's records again (the "Try again" button, and by itself every 20 seconds while they cannot be read) */
+    if (this.retrying) return;
+    this.retrying = true; clearTimeout(this.retryTimer); const gen = this.gen;
+    try { await School.load(); } finally { this.retrying = false; }
+    if (gen !== this.gen) return;
+    if (this.role === "unreachable") await this.settle(); else this.changed();
+  },
+  /* the tablet was set up (or set up again) just now: forget everything about the old owner and start again from wonder-tablet. The caller has saved any pending writes first. */
+  async switchTablet() {
+    this.gen++; clearTimeout(this.retryTimer);
+    for (const t of this.timers.values()) clearTimeout(t);
+    this.docs = new Map(); this.src = new Map(); this.lastWrite = new Map(); this.queued = new Map(); this.pending = new Map(); this.inflight = new Map(); this.lastAt = new Map(); this.timers = new Map(); this.force = new Set();
+    this.flags = new Map(); this.reviews = new Map(); this.flagsAt = 0; this.reviewsAt = 0; this.flagBusy = false; this.reviewBusy = false;
+    this.role = "loading"; this.loading = false; this.note = "";
+    Teacher.is = false; clearInterval(Teacher.timer); Teacher.open = 0; Teacher.books = []; Teacher.questions = []; Teacher.held = []; Teacher.urgent = false;
+    this.ready = this.init(); this.ready.then(teacherInit).catch(() => {});
+    await this.ready.catch(() => {});
   },
   noteFlag(id) { this.flags.set(id, { id, status: "new", hasBook: false, delivered: false }); this.changed(); },
   /* the child's own flags: only their status is kept in memory, never the words. A released gentle book is copied onto the shelf. */
@@ -2646,19 +2708,41 @@ function micBtn(target) {
 const SET_UP_MSG = "Ask your teacher to set up this tablet";
 let askRole = null; /* the tablet's role when the Ask screen was last drawn */
 /* a tablet nobody has set up (or one whose viewer is not a teacher): no question box, no saved books, only the sample book */
+let unsetSigNow = "";
+const unsetSig = () => [Store.role, Store.canEdit, School.ok, School.tried, School.settingsOk, [...School.children.values()].map((c) => c.cid + c.name + c.status + c.cls).join("|")].join("~"); /* what the teacher's part of this screen shows */
 function renderUnset() {
+  unsetSigNow = unsetSig();
   const shelfBox = el("div", { class: "shelf", id: "shelfBox" });
   setPanel(
     el("div", { class: "eyebrow", text: "Wonder time" }),
     el("h1", { id: "setUpH", text: SET_UP_MSG }),
     el("p", { class: "lead", text: "This tablet doesn’t know who it belongs to yet. Your teacher sets it up once. Until then you can read the sample book below." }),
+    Store.canEdit ? tabletPicker({ pinChecked: false }) : null, /* only a tablet signed in with a teacher's account can be set up, and then only with the PIN */
+    el("section", { "aria-labelledby": "shelfh", class: "shelfsec" }, el("div", { class: "shelf-head" }, el("h2", { id: "shelfh", text: "Sample book" })), shelfBox));
+  refreshShelf();
+}
+/* a child's tablet whose records cannot be read: not "this child isn't here", only "not just now". It tries again by itself. */
+function renderUnreachable() {
+  const shelfBox = el("div", { class: "shelf", id: "shelfBox" });
+  const msg = el("p", { class: "status", id: "retryMsg", role: "status" });
+  const go = el("button", { class: "btn", type: "button", id: "retryBtn", text: "Try again", onclick: async () => {
+    go.disabled = true; msg.textContent = "Trying…";
+    await Store.retry();
+    go.disabled = false; if (Store.role === "unreachable") msg.textContent = "Still can’t reach them. This page keeps trying.";
+  } });
+  setPanel(
+    el("div", { class: "eyebrow", text: "Wonder time" }),
+    el("h1", { id: "offlineH", text: "Can't reach the school's records just now" }),
+    el("p", { class: "lead", text: "This page keeps trying by itself. If it takes a long time, ask your teacher or a grown-up to help. You can read the sample book below." }),
+    el("div", { class: "row" }, go), msg,
     el("section", { "aria-labelledby": "shelfh", class: "shelfsec" }, el("div", { class: "shelf-head" }, el("h2", { id: "shelfh", text: "Sample book" })), shelfBox));
   refreshShelf();
 }
 function renderAsk(prefill) {
   setStep("ask");
   askRole = Store.role;
-  if (Store.role === "unset") { renderUnset(); return; }
+  if (!Tablet.get() || Store.role === "unset") { renderUnset(); return; } /* a missing or invalid wonder-tablet is known at once: never a question box, not even in the first moments */
+  if (Store.role === "unreachable") { renderUnreachable(); return; }
   const ta = el("textarea", { id: "q", rows: "2", maxlength: "500", placeholder: "I wonder…", "aria-label": "Your question" });
   ta.value = prefill ?? state.question;
   const status = el("p", { class: "status", id: "askStatus" });
@@ -2671,7 +2755,7 @@ function renderAsk(prefill) {
   const shelfNote = el("p", { class: "savednote", id: "shelfNote", "aria-live": "polite" });
   setPanel(
     el("div", { class: "eyebrow", text: "Wonder time" }),
-    Store.role === "child" && School.child() ? el("p", { class: "hello", id: "hello", text: `Hello, ${School.child().name}` }) : null,
+    Store.role === "child" && School.child() ? helloLine(School.child().name) : null,
     el("h1", { text: "What are you wondering about?" }),
     el("p", { class: "lead", text: "Ask anything. Pip will write you a picture book that answers it, with a story, three lessons and pictures that move." }),
     el("div", { class: "ask-box" }, ta, micBtn(ta)),
@@ -2690,7 +2774,12 @@ function renderAsk(prefill) {
   );
   refreshShelf(); renderBanners(); Store.refreshFlags(); Store.refreshReviews(); /* both are read at most every 20 seconds */
 }
-Store.listeners.add(() => { if (state.step !== "ask") return; if (askRole !== Store.role && ($("#q") || $("#setUpH"))) renderAsk($("#q") ? $("#q").value : undefined); else refreshShelf(); }); /* who the tablet belongs to became known: draw the screen again, keeping what was typed */
+Store.listeners.add(() => {
+  if (state.step !== "ask") return;
+  if (askRole !== Store.role && ($("#q") || $("#setUpH") || $("#offlineH"))) renderAsk($("#q") ? $("#q").value : undefined);
+  else if ($("#setUpH") && unsetSigNow !== unsetSig()) renderAsk(); /* the class list arrived (or could not be read) */
+  else refreshShelf();
+}); /* who the tablet belongs to became known: draw the screen again, keeping what was typed */
 /* capabilities arrive after the first paint: draw the Ask screen again, keeping what was typed */
 capsReady.then(() => { if (state.step === "ask" && $("#q")) renderAsk($("#q").value); });
 function refreshShelf() {
@@ -2750,7 +2839,7 @@ async function start(rawQ, status, opt = {}) {
     if (isSending(q)) { renderAsk(q); $("#askStatus").textContent = "Your book is still on its way to your teacher. Please wait a moment."; return; } /* the first copy is still being written: no second one */ /* the words as typed are never kept: only the scrubbed text goes on */
     state.question = q;
     const a = localCheck(rawQ), b = localCheck(q), local = TIER_RANK[b.tier] > TIER_RANK[a.tier] ? b : a;
-    if (local.tier === "safe" && Store.role === "unset") { state.question = ""; renderAsk(); return; } /* a tablet nobody has set up has no question box, so this was typed before the page knew; nothing is sent. A worrying question below still gets the kind message. */
+    if (!dbCap || !Store.cid) { renderMessage(local.tier === "risk" ? "risk" : "sensitive", false, state.age); return; } /* a question that cannot be stored (this viewer cannot write, or there is no database) is never dropped quietly: whatever its tier, the child is told to find a teacher or a grown-up now, and nothing is queued that could never be sent */
     if (local.tier !== "safe") { /* a flagged question never waits for the AI: the alert goes first, and the AI can only raise it afterwards */
       renderScreening(false);
       let v = { tier: local.tier, category: local.category, reason: local.reason, source: "local" };
@@ -3651,14 +3740,13 @@ async function renderTeacher(msg = "") {
   const all = el("input", { type: "checkbox", id: "showHandled" }); all.checked = Teacher.showAll;
   all.addEventListener("change", () => { Teacher.showAll = all.checked; renderTeacher(); });
   const dslWarn = el("div", { class: "banner info", id: "dslWarn", hidden: true });
-  const setup = el("section", { class: "setup", id: "safetySetup", "aria-labelledby": "setupH" });
   const bookList = el("div", { class: "inbox", id: "bookList" }, el("p", { class: "label", text: "Loading…" }));
   const books = el("section", { class: "books", id: "bookInbox", "aria-labelledby": "booksH" }, el("h3", { id: "booksH", text: "Books to check" }),
     el("p", { class: "label", id: "readFirst", text: "Read each child’s question first. If anything worries you, use Raise as a safety alert." }),
     el("p", { class: "label", text: "New books that children asked for wait here. A child can read one only after you approve it. Safety alerts always come first." }), bookList);
   setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
     el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
-    dslWarn, status, el("h3", { id: "alertsH", text: "Safety alerts" }), el("label", { class: "row" }, all, el("span", { text: "Show handled alerts too" })), list, books, setup, tryBox(),
+    el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, el("h3", { id: "alertsH", text: "Safety alerts" }), el("label", { class: "row" }, all, el("span", { text: "Show handled alerts too" })), list, books, tryBox(),
     el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") })));
   if (!dbCap) { list.replaceChildren(el("p", { text: "The inbox needs this page open in Claude with its database." })); bookList.replaceChildren(); return; }
   const ok = await Teacher.load();
@@ -3667,18 +3755,7 @@ async function renderTeacher(msg = "") {
   if (!ok) list.replaceChildren(el("p", { class: "warn", text: "The inbox could not be read. Check the connection and open it again." }));
   else if (!Teacher.rows.length) list.replaceChildren(el("p", { id: "inboxEmpty", text: Teacher.showAll ? "No alerts yet." : "No open alerts." }));
   else list.replaceChildren(...Teacher.rows.map((r) => flagRow(r, done)));
-  if (!Teacher.dsl.name) { dslWarn.hidden = false; dslWarn.replaceChildren(el("b", { text: "No DSL is set. " }), el("span", { text: "Add the Designated Safeguarding Lead’s name and contact in Safety setup below, so every urgent alert can point to them." })); }
-  /* safety setup: the DSL, and a test alert */
-  const dn = el("input", { type: "text", id: "dslName", maxlength: "120", "aria-label": "DSL name", placeholder: "DSL name" }), dc = el("input", { type: "text", id: "dslContact", maxlength: "160", "aria-label": "DSL contact", placeholder: "DSL phone or email" });
-  dn.value = Teacher.dsl.name; dc.value = Teacher.dsl.contact;
-  const sMsg = el("p", { class: "status", id: "setupStatus", role: "status" }), works = el("p", { id: "alertsWorking", role: "status", text: Teacher.alertsOk == null ? "" : TEST_WORD[Teacher.alertsOk ? "yes" : "no"] });
-  setup.replaceChildren(el("h3", { id: "setupH", text: "Safety setup" }), el("p", { class: "label", text: "Name your school’s DSL. Only teachers can read or change this." }),
-    el("div", { class: "row" }, dn, dc),
-    el("div", { class: "row" },
-      el("button", { class: "btn small teal", type: "button", id: "saveDsl", text: "Save DSL details", onclick: async () => { let cur = null; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch {} /* the other settings (topics, PIN, Childline) stay as they are */
-        const ok2 = cur != null && await dbTry(() => dbCap.doc("staff/settings").set({ ...cur, dslName: dn.value.trim().slice(0, 120), dslContact: dc.value.trim().slice(0, 160), updatedAt: Date.now(), updatedBy: Store.uid })); if (ok2) { Teacher.dsl = { name: dn.value.trim(), contact: dc.value.trim() }; sMsg.textContent = "Saved."; dslWarn.hidden = !!Teacher.dsl.name; } else sMsg.textContent = "That could not be saved."; } }),
-      el("button", { class: "btn small ghost", type: "button", id: "testAlert", text: "Send a test alert", onclick: async () => { works.textContent = "Testing…"; Teacher.alertsOk = await testAlert(); works.textContent = TEST_WORD[Teacher.alertsOk ? "yes" : "no"]; } })),
-    sMsg, works, el("p", { class: "label", text: "A test alert writes and reads back a test record from your own account. It does not appear in the inbox." }));
+  if (!Teacher.dsl.name) { dslWarn.hidden = false; dslWarn.replaceChildren(el("b", { text: "No DSL is set. " }), el("span", { text: "Add the Designated Safeguarding Lead’s name and contact in Set-up, so every urgent alert can point to them." })); }
   /* the books to check come last: the alerts above are on the screen first */
   const okBooks = await Teacher.loadBooks();
   if (state.step !== "teacher") return;
@@ -3709,6 +3786,361 @@ async function doRelease(book, rel) {
   renderTeacher("Released. The book appears on the child’s bookshelf the next time they open the page.");
   Teacher.refresh();
 }
+/* ---------- set-up: once a year, on the teacher's tablet (and, with the PIN, on a child's) ---------- */
+/* Set-up can change the school's settings, the class and whose tablet this is, so it is only ever open on the teacher's own tablet or after the teacher PIN. */
+const SETUP_OPEN_MS = 10 * 60000; /* a PIN opens set-up on a child's tablet for ten minutes at most */
+const Setup = {
+  until: 0, timer: null,
+  open() { return Teacher.is || Date.now() < this.until; },
+  grant() { this.until = Date.now() + SETUP_OPEN_MS; clearTimeout(this.timer); this.timer = setTimeout(() => { if (!Teacher.is && ($("#setupTitle") || $("#tabletChecks"))) renderAsk(""); }, SETUP_OPEN_MS + 100); },
+  lock() { this.until = 0; clearTimeout(this.timer); }
+};
+const hasCrypto = () => { try { return !!(window.crypto && crypto.subtle && typeof crypto.subtle.digest === "function" && typeof crypto.getRandomValues === "function"); } catch { return false; } };
+const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const pinHashOf = async (salt, pin) => toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + pin)));
+const randomHex = (bytes) => toHex(crypto.getRandomValues(new Uint8Array(bytes)));
+const PIN_RE = /^\d{4,6}$/;
+
+/* wrong tries: localStorage "wonder-pin-tries" is {n, until}. If localStorage cannot be used the counter lives in memory, and memory is always consulted too, so clearing storage does not clear a lock. */
+const PIN_TRIES_KEY = "wonder-pin-tries", PIN_MAX_TRIES = 5, PIN_LOCK_MS = 5 * 60000;
+let pinMem = { n: 0, until: 0 };
+function pinTries() {
+  let t = { n: 0, until: 0 };
+  try { const v = JSON.parse(localStorage.getItem(PIN_TRIES_KEY) || "null"); if (v && typeof v === "object" && Number.isFinite(v.n) && Number.isFinite(v.until)) t = { n: v.n, until: v.until }; } catch {}
+  return pinMem.until > t.until || (pinMem.until === t.until && pinMem.n > t.n) ? { ...pinMem } : t;
+}
+function pinTriesSave(t) {
+  pinMem = { n: t.n, until: t.until };
+  try { if (t.n > 0) localStorage.setItem(PIN_TRIES_KEY, JSON.stringify(pinMem)); else localStorage.removeItem(PIN_TRIES_KEY); } catch {}
+}
+/* can the PIN be tried right now? {state: ok | locked | unreadable | nopin | nocrypto, ...}. Reads staff/settings fresh: a PIN just changed on another tablet counts at once. */
+async function pinStatus() {
+  let t = pinTries();
+  if (t.n >= PIN_MAX_TRIES && t.until <= Date.now()) { t = { n: 0, until: 0 }; pinTriesSave(t); } /* the lock has run out */
+  if (t.until > Date.now()) return { state: "locked", mins: Math.max(1, Math.ceil((t.until - Date.now()) / 60000)) };
+  if (!dbCap) return { state: "unreadable" };
+  let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = readSettings(sn.exists ? sn.data() : null); } catch { return { state: "unreadable" }; } /* settings that cannot be read keep set-up shut */
+  if (!cur.pinHash || !cur.pinSalt) return { state: "nopin" };
+  if (!hasCrypto()) return { state: "nocrypto" };
+  return { state: "ok", cur, left: PIN_MAX_TRIES - t.n };
+}
+/* {ok, why: locked | unreadable | nopin | nocrypto | wrong, left?, mins?}. A right PIN opens set-up for ten minutes. */
+async function pinCheck(pin) {
+  const g = await pinStatus();
+  if (g.state !== "ok") return { ok: false, why: g.state, mins: g.mins };
+  let h = ""; try { h = await pinHashOf(g.cur.pinSalt, String(pin)); } catch { return { ok: false, why: "nocrypto" }; }
+  if (h === g.cur.pinHash) { pinTriesSave({ n: 0, until: 0 }); Setup.grant(); return { ok: true }; }
+  const n = pinTries().n + 1;
+  pinTriesSave({ n, until: n >= PIN_MAX_TRIES ? Date.now() + PIN_LOCK_MS : 0 });
+  return n >= PIN_MAX_TRIES ? { ok: false, why: "locked", mins: PIN_LOCK_MS / 60000 } : { ok: false, why: "wrong", left: PIN_MAX_TRIES - n };
+}
+async function checkPin(pin) { return (await pinCheck(pin)).ok; }
+/* save a new PIN: only its salted SHA-256 is kept, never the PIN. With no crypto.subtle nothing is saved (no weaker fallback). */
+async function savePin(pin) {
+  if (typeof pin !== "string" || !PIN_RE.test(pin) || !hasCrypto() || !Setup.open()) return false;
+  const salt = randomHex(16);
+  return saveSettings({ pinSalt: salt, pinHash: await pinHashOf(salt, pin), pinSetAt: Date.now() });
+}
+/* every set-up save merges into staff/settings, and refuses to save when the current settings cannot be read (it would wipe the rest) */
+async function saveSettings(patch) {
+  if (!dbCap || !Setup.open()) return false;
+  let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch { return false; }
+  const next = { ...cur, ...patch, updatedAt: Date.now(), updatedBy: Store.uid || null };
+  if (!(await dbTry(() => dbCap.doc("staff/settings").set(next)))) return false;
+  School.settings = readSettings(next); School.settingsOk = true;
+  Teacher.dsl = { name: School.settings.dslName, contact: School.settings.dslContact };
+  return true;
+}
+
+/* the PIN box. onOk runs once the right PIN has been typed. Keyboard: the box takes the focus, Enter sends it, Escape closes it. */
+let pinOpener = null;
+function closePinBox() {
+  const b = $("#pinBox"); if (!b) return;
+  b.closest(".pinback").remove(); document.removeEventListener("keydown", pinKeys, true);
+  try { if (pinOpener && pinOpener.isConnected) pinOpener.focus(); } catch {}
+  pinOpener = null;
+}
+function pinKeys(e) {
+  if (e.key === "Escape") { e.preventDefault(); closePinBox(); return; }
+  if (e.key !== "Tab") return;
+  const f = $$("input, button", $("#pinBox")).filter((n) => !n.disabled); if (!f.length) { e.preventDefault(); return; }
+  const first = f[0], last = f[f.length - 1];
+  if (!$("#pinBox").contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+function openPinBox({ title = "Teacher PIN", why = "Enter the teacher PIN.", onOk, opener = null }) {
+  closePinBox(); pinOpener = opener || document.activeElement;
+  const msg = el("p", { class: "status", id: "pinBoxMsg", role: "alert" });
+  const input = el("input", { id: "pinInput", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: "6", "aria-label": "Teacher PIN", "aria-describedby": "pinBoxMsg" });
+  const go = el("button", { class: "btn", type: "submit", id: "pinGo", text: "Continue" });
+  const state = (g) => { /* the box follows what pinStatus found */
+    const shut = g.state !== "ok"; input.disabled = shut; go.disabled = shut;
+    msg.textContent = { checking: "Checking…", ok: "", locked: `Too many wrong tries. Set-up is locked for ${g.mins} ${g.mins === 1 ? "minute" : "minutes"}.`, unreadable: "Set-up can't be opened right now. The school's settings can't be read. Try again in a little while.", nopin: "No PIN has been set yet. Set one in Set-up on the teacher's tablet first.", nocrypto: "This tablet can't check a PIN safely. Use the teacher's tablet." }[g.state] || "";
+    if (!shut) { input.focus(); }
+  };
+  let busy = false;
+  const form = el("form", { class: "pinbox", id: "pinBox", role: "dialog", "aria-modal": "true", "aria-labelledby": "pinH", novalidate: true, onsubmit: async (e) => {
+    e.preventDefault(); if (busy || input.disabled) return;
+    const v = input.value.trim(); if (!v) { msg.textContent = "Type the PIN first."; input.focus(); return; }
+    busy = true; go.disabled = true; msg.textContent = "Checking…";
+    let r; try { r = await pinCheck(v); } catch { r = { ok: false, why: "unreadable" }; }
+    busy = false; if (!$("#pinBox")) return;
+    if (r.ok) { closePinBox(); try { await onOk(); } catch {} return; }
+    input.value = ""; go.disabled = false;
+    if (r.why === "wrong") { msg.textContent = `That PIN isn’t right. ${r.left} ${r.left === 1 ? "try" : "tries"} left.`; input.focus(); }
+    else state({ state: r.why, mins: r.mins });
+  } },
+    el("h3", { id: "pinH", text: title }), el("p", { class: "label", text: why }), input, msg,
+    el("div", { class: "row" }, go, el("button", { class: "btn ghost", type: "button", id: "pinCancel", text: "Cancel", onclick: closePinBox })));
+  const back = el("div", { class: "pinback", onclick: (e) => { if (e.target === back) closePinBox(); } }, form);
+  document.body.append(back); document.addEventListener("keydown", pinKeys, true);
+  state({ state: "checking" }); form.tabIndex = -1; form.focus();
+  pinStatus().then((g) => { if ($("#pinBox") === form) state(g); });
+}
+/* "Hello, <name>" on a child's Home: pressing and holding it for 3 seconds opens the PIN box (a tap does nothing). From the keyboard, Tab to the name and hold Enter or Space. Any new Home must keep this: helloLine(name) draws the greeting with the hold on it. */
+const HOLD_MS = 3000;
+function openTeacherPin(opener) {
+  openPinBox({ title: "Teacher PIN", why: "Enter the teacher PIN to open set-up on this tablet.", opener, onOk: () => renderSetup() });
+}
+function attachTeacherHold(node, onOpen = openTeacherPin) {
+  let timer = null, sx = 0, sy = 0;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  const start = () => { stop(); timer = setTimeout(() => { timer = null; onOpen(node); }, HOLD_MS); };
+  node.setAttribute("data-hold", "1"); node.tabIndex = 0; node.setAttribute("role", "button"); node.setAttribute("aria-describedby", "holdHint");
+  node.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button !== 0) return; sx = e.clientX; sy = e.clientY; start(); });
+  node.addEventListener("pointermove", (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 14) stop(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave", "keyup", "blur"]) node.addEventListener(ev, stop);
+  node.addEventListener("contextmenu", (e) => e.preventDefault()); /* a long press must not open the browser's own menu */
+  node.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); start(); } });
+  return node;
+}
+/* the child's greeting, with the teacher's hold on it and a hint for a screen reader */
+function helloLine(name) {
+  return el("div", {}, attachTeacherHold(el("p", { class: "hello", id: "hello", text: `Hello, ${name}` })), el("span", { class: "vh", id: "holdHint", text: "Teachers: press and hold this name for 3 seconds to open set-up." }));
+}
+
+/* assigning a tablet: only with set-up open (the teacher's own tablet, or the PIN), only to a child of this school, only with a well-formed id */
+async function assignTablet(kind, cid) {
+  if (!dbCap || !Setup.open()) return false;
+  if (kind === "child") {
+    if (typeof cid !== "string" || !CID_RE.test(cid)) return false;
+    const c = School.children.get(cid); if (!c || c.status !== "active") return false;
+  } else if (kind !== "teacher" || Store.canEdit === false) return false;
+  const v = kind === "teacher" ? { kind: "teacher" } : { kind: "child", cid };
+  Store.flushAll(); await Promise.all([...Store.inflight.values()]).catch(() => {}); /* the old owner's place in a book is saved before the tablet changes hands */
+  if (!Tablet.set(v)) return false;
+  const back = Tablet.get(); if (!back || back.kind !== v.kind || back.cid !== v.cid) return false; /* the value really was kept */
+  await Store.switchTablet();
+  return true;
+}
+/* the class: first names, one on each line. Returns the children that were saved. */
+const newChildId = () => { /* "c_" and 10 random letters or digits */
+  let id;
+  do { const a = new Uint8Array(10); if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.random() * 256; id = "c_" + [...a].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); } while (School.children.has(id));
+  return id;
+};
+async function addChildren(text, age, cls = "") {
+  if (!dbCap || !Setup.open() || !School.ok || !AGE_BANDS.includes(age)) return [];
+  const taken = new Set([...School.children.values()].map((c) => c.name.toLowerCase())), made = [], className = String(cls || "").trim().slice(0, 60);
+  for (const line of String(text).split(/\r?\n/)) {
+    const base = line.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40).trim(); if (!base) continue;
+    let name = base, n = 1;
+    while (taken.has(name.toLowerCase())) { n++; const suf = " " + n; name = base.slice(0, 40 - suf.length).trim() + suf; } /* a second "Sam" is "Sam 2"; the teacher can add an initial */
+    const cid = newChildId(), rec = { name, cls: className, age, avatar: null, pronoun: "they", status: "active", createdAt: Date.now() };
+    if (!(await dbTry(() => dbCap.doc(`children/${cid}`).set(rec)))) break; /* stop at the first one that cannot be saved */
+    taken.add(name.toLowerCase()); const c = readChild(cid, rec); School.children.set(cid, c); made.push(c);
+  }
+  return made;
+}
+async function setChildAge(cid, age) {
+  if (!dbCap || !Setup.open() || !AGE_BANDS.includes(age) || !School.children.has(cid)) return false;
+  if (!(await dbTry(() => dbCap.doc(`children/${cid}`).update({ age })))) return false;
+  School.children.set(cid, { ...School.children.get(cid), age }); return true;
+}
+if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge }; /* for tests only */
+
+/* the list of children to pick from, on a tablet nobody has set up (the PIN is asked after the pick) and in set-up (the PIN is already in) */
+function tabletPicker({ pinChecked = false } = {}) {
+  const msg = el("p", { class: "status", id: "pickMsg", role: "status" });
+  const box = el("section", { class: "picks", id: "chooser", "aria-labelledby": "chooserH" }, el("h2", { id: "chooserH", text: pinChecked ? "Who is this tablet for?" : "Teachers: set up this tablet" }));
+  box.append(el("p", { class: "label", text: pinChecked ? "Pick a child, or make it the teacher’s tablet." : "Pick the child this tablet is for, then enter the teacher PIN." }));
+  const kids = [...School.children.values()].filter((c) => c.status === "active");
+  if (!School.loaded && !School.tried) box.append(el("p", { class: "label", id: "pickLoading", text: "Looking for the class list…" }));
+  else if (!School.loaded) box.append(el("p", { class: "warn", text: "Can't reach the school's records just now." }), el("div", { class: "row" }, el("button", { class: "btn small ghost", type: "button", id: "pickRetry", text: "Try again", onclick: () => Store.retry() })));
+  else if (!kids.length) box.append(el("p", { class: "label", text: "No children have been added yet. Add your class in Set-up on the teacher’s tablet." }));
+  const groups = new Map(); for (const c of kids) { const k = c.cls || "No class"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  for (const [k, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    box.append(el("h3", { text: k }), el("div", { class: "chips" }, list.sort((a, b) => a.name.localeCompare(b.name)).map((c) => el("button", { class: "chip", type: "button", "data-child-pick": c.cid, text: c.name, onclick: () => pickTablet("child", c.cid, pinChecked, msg) }))));
+  }
+  box.append(el("div", { class: "row" }, el("button", { class: "btn small ghost", type: "button", id: "pickTeacher", text: "This is the teacher’s tablet", onclick: () => pickTablet("teacher", null, pinChecked, msg) })), msg);
+  return box;
+}
+async function pickTablet(kind, cid, pinChecked, say) {
+  const go = async () => { say.textContent = "Setting up…"; const ok = await assignTablet(kind, cid); if (ok) renderTabletChecks(kind, cid); else say.textContent = "That tablet could not be set up. Try again."; };
+  if (pinChecked && Setup.open()) { await go(); return; }
+  if (kind === "teacher") { const g = await pinStatus(); if (g.state === "nopin") { Setup.grant(); await go(); return; } } /* the very first set-up: there is no PIN yet, and this is how one gets made */
+  const who = kind === "teacher" ? "the teacher’s tablet" : `${School.children.get(cid)?.name || "this child"}’s tablet`;
+  openPinBox({ why: `Enter the teacher PIN to set up ${who}.`, onOk: go });
+}
+
+/* after a tablet is set up: three checks with a tick or a cross and a one-line fix, then tips */
+async function savingWorks() { return testAlert(); } /* writes a test record, reads it back and removes it, with the teacher account this tablet is signed in with */
+const CHROME_FIX = "Needs Chrome (an Android tablet or a Chromebook) or the Claude desktop app.";
+function renderTabletChecks(kind, cid) {
+  setStep("setup");
+  const nm = kind === "child" ? School.children.get(cid)?.name || "This child" : "";
+  const rows = {
+    saving: { good: "Saving works", bad: "Saving doesn’t work", fix: "Check this tablet is signed in to claude.ai with your teacher account and is online, then press Check again.", ok: "Books and questions can be saved from this tablet." },
+    tts: { good: "Read-aloud works", bad: "Read-aloud isn’t available", fix: CHROME_FIX, ok: "“Read to me” can speak the pages." },
+    dictation: { good: "Voice typing works", bad: "Voice typing isn’t available", fix: CHROME_FIX, ok: "The microphone button will show next to the question box." }
+  };
+  const nodes = {};
+  const li = (k) => { const r = rows[k]; const mark = el("span", { class: "mark", "aria-hidden": "true", text: "…" }), head = el("b", { text: "Checking…" }), note = el("span", { class: "label" }); nodes[k] = { li: el("li", { "data-check": k, "data-ok": "pending" }, mark, el("div", {}, head, el("br"), note)), mark, head, note }; return nodes[k].li; };
+  const show = (k, ok) => { const n = nodes[k], r = rows[k]; n.li.dataset.ok = String(ok); n.mark.textContent = ok ? "✓" : "✕"; n.mark.className = "mark " + (ok ? "ok" : "bad"); n.head.textContent = ok ? r.good : r.bad; n.note.textContent = ok ? r.ok : r.fix; };
+  const tips = [
+    kind === "child" ? `Put ${nm}’s name on the tablet’s lock screen in its settings (on Android: lock screen message).` : null,
+    "Add this page to the home screen so it opens in one tap.",
+    "Pin the screen so the child stays on this page and can’t open your other claude.ai chats (on Android: Settings, Security, App pinning).",
+    "Read-aloud and voice typing need Chrome (an Android tablet or a Chromebook) or the Claude desktop app."
+  ].filter(Boolean);
+  const again = el("button", { class: "btn small ghost", type: "button", id: "checksAgain", text: "Check again", onclick: () => run() });
+  setPanel(el("div", { class: "eyebrow", text: "For teachers" }),
+    el("h2", { id: "tabletDoneH", text: kind === "teacher" ? "This is now the teacher’s tablet" : `${nm}’s tablet is set up` }),
+    el("p", { class: "lead", text: "Three quick checks on this tablet." }),
+    el("section", { id: "tabletChecks", "aria-labelledby": "tabletDoneH" }, el("ul", { class: "checks" }, li("saving"), li("tts"), li("dictation"))),
+    el("h3", { text: "Tips" }), el("ul", { id: "tabletTips" }, tips.map((t) => el("li", { text: t }))),
+    el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "checksDone", text: "Finish", onclick: () => { Setup.lock(); if (kind === "teacher" && Teacher.is) renderTeacher(); else renderAsk(""); } }), again));
+  const run = async () => {
+    show("tts", !!tts); show("dictation", !!dict);
+    nodes.saving.li.dataset.ok = "pending"; nodes.saving.head.textContent = "Checking saving…"; nodes.saving.note.textContent = ""; nodes.saving.mark.className = "mark"; nodes.saving.mark.textContent = "…";
+    await Store.ready.catch(() => {});
+    let ok = false; try { ok = await savingWorks(); } catch {}
+    if ($("#tabletChecks")) show("saving", ok);
+  };
+  run();
+}
+
+/* the set-up screen: three short parts with the sensible answers already filled in */
+const TOPIC_LABEL = { death: "Death and grief", illness: "Illness and injury", bodies: "Bodies and growing up", babies: "Where babies come from", war: "War and violence", family: "Family changes", religion: "Religion and belief", identity: "Identity" };
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+async function renderSetup(msg = "") {
+  if (!Setup.open()) { renderAsk(""); return; } /* never on a child's tablet without the PIN */
+  setStep("setup");
+  setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "setupTitle", text: "Set-up" }), el("p", { class: "label", text: "Loading what is saved…" }));
+  await School.load();
+  if (state.step !== "setup" || !Setup.open()) return;
+  const status = el("p", { class: "status", id: "setupStatus", role: "status", text: msg });
+  const say = (t) => { status.textContent = t; };
+  const S = School.settings;
+  const unreadable = !School.ok || !School.settingsOk;
+
+  /* part 1: your class */
+  const names = el("textarea", { id: "classNames", rows: "5", "aria-label": "The children’s first names, one on each line", placeholder: "One first name on each line. You can paste a list." });
+  const clsIn = el("input", { class: "setup-in", id: "className", type: "text", maxlength: "60", "aria-label": "Class name (optional)", placeholder: "Class name (optional)" });
+  let age = "7–9";
+  const ageSeg = el("div", { class: "seg", role: "group", "aria-label": "Age range for these children", id: "classAge" }, AGE_BANDS.map((a) => el("button", { type: "button", "aria-pressed": String(a === age), text: a, onclick: (e) => { age = a; ageSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } })));
+  const list = el("ul", { class: "kidrows", id: "classList" });
+  const drawList = () => list.replaceChildren(...[...School.children.values()].filter((c) => c.status === "active").sort((a, b) => (a.cls || "").localeCompare(b.cls || "") || a.name.localeCompare(b.name)).map((c) => {
+    const sel = el("select", { "data-age-for": c.cid, "aria-label": `Age range for ${c.name}` }, AGE_BANDS.map((a) => el("option", { value: a, text: a })));
+    sel.value = c.age;
+    sel.addEventListener("change", async () => { const ok = await setChildAge(c.cid, sel.value); if (ok) say(`${c.name} is now ${sel.value}.`); else { sel.value = School.children.get(c.cid).age; say("That could not be saved. Try again."); } });
+    return el("li", { class: "kidrow", "data-child-row": c.cid }, el("span", {}, el("b", { text: c.name }), c.cls ? el("span", { class: "label", text: ` · ${c.cls}` }) : null), sel);
+  }));
+  const add = el("button", { class: "btn small teal", type: "button", id: "addChildren", text: "Add these children", onclick: async () => {
+    if (!names.value.trim()) { say("Type or paste some first names first."); names.focus(); return; }
+    add.disabled = true; say("Adding…");
+    const lines = names.value.split(/\r?\n/).filter((l) => l.trim()), made = await addChildren(names.value, age, clsIn.value);
+    add.disabled = false; drawList();
+    if (made.length === lines.length) { names.value = ""; say(`Added ${made.length === 1 ? "1 child" : made.length + " children"}.`); }
+    else { const left = lines.filter((l) => !made.some((c) => c.name.toLowerCase() === l.trim().toLowerCase())); names.value = left.join("\n"); say(made.length ? `Added ${made.length} of ${lines.length}. The rest could not be saved; they are still in the box. Press the button again.` : "Nothing could be saved. Check the connection and try again."); }
+  } });
+  const part1 = el("section", { class: "part", "data-part": "class", "aria-labelledby": "partClassH" }, el("h3", { id: "partClassH", text: "Your class" }),
+    el("p", { class: "label", text: "Type or paste the children’s first names, one on each line, and choose their age range. You can change any child’s range below." }),
+    clsIn, names, el("div", { class: "row" }, el("span", { class: "label", text: "Age range" }), ageSeg), el("div", { class: "row" }, add),
+    el("h4", { text: "Children in the school" }), list);
+  drawList();
+
+  /* part 2: safety. Each item has one "Looks good" (Childline: "Approve"). A tick shows once saved, and goes if the item is changed. */
+  const item = (key, title, body, { goText = "Looks good", done, save, extra = [] }) => {
+    const tick = el("span", { class: "tick", hidden: !done, text: "✓ Done" });
+    const go = el("button", { class: "btn small teal", type: "button", "data-act": "good", text: goText, onclick: async () => {
+      go.disabled = true; say("Saving…");
+      const r = await save();
+      go.disabled = false;
+      if (r === true) { tick.hidden = false; say("Saved."); } else { tick.hidden = true; say(typeof r === "string" ? r : "That could not be saved. The school’s settings may not be readable right now. Try again in a moment."); }
+    } });
+    const wrap = el("div", { class: "sitem", "data-item": key }, el("div", { class: "row" }, el("h4", { text: title }), tick), body, el("div", { class: "row" }, go, extra));
+    wrap.addEventListener("input", () => { tick.hidden = true; }); wrap.addEventListener("change", () => { tick.hidden = true; });
+    return wrap;
+  };
+  const dn = el("input", { class: "setup-in", type: "text", id: "dslName", maxlength: "120", "aria-label": "Safeguarding lead’s name", placeholder: "Name" }), dc = el("input", { class: "setup-in", type: "text", id: "dslContact", maxlength: "160", "aria-label": "Safeguarding lead’s phone or email", placeholder: "Phone or email" });
+  dn.value = S.dslName; dc.value = S.dslContact;
+  const works = el("p", { id: "alertsWorking", role: "status", text: Teacher.alertsOk == null ? "" : TEST_WORD[Teacher.alertsOk ? "yes" : "no"] });
+  const dslItem = item("dsl", "Safeguarding lead (DSL)", el("div", {}, el("p", { class: "label", text: "Urgent alerts point to this person. Only teachers can read or change it." }), el("div", { class: "row" }, dn, dc)), {
+    done: !!S.dslName,
+    save: async () => { if (!dn.value.trim()) { dn.focus(); return "Add the safeguarding lead’s name first, so urgent alerts have someone to point to."; } return saveSettings({ dslName: dn.value.trim().slice(0, 120), dslContact: dc.value.trim().slice(0, 160) }); },
+    extra: [el("button", { class: "btn small ghost", type: "button", id: "testAlert", text: "Send a test alert", onclick: async () => { works.textContent = "Testing…"; Teacher.alertsOk = await testAlert(); works.textContent = TEST_WORD[Teacher.alertsOk ? "yes" : "no"]; } })]
+  });
+  dslItem.querySelector("[data-act=good]").id = "saveDsl";
+  dslItem.append(works, el("p", { class: "label", text: "A test alert writes and reads back a test record from your own account. It does not appear in the inbox." }));
+  const topicBoxes = TOPIC_IDS.map((id) => { const cb = el("input", { type: "checkbox", "data-topic": id, id: "topic-" + id }); cb.checked = S.topics[id]; return cb; });
+  const topicsItem = item("topics", "Sensitive topics", el("div", { class: "picks" },
+    el("p", { class: "label", text: "A ticked topic is held for a chat with a teacher. An unticked topic still gets a book, which a teacher checks first." }),
+    el("div", { class: "locked-row", "data-locked": "1" }, el("span", { text: "Harm and disclosures are always checked" }), el("span", { class: "label", text: "This one can’t be switched off." })),
+    el("ul", { class: "topics" }, TOPIC_IDS.map((id, i) => el("li", {}, el("label", {}, topicBoxes[i], el("span", { text: TOPIC_LABEL[id] })))))), {
+    done: !!S.topicsOkAt,
+    save: () => saveSettings({ topics: Object.fromEntries(TOPIC_IDS.map((id, i) => [id, topicBoxes[i].checked])), topicsOkAt: Date.now() })
+  });
+  const mode = el("select", { id: "childlineMode", "aria-label": "Who sees Childline’s number" }, el("option", { value: "older", text: "Ages 7–11 only (recommended)" }), el("option", { value: "all", text: "All ages" }), el("option", { value: "none", text: "Nobody" }));
+  mode.value = S.childline.mode;
+  const childlineItem = item("childline", "Childline", el("div", {}, el("p", { text: "Recommended: children aged 7–11 are shown Childline’s number (0800 1111) after a worrying question, and children aged 4–6 are not. This stays as recommended until you approve it or change it." }), el("div", { class: "row" }, mode)), {
+    goText: "Approve", done: !!S.childline.approvedAt,
+    save: () => saveSettings({ childline: { mode: mode.value, approvedBy: Store.uid || "a teacher", approvedAt: Date.now() } })
+  });
+  const [mm, dd] = S.yearEnd.split("-").map(Number);
+  const month = el("select", { id: "yearMonth", "aria-label": "Month the school year ends" }, MONTH_NAMES.map((m, i) => el("option", { value: String(i + 1), text: m }))), day = el("input", { class: "setup-in", id: "yearDay", type: "number", min: "1", max: "31", "aria-label": "Day the school year ends", style: "flex:0 0 5rem" });
+  month.value = String(mm); day.value = String(dd);
+  const yearItem = item("yearEnd", "End of the school year", el("div", {}, el("p", { class: "label", text: "Held questions and handled alerts are deleted after this date. The usual date is 31 August." }), el("div", { class: "row" }, day, month)), {
+    done: !!S.yearEndOkAt,
+    save: async () => {
+      const m = Number(month.value), d = Number(day.value), max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+      if (!Number.isInteger(d) || d < 1 || d > max) { day.focus(); return "That day isn’t in that month. Check the date."; }
+      return saveSettings({ yearEnd: `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, yearEndOkAt: Date.now() });
+    }
+  });
+  const part2 = el("section", { class: "part", "data-part": "safety", "aria-labelledby": "partSafetyH" }, el("h3", { id: "partSafetyH", text: "Safety" }),
+    el("p", { class: "label", text: "These are already filled in with sensible answers. Check each one and press the button. If another teacher did this, it shows as done." }),
+    dslItem, topicsItem, childlineItem, yearItem);
+
+  /* part 3: the teacher PIN */
+  const p1 = el("input", { class: "setup-in", id: "pin1", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "6", "aria-label": "New PIN, 4 to 6 digits", placeholder: "New PIN" }), p2 = el("input", { class: "setup-in", id: "pin2", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "6", "aria-label": "New PIN again", placeholder: "Same PIN again" });
+  const pinMsg = el("p", { class: "status", id: "pinMsg", role: "status", text: hasCrypto() ? "" : "A PIN can’t be saved here: this page can’t scramble it safely. Open the page in Chrome or the Claude desktop app." });
+  const pinSet = el("span", { class: "tick", id: "pinSet", hidden: !S.pinHash, text: "✓ A PIN is set" });
+  const savePinBtn = el("button", { class: "btn small teal", type: "button", id: "savePin", text: "Save PIN", disabled: !hasCrypto(), onclick: async () => {
+    const a = p1.value.trim(), b = p2.value.trim();
+    if (!PIN_RE.test(a)) { pinMsg.textContent = "Use 4 to 6 digits, numbers only."; p1.focus(); return; }
+    if (a !== b) { pinMsg.textContent = "The two PINs don’t match."; p2.focus(); return; }
+    savePinBtn.disabled = true; pinMsg.textContent = "Saving…";
+    const ok = await savePin(a); savePinBtn.disabled = !hasCrypto();
+    if (ok) { p1.value = ""; p2.value = ""; pinSet.hidden = false; pinMsg.textContent = "PIN saved. You will need it to set up a child’s tablet."; }
+    else pinMsg.textContent = "The PIN could not be saved. Check the connection and try again.";
+  } });
+  const part3 = el("section", { class: "part", "data-part": "pin", "aria-labelledby": "partPinH" }, el("h3", { id: "partPinH", text: "Teacher PIN" }),
+    el("p", { class: "label", text: "4 to 6 digits, typed twice. It is only used to set up or change a child’s tablet. The page keeps a scrambled copy, never the PIN itself." }),
+    el("div", { class: "row" }, p1, p2), el("div", { class: "row" }, savePinBtn, pinSet), pinMsg);
+
+  /* this tablet */
+  const t = Tablet.get(), whose = !t ? "This tablet is not set up." : t.kind === "teacher" ? "This is the teacher’s tablet." : `This tablet belongs to ${School.children.get(t.cid)?.name || "a child who is not in the list"}.`;
+  const here = el("details", { class: "part", id: "thisTablet" }, el("summary", { text: "This tablet" }), el("p", { text: whose }), tabletPicker({ pinChecked: true }));
+  const back = el("button", { class: "btn ghost", type: "button", id: "setupBack", text: Teacher.is ? "Back to the inbox" : "Done", onclick: () => { if (Teacher.is) renderTeacher(); else { Setup.lock(); renderAsk(""); } } });
+  setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "setupTitle", text: "Set-up" }),
+    el("p", { class: "lead", text: "Once a year, three short parts. Everything is filled in with a sensible answer: check it and press the buttons." }),
+    unreadable ? el("div", { class: "banner info", id: "setupUnreadable" }, el("span", { text: "The school’s records can’t be read just now, so nothing can be saved. Try again in a moment." })) : null,
+    status, part1, part2, part3, here, el("div", { class: "row" }, back));
+  window.scrollTo(0, 0);
+}
+
 $("#teacherBtn").addEventListener("click", () => renderTeacher());
 async function teacherInit() {
   Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */

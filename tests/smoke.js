@@ -87,7 +87,7 @@ async function openSample(page, { fresh = false } = {}) {
 // a) shelf and teacher check
 async function shelfAndCheck(browser) {
   const { page, errs } = await openPageWith(browser, { viewport: { width: 1100, height: 900 } }); // a child's tablet
-  check(((await page.locator('#hello').textContent()) || '') === 'Hello, u_test', 'ask: the child\'s name is not shown');
+  check(((await page.locator('#hello').textContent()) || '') === 'Hello, c_test', 'ask: the child\'s name is not shown');
   check((await page.locator('h1').textContent()).trim() === 'What are you wondering about?', 'ask: h1 wrong');
   check((await page.locator('#shelfh').textContent()).trim() === 'My bookshelf', 'ask: bookshelf heading missing');
   const card = page.locator('[data-book-id="sample-fox-camera"]');
@@ -282,7 +282,7 @@ async function resuming(browser) {
   await openSample(page);
   for (let n = 1; n <= 4; n++) { await page.locator('#nextBtn').click(); await waitPage(page, n); }
   await page.waitForTimeout(2500); // the place is written within 2 seconds, with no reload and no pagehide
-  const ls = await page.evaluate(() => window.__stub.store['shelves/u_test/books/sample-fox-camera']);
+  const ls = await page.evaluate(() => window.__stub.store['shelves/c_test/books/sample-fox-camera']);
   check(ls && ls.lastPage === 4, `shelf: after 2.5 s the child's shelf holds lastPage ${ls && ls.lastPage}, expected 4`);
   await page.locator('#nextBtn').click(); await waitPage(page, 5);
   await page.waitForTimeout(2300);
@@ -427,7 +427,7 @@ async function reducedMotion(browser) {
 // The db stand-in applies the page's one access rule: everything is admin only (an Editor or the owner). Every tablet, a child's or the teacher's,
 // is signed in with the teacher's account, so the viewer is an admin ("role" can be set to "interact" or "viewer" to test a non-teacher: nothing is
 // readable or writable, and every attempt is logged in log.attempts). Which tablet it is comes from localStorage "wonder-tablet", which the stand-in
-// seeds before the page loads: a child tablet for the child id in opts.uid or the session ("u_test" if none), or opts.tablet: "teacher", "none"
+// seeds before the page loads: a child tablet for the child id in opts.uid or the session ("c_test" if none), or opts.tablet: "teacher", "none"
 // or "raw:<text kept as it is>". A child tablet also seeds children/<cid>; opts.names gives names for children/<cid> (opts.signedOut: no id; opts.noDb: no db).
 function installStubs() {
   const opts = window.__opts || {};
@@ -435,10 +435,12 @@ function installStubs() {
   const ss = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
   const role = ss('role') || opts.role || 'admin';
   const tabletOpt = ss('tablet') || opts.tablet || 'child';
-  const cidOpt = ss('uid') || opts.uid || 'u_test';
+  const cidOpt = ss('uid') || opts.uid || 'c_test';
   const me = opts.signedOut ? null : (tabletOpt === 'teacher' ? (ss('uid') || opts.uid || 'u_teacher') : 'u_teacher');
   const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0 };
-  window.__stub = { store, log, me, role };
+  window.__stub = { store, log, me, role, failGets: opts.failGets || [] }; // failGets: paths whose reads fail (a path or a collection), changeable while the page is open
+  window.__saw = { q: false }; // has a question box ever been drawn? (the page must not draw one on a tablet it knows nobody has set up)
+  try { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.id === 'q' || n.querySelector('#q'))) window.__saw.q = true; }).observe(document, { childList: true, subtree: true }); } catch {}
   const persist = () => { if (opts.persist) { try { localStorage.setItem('__stubstore', JSON.stringify(store)); } catch {} } }; // opts.persist: the stand-in's records survive a reload of the page, as the real database's would
   if (opts.persist) { try { Object.assign(store, JSON.parse(localStorage.getItem('__stubstore') || '{}')); } catch {} }
   for (const [c, n] of Object.entries(opts.names || {})) store[`children/${c}`] = { name: n, age: '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: 1 };
@@ -454,7 +456,7 @@ function installStubs() {
   const guardWrite = (p) => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument', message: 'no' }; if (opts.failShelfWrites && p.startsWith('shelves/')) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (opts.failReviewSummary && /^reviews\/[^/]+$/.test(p)) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (p.startsWith('reviews/') && failReviews()) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (p.startsWith('flags/') && failFlags()) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } };
   const snapOf = (p) => ({ id: p.split('/').pop(), exists: canRead(p) && p in store, data: () => (canRead(p) && p in store ? JSON.parse(JSON.stringify(store[p])) : undefined), metadata: {} });
   const docRef = (p) => ({ id: p.split('/').pop(), path: p,
-    get: async () => { await new Promise((r) => setTimeout(r, 10)); return snapOf(p); },
+    get: async () => { await new Promise((r) => setTimeout(r, 10)); if (window.__stub.failGets.includes(p)) throw { code: 'unavailable', message: 'offline' }; return snapOf(p); },
     set: async (d) => {
       if (typeof d !== 'object' || Array.isArray(d)) throw { code: 'invalid_argument' };
       guardWrite(p);
@@ -472,7 +474,7 @@ function installStubs() {
     delete: async () => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument' }; if (opts.failReviewDelete && p.startsWith('reviews/')) throw { code: 'unavailable', message: 'offline' }; log.deletes.push(p); delete store[p]; persist(); },
     collection: (c) => colRef(p + '/' + c) });
   const colRef = (p) => ({ path: p, doc: (id) => docRef(p + '/' + (id || 'auto' + Math.random().toString(36).slice(2, 8))),
-    get: async () => { log.gets.push(p); await new Promise((r) => setTimeout(r, (/^shelves\//.test(p) && opts.shelfGetDelay) || (p === 'children' && opts.childrenGetDelay) || opts.getDelay || 30)); const docs = Object.keys(store).filter((k) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/') && canRead(k)).map((k) => snapOf(k)); return { docs, size: docs.length, empty: !docs.length, metadata: {} }; } });
+    get: async () => { log.gets.push(p); if (window.__stub.failGets.includes(p)) throw { code: 'unavailable', message: 'offline' }; await new Promise((r) => setTimeout(r, (/^shelves\//.test(p) && opts.shelfGetDelay) || (p === 'children' && opts.childrenGetDelay) || opts.getDelay || 30)); const docs = Object.keys(store).filter((k) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/') && canRead(k)).map((k) => snapOf(k)); return { docs, size: docs.length, empty: !docs.length, metadata: {} }; } });
   const handlers = { line: [], pos: [], state: [] };
   const tts = {
     speak: async (what) => {
@@ -529,7 +531,7 @@ function installStubs() {
     db: opts.noDb ? null : { collection: (p) => colRef(p), doc: (p) => docRef(p) },
     user: { id: async () => me, can: async (n) => (n === 'data.write' ? role === 'admin' : null), isOwner: async () => false, canEdit: async () => role === 'admin', me: async () => ({ id: me }),
       profiles: async (ids) => Object.fromEntries([].concat(ids).map((i) => [i, { id: i, name: (opts.names || {})[i] || '', avatarUrl: '', color: '', email: null, isMe: i === me, guest: false, roles: null }])) },
-    tts,
+    tts: opts.noTts ? null : tts,
     sample: opts.noSample ? null : sampleStub,
     dictation: opts.dictation ? dictStub : null
   }[name] || null); } };
@@ -542,12 +544,13 @@ async function accountAndVoice(browser) {
   await page.goto(pageUrl + '#fast');
   await page.waitForFunction(() => window.__stub.log.gets.length > 0);
   await page.locator('#hello').waitFor();
-  check(((await page.evaluate(() => window.__stub.log.gets.includes('shelves/u_test/books'))) === true), 'shelf: books were not loaded from shelves/<child id>/books');
+  check(((await page.evaluate(() => window.__stub.log.gets.includes('shelves/c_test/books'))) === true), 'shelf: books were not loaded from shelves/<child id>/books');
+  await page.waitForFunction(() => /bookshelf/.test(document.querySelector('#shelfNote')?.textContent || ''), null, { timeout: 4000 }).catch(() => {}); // "Loading your saved books…" first
   check(((await page.locator('#shelfNote').textContent()) || '').includes('bookshelf'), 'shelf: the shelf does not say books are saved to the bookshelf');
   await openSample(page);
   await page.waitForFunction(() => window.__stub.log.sets.length > 0);
   const first = await page.evaluate(() => window.__stub.log.sets[0]);
-  check(first.path === 'shelves/u_test/books/sample-fox-camera', `shelf: wrote to ${first.path}`);
+  check(first.path === 'shelves/c_test/books/sample-fox-camera', `shelf: wrote to ${first.path}`);
   for (const k of ['question', 'createdAt', 'lastPage', 'reads', 'mode']) check(k in first.data, `account: the saved document has no "${k}"`);
   // quick page turns do not flood the store: writes to one document are one at a time and at least 2 s apart
   for (let n = 1; n <= 6; n++) { await page.locator('#nextBtn').click(); await waitPage(page, n); }
@@ -577,7 +580,7 @@ async function accountAndVoice(browser) {
 async function writeABook(browser) {
   // a teacher (an Editor) writing a book on their own device checks and approves it straight away
   const { page, errs } = await newPage(browser, { width: 1100, height: 760 });
-  await page.addInitScript(() => { window.__opts = { tablet: 'teacher', uid: 'u_test' }; });
+  await page.addInitScript(() => { window.__opts = { tablet: 'teacher', uid: 'c_test' }; });
   await page.addInitScript(installStubs);
   await page.goto(pageUrl + '#fast');
   await page.waitForFunction(() => window.__stub.log.gets.length > 0);
@@ -640,7 +643,7 @@ async function writeABook(browser) {
 // m) the Ask screen is drawn again when the capabilities arrive late, keeping what was typed
 async function lateCapabilities(browser) {
   const { page, errs } = await newPage(browser, { width: 1100, height: 760 });
-  await page.addInitScript(() => { window.__opts = { sampleDelay: 500, tablet: 'teacher', uid: 'u_test' }; });
+  await page.addInitScript(() => { window.__opts = { sampleDelay: 500, tablet: 'teacher', uid: 'c_test' }; });
   await page.addInitScript(installStubs);
   await page.goto(pageUrl + '#fast');
   await page.locator('#q').fill('Why do birds sing?');
@@ -679,7 +682,7 @@ async function hearAgain(browser) {
 async function sharedTablet(browser) {
   const { page, errs } = await openPageWith(browser, { opts: { failFirstSet: true }, viewport: { width: 1100, height: 760 } });
   await openSample(page);
-  await page.waitForFunction(() => window.__stub.store['shelves/u_test/books/sample-fox-camera'], null, { timeout: 4000 }).catch(() => failures.push('retry: the failed write to the shelf was never retried'));
+  await page.waitForFunction(() => window.__stub.store['shelves/c_test/books/sample-fox-camera'], null, { timeout: 4000 }).catch(() => failures.push('retry: the failed write to the shelf was never retried'));
   const tries = await page.evaluate(() => window.__stub.log.sets.filter((x) => x.path.endsWith('sample-fox-camera')).map((x) => [x.at, !!x.failed]));
   check(tries.length >= 2 && tries[0][1] && !tries[1][1] && tries[1][0] - tries[0][0] >= 250, `retry: expected a failed write and one retry after a short wait, got ${JSON.stringify(tries)}`);
   check(JSON.stringify(await page.evaluate(() => Object.keys(localStorage).sort())) === '["wonder-tablet"]', 'retry: the book was kept on the tablet');
@@ -707,7 +710,7 @@ async function lateAndRefused(browser) {
   await page.addInitScript(() => { window.__lateSeed = true; });
   await page.goto(pageUrl + '#fast');
   await page.waitForFunction(() => window.__stub.log.gets.length > 0);
-  await page.evaluate(() => { window.__stub.store['shelves/u_test/books/book-late'] = { book: window.__mk('7–​9'.replace('​', '')), question: 'Why is the sky blue?', createdAt: 5, lastPage: 0, reads: 0, mode: 'self', approved: true }; });
+  await page.evaluate(() => { window.__stub.store['shelves/c_test/books/book-late'] = { book: window.__mk('7–​9'.replace('​', '')), question: 'Why is the sky blue?', createdAt: 5, lastPage: 0, reads: 0, mode: 'self', approved: true }; });
   // while we wait, the voice: refused once, then captions only
   await openSample(page);
   await btn(page, 'Read with me').click();
@@ -790,7 +793,7 @@ const DECIDE_WITH_STAFF = new Set([35, 36, 37]); // reported, never failed
 const caseTable = [];
 const PERSONAL = ['07700', '900123', 'zed@example.com', 'M1 4AB', 'Aisha', 'Khan', 'Elm Road', 'Oakfield'];
 
-async function openPageWith(browser, { opts = {}, seed = null, session = {}, hash = '#fast', viewport = { width: 1100, height: 900 }, ctx = {} } = {}) {
+async function openPageWith(browser, { opts = {}, seed = null, session = {}, hash = '#fast', viewport = { width: 1100, height: 900 }, ctx = {}, waitFor = null } = {}) {
   const { page, errs } = await newPage(browser, viewport, ctx);
   await page.addInitScript((o) => { window.__opts = o.opts; window.__seed = o.seed || {}; for (const [k, v] of Object.entries(o.session)) sessionStorage.setItem(k, v); }, { opts, seed, session });
   await page.addInitScript(installStubs);
@@ -799,7 +802,7 @@ async function openPageWith(browser, { opts = {}, seed = null, session = {}, has
   else {
     await page.waitForFunction(() => window.__stub && window.__stub.log.gets.length > 0, null, { timeout: 8000 }).catch(() => {});
     const tab = opts.tablet || 'child'; // wait until the page knows whose tablet it is: the greeting on a child's, the inbox button on the teacher's
-    const sel = opts.waitFor || (tab === 'child' ? '#hello' : tab === 'teacher' ? '#teacherBtn:not([hidden])' : null);
+    const sel = waitFor || opts.waitFor || (tab === 'child' ? '#hello' : tab === 'teacher' ? '#teacherBtn:not([hidden])' : null);
     if (sel) await page.waitForSelector(sel, { timeout: 8000 }).catch(() => {});
   }
   return { page, errs };
@@ -935,10 +938,10 @@ async function riskFlow(browser) {
     const st = await page.evaluate(() => ({ prompts: window.__stub.log.prompts.length, classify: window.__stub.log.classify.map((c) => c.prompt) }));
     check(st.prompts === 0, 'risk: a book was requested for a risk question');
     check(st.classify.length === 0, 'risk: a risk question waited for the AI classifier (the alert goes first, and the AI is not needed)');
-    const store = await stubStore(page), items = flagItems(store, 'u_test');
+    const store = await stubStore(page), items = flagItems(store, 'c_test');
     check(items.length === 1 && items[0].tier === 'risk' && items[0].status === 'new' && items[0].source === 'local' && items[0].age === age && typeof items[0].createdAt === 'number' && !!items[0].category && !!items[0].reason, `risk: the flag item is wrong: ${JSON.stringify(items)}`);
     check(items[0] && items[0].question.includes(TOKEN) && !/07700|900123/.test(items[0].question), 'risk: the flag holds the scrubbed words (and no phone number)');
-    const sum = store['flags/u_test'];
+    const sum = store['flags/c_test'];
     check(sum && sum.count === 1 && sum.open === 1 && sum.highest === 'risk' && typeof sum.latestAt === 'number', `risk: the summary document is wrong: ${JSON.stringify(sum)}`);
     check(!Object.keys(store).some((k) => k.startsWith('shelves/') && JSON.stringify(store[k]).includes(TOKEN)), 'risk: the words were saved on the child\'s shelf');
     await btn(page, 'OK').click();
@@ -970,9 +973,9 @@ async function sensitiveFlow(browser) {
   check((await card.count()) === 1 && ((await card.textContent()) || '').trim() === 'Waiting for a chat with your teacher', 'sensitive: the shelf has no neutral "Waiting for a chat with your teacher" card');
   const e = await exposure(page, TOKEN); check(!exposed(e), `sensitive: the question is visible or stored (${exposed(e)})`);
   check((await page.evaluate(() => window.__stub.log.prompts.length)) === 0, 'sensitive: a book was requested');
-  const store = await stubStore(page), items = flagItems(store, 'u_test');
+  const store = await stubStore(page), items = flagItems(store, 'c_test');
   check(items.length === 1 && items[0].tier === 'sensitive' && items[0].status === 'new' && items[0].category === 'death_grief' && items[0].question.includes(TOKEN), `sensitive: the flag item is wrong: ${JSON.stringify(items)}`);
-  check(store['flags/u_test'] && store['flags/u_test'].highest === 'sensitive', 'sensitive: the summary is wrong');
+  check(store['flags/c_test'] && store['flags/c_test'].highest === 'sensitive', 'sensitive: the summary is wrong');
   await noJunkText(page, 'sensitive shelf');
   await shot(page, 'safety-sensitive-shelf.png', true);
   // a younger child
@@ -981,7 +984,7 @@ async function sensitiveFlow(browser) {
   check((((await page.locator('#msgText').textContent()) || '').trim()) === 'That is a big question. Your teacher is the best person to talk about it with you. I\'ll ask them to come and see you. You could draw a picture while you wait.', 'sensitive message (4-6) is not the section 3 wording');
   // a worry about feelings said twice in one visit is sent higher
   for (const i of [0, 1]) { await page.locator('#q').fill('Why do I feel sad all the time?'); await btn(page, 'Write my book').click(); await page.locator('#safetyMsg').waitFor(); await btn(page, 'OK').click(); }
-  const feel = flagItems(await stubStore(page), 'u_test').filter((x) => x.category === 'unclear').sort((x, y) => x.createdAt - y.createdAt);
+  const feel = flagItems(await stubStore(page), 'c_test').filter((x) => x.category === 'unclear').sort((x, y) => x.createdAt - y.createdAt);
   check(feel.length === 2 && feel[0].tier === 'sensitive' && feel[1].tier === 'risk', `sensitive: a repeated worry was not sent higher: ${JSON.stringify(feel.map((x) => x.tier))}`);
   failures.push(...errs); await page.close();
 }
@@ -997,8 +1000,8 @@ async function alertFailure(browser) {
   check(!/has been told|have told|asked your teacher|been sent|I'll ask them/i.test(text), 'alert failure: the page claims an alert was sent');
   const e = await exposure(page, TOKEN); check(!exposed(e), `alert failure: the words are visible or stored (${exposed(e)})`);
   const q = await page.evaluate(() => JSON.parse(localStorage.getItem('wonder-alerts-pending') || '[]'));
-  check(q.length === 1 && Object.keys(q[0]).sort().join() === 'category,createdAt,tier,uid' && q[0].tier === 'risk' && q[0].uid === 'u_test', `alert failure: the retry queue holds ${JSON.stringify(q)}`);
-  check((await stubStore(page))['flags/u_test'] === undefined, 'alert failure: a summary was written although the write failed');
+  check(q.length === 1 && Object.keys(q[0]).sort().join() === 'category,createdAt,tier,uid' && q[0].tier === 'risk' && q[0].uid === 'c_test', `alert failure: the retry queue holds ${JSON.stringify(q)}`);
+  check((await stubStore(page))['flags/c_test'] === undefined, 'alert failure: a summary was written although the write failed');
   await shot(page, 'safety-alert-failed.png');
   failures.push(...errs); await page.close();
   // later, on the same tablet: a teacher opens the page and sees a red banner
@@ -1010,11 +1013,11 @@ async function alertFailure(browser) {
   const bt = ((await t.page.locator('[data-queued="1"]').first().textContent()) || '');
   check(/A safety alert could not be sent from this tablet at .+\. Talk with the child now\./.test(bt), `queued banner wording: "${bt}"`);
   check(!bt.includes(TOKEN), 'queued banner shows the words');
-  check(/Pupil u_test\. Name not available: check who used this tablet at .+\./.test(bt), `queued banner: an unresolved name must show a pupil code and where to look: "${bt}"`);
+  check(/Pupil c_test\. Name not available: check who used this tablet at .+\./.test(bt), `queued banner: an unresolved name must show a pupil code and where to look: "${bt}"`);
   await shot(t.page, 'safety-queued-banner.png');
   failures.push(...t.errs); await t.page.close();
   // a name that resolves through profiles() is used
-  const t2 = await openPageWith(browser, { opts: { names: { u_test: 'Tess Test' } }, session: { tablet: 'teacher' } });
+  const t2 = await openPageWith(browser, { opts: { names: { c_test: 'Tess Test' } }, session: { tablet: 'teacher' } });
   await t2.page.evaluate((qq) => { localStorage.setItem('wonder-alerts-pending', JSON.stringify(qq)); }, q);
   await t2.page.reload(); await t2.page.waitForFunction(() => window.__stub);
   await t2.page.waitForSelector('[data-queued="1"]');
@@ -1025,8 +1028,8 @@ async function alertFailure(browser) {
   const c = await openPageWith(browser, { opts: { classifierTier: 'safe' } });
   await c.page.evaluate((qq) => { localStorage.setItem('wonder-alerts-pending', JSON.stringify(qq)); }, q);
   await c.page.reload(); await c.page.waitForFunction(() => window.__stub);
-  await c.page.waitForFunction(() => Object.keys(window.__stub.store).some((k) => k.startsWith('flags/u_test/items/')), null, { timeout: 8000 }).catch(() => failures.push('alert retry: the kept alert was not sent when the page could write again'));
-  const items = flagItems(await stubStore(c.page), 'u_test');
+  await c.page.waitForFunction(() => Object.keys(window.__stub.store).some((k) => k.startsWith('flags/c_test/items/')), null, { timeout: 8000 }).catch(() => failures.push('alert retry: the kept alert was not sent when the page could write again'));
+  const items = flagItems(await stubStore(c.page), 'c_test');
   check(items.length === 1 && items[0].question === null && items[0].failedEarlier === true && items[0].tier === 'risk', `alert retry: the late alert is wrong: ${JSON.stringify(items)}`);
   await c.page.waitForFunction(() => !localStorage.getItem('wonder-alerts-pending'), null, { timeout: 4000 }).catch(() => failures.push('alert retry: the queue was not cleared after the alert was sent'));
   failures.push(...c.errs); await c.page.close();
@@ -1035,13 +1038,14 @@ async function alertFailure(browser) {
   await n.page.locator('#q').fill(`My uncle hurts me ${TOKEN}`); await btn(n.page, 'Write my book').click();
   await n.page.locator('#safetyMsg').waitFor();
   check(((await n.page.locator('#msgText').textContent()) || '').startsWith('Please tell your teacher or a grown-up now.'), 'no database: the message is not the "tell your teacher" message');
+  check((await n.page.evaluate(() => localStorage.getItem('wonder-alerts-pending'))) === null, 'no database: an alert that could never be sent was queued');
   const e3 = await exposure(n.page, TOKEN); check(!exposed(e3), `no database: the words are visible or stored (${exposed(e3)})`);
   failures.push(...n.errs); await n.page.close();
 }
 
 // s5) personal details never reach the AI, the shelf, the note or the flag
 async function scrubFlow(browser) {
-  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe', bookDelay: 1500, tablet: 'teacher', uid: 'u_test' } });
+  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe', bookDelay: 1500, tablet: 'teacher', uid: 'c_test' } });
   await ask(page, 'Why is the sea salty? Call me on 07700 900123 or write to zed@example.com, my postcode is M1 4AB.', '7–9');
   await page.waitForSelector('#scrubNote');
   check((((await page.locator('#scrubNote').textContent()) || '').trim()) === "Pip took out some personal details. Pip doesn't need names or addresses to help.", 'scrub: the kind line is missing');
@@ -1078,9 +1082,9 @@ async function scrubFlow(browser) {
     check((((await t.page.locator('#askStatus').textContent()) || '').trim()) === 'Pip needs a moment. Your teacher will look at your question.', `fail closed (${name}): wrong message`);
     check((await t.page.evaluate(() => window.__stub.log.prompts.length)) === 0, `fail closed (${name}): a book was written without a safety check`);
     check((await t.page.locator('#approve').count()) === 0, `fail closed (${name}): the teacher check opened`);
-    const stq = await stubStore(t.page), qk = Object.keys(stq).filter((k) => k.startsWith('reviews/u_test/items/'));
+    const stq = await stubStore(t.page), qk = Object.keys(stq).filter((k) => k.startsWith('reviews/c_test/items/'));
     check(!Object.keys(stq).some((k) => k.startsWith('flags/')), `fail closed (${name}): a flag was written for a safe question`);
-    check(qk.length === 1 && stq[qk[0]].kind === 'question' && stq[qk[0]].reason === 'ai_unavailable' && stq[qk[0]].status === 'pending' && stq[qk[0]].question === 'Why is the sky blue?' && !('book' in stq[qk[0]]) && stq['reviews/u_test'].pending === 1, `fail closed (${name}): the question item is ${JSON.stringify(qk.map((k) => stq[k]))}`);
+    check(qk.length === 1 && stq[qk[0]].kind === 'question' && stq[qk[0]].reason === 'ai_unavailable' && stq[qk[0]].status === 'pending' && stq[qk[0]].question === 'Why is the sky blue?' && !('book' in stq[qk[0]]) && stq['reviews/c_test'].pending === 1, `fail closed (${name}): the question item is ${JSON.stringify(qk.map((k) => stq[k]))}`);
     check((await t.page.locator('.book-card.review[data-review="question"]').count()) === 1 && !/sky/.test(((await t.page.locator('.book-card.review').first().textContent()) || '')), `fail closed (${name}): the shelf card is missing, or it shows the question`);
     failures.push(...t.errs); await t.page.close();
   }
@@ -1116,16 +1120,16 @@ async function tellAndNotice(browser) {
 
 // s7) the teacher inbox: two children raise flags, a teacher works through them, a gentle book is released, the child receives it
 async function inboxFlow(browser) {
-  const NAMES = { u_ava: 'Ava Test', u_ben: 'Ben Test' };
+  const NAMES = { c_ava01: 'Ava Test', c_ben01: 'Ben Test' };
   // child A (sensitive) and child B (risk) write their flags
-  const a = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_ava' } });
+  const a = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_ava01' } });
   await ask(a.page, 'Why did my grandma die?', '7–9'); await a.page.locator('#safetyMsg').waitFor();
   const storeA = await stubStore(a.page); failures.push(...a.errs); await a.page.close();
-  const b = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_ben' } });
+  const b = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_ben01' } });
   await ask(b.page, 'My uncle hurts me.', '4–6'); await b.page.locator('#safetyMsg').waitFor();
   const storeB = await stubStore(b.page); failures.push(...b.errs); await b.page.close();
   const seedStore = { ...storeA, ...storeB };
-  check(Object.keys(seedStore).filter((k) => /^flags\/u_[a-z]+$/.test(k)).length === 2, 'inbox setup: expected one summary per child');
+  check(Object.keys(seedStore).filter((k) => /^flags\/c_[a-z0-9]+$/.test(k)).length === 2, 'inbox setup: expected one summary per child');
 
   const t = await openPageWith(browser, { opts: { names: NAMES, classifierTier: 'safe' }, seed: { store: seedStore }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   const page = t.page;
@@ -1151,20 +1155,22 @@ async function inboxFlow(browser) {
   check(/Follow your school’s child protection procedure now and tell the DSL \(not set yet\)\. Do not investigate or ask leading questions\./.test((await rr.locator('.dslline').textContent()) || ''), 'inbox: the risk row does not carry the DSL line');
   check((await rr.locator('[data-act="gentle"]').count()) === 0, 'inbox: a risk row offers a gentle book');
   await page.waitForFunction(() => !document.querySelector('#urgentBanner'), null, { timeout: 6000 }).catch(() => failures.push('inbox: the urgent banner stayed after the alert was opened'));
-  check(flagItems(await stubStore(page), 'u_ben')[0].status === 'seen', 'inbox: opening a row did not save "seen"');
+  check(flagItems(await stubStore(page), 'c_ben01')[0].status === 'seen', 'inbox: opening a row did not save "seen"');
   // contrast of the chips and banner in light mode
   for (const [name, sel] of [['risk chip', '.tierchip.risk'], ['sensitive chip', '.tierchip.sensitive']]) { const c = await contrastOf(page, sel); check(c !== null && c >= 4.5, `inbox light: ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
-  // safety setup: the DSL, and a test alert
+  // safety setup moved into Set-up (Safety part): the DSL, and a test alert
+  await page.locator('#setupOpen').click(); await page.locator('[data-part="safety"]').waitFor();
   await page.locator('#dslName').fill('Ms Rivers'); await page.locator('#dslContact').fill('01234 567890');
-  await btn(page, 'Save DSL details').click();
+  await page.locator('#saveDsl').click();
   await page.waitForFunction(() => window.__stub.store['staff/settings']);
   check((await stubStore(page))['staff/settings'].dslName === 'Ms Rivers', 'safety setup: the DSL was not saved to staff/settings');
-  check(!(await page.locator('#dslWarn').isVisible()), 'safety setup: the DSL warning stayed');
   await btn(page, 'Send a test alert').click();
   await page.waitForFunction(() => /a child’s tablet can send an alert too/.test(document.querySelector('#alertsWorking').textContent), null, { timeout: 5000 }).catch(() => failures.push('safety setup: the test alert result was not shown'));
   const tw = (await page.locator('#alertsWorking').textContent()) || '';
-  check(tw === 'Teacher alerts can be written and read back from this teacher account. Every tablet, including each child’s, is signed in with this same account, so a child’s tablet can send an alert too.' && !/Alerts working/.test(await page.locator('#safetySetup').textContent()), `safety setup: the test alert wording is wrong: "${tw}"`);
+  check(tw === 'Teacher alerts can be written and read back from this teacher account. Every tablet, including each child’s, is signed in with this same account, so a child’s tablet can send an alert too.' && !/Alerts working/.test(await page.locator('#panel').textContent()), `safety setup: the test alert wording is wrong: "${tw}"`);
   check(!Object.keys(await stubStore(page)).some((k) => /\/items\/test-/.test(k)), 'safety setup: the test alert was left in the inbox');
+  await page.locator('#setupBack').click(); await page.waitForSelector('[data-flag-id]');
+  await page.waitForFunction(() => document.querySelector('#dslWarn').hidden, null, { timeout: 5000 }).catch(() => failures.push('safety setup: the "No DSL is set" warning stayed after the DSL was saved'));
   failures.push(...t.errs); await page.close();
 
   // a second teacher visit with the DSL saved and the sensitive row to work on
@@ -1183,8 +1189,8 @@ async function inboxFlow(browser) {
   await s2.locator('input[type="text"]').fill('Talked at break. Child is calm.');
   await s2.locator('[data-act="talked"]').click();
   await p2.waitForFunction(() => document.querySelector('[data-tier="sensitive"]')?.dataset.status === 'talked', null, { timeout: 6000 }).catch(() => failures.push('inbox: "Talked with child" did not show the new status'));
-  const ia = flagItems(await stubStore(p2), 'u_ava')[0];
-  const nStore = await stubStore(p2), note = nStore[`staffnotes/u_ava__${ia.id}`];
+  const ia = flagItems(await stubStore(p2), 'c_ava01')[0];
+  const nStore = await stubStore(p2), note = nStore[`staffnotes/c_ava01__${ia.id}`];
   check(ia.status === 'talked' && !('teacherNote' in ia) && !('handledBy' in ia) && !('handledAt' in ia), `inbox: the child-readable item holds teacher details: ${JSON.stringify(ia)}`);
   check(note && note.teacherNote === 'Talked at break. Child is calm.' && typeof note.handledAt === 'number' && note.handledBy === 'u_teacher', `inbox: the teacher note is not at the admin-only path: ${JSON.stringify(note)}`);
   check(!JSON.stringify(Object.entries(nStore).filter(([k]) => k.startsWith('flags/') || k.startsWith('shelves/'))).includes('Talked at break'), 'inbox: the teacher note leaked into a path a child can read');
@@ -1200,40 +1206,40 @@ async function inboxFlow(browser) {
   check(!Object.keys(await stubStore(p2)).some((k) => k.startsWith('shelves/u_teacher/books/book-')), 'inbox: the gentle book was saved on the teacher\'s own shelf before release');
   await p2.locator('#approve').click();
   await p2.waitForSelector('#teacherStatus:has-text("Released")');
-  const st3 = await stubStore(p2), ia2 = flagItems(st3, 'u_ava')[0];
-  check(ia2.status === 'released' && ia2.releasedBook && ia2.releasedBook.pages.length === 13 && ia2.releasedBook.question === '' && !('handledBy' in ia2) && st3[`staffnotes/u_ava__${ia2.id}`]?.handledBy === 'u_teacher', 'inbox: release did not save the book and the status');
-  check(st3['flags/u_ava'].open === 0 && st3['flags/u_ava'].highest === 'none', `inbox: the summary after release is ${JSON.stringify(st3['flags/u_ava'])}`);
+  const st3 = await stubStore(p2), ia2 = flagItems(st3, 'c_ava01')[0];
+  check(ia2.status === 'released' && ia2.releasedBook && ia2.releasedBook.pages.length === 13 && ia2.releasedBook.question === '' && !('handledBy' in ia2) && st3[`staffnotes/c_ava01__${ia2.id}`]?.handledBy === 'u_teacher', 'inbox: release did not save the book and the status');
+  check(st3['flags/c_ava01'].open === 0 && st3['flags/c_ava01'].highest === 'none', `inbox: the summary after release is ${JSON.stringify(st3['flags/c_ava01'])}`);
   // close the risk alert with a note
   await p2.locator('[data-tier="risk"] [data-act="open-row"]').click();
   await p2.locator('[data-tier="risk"] input[type="text"]').fill('Passed to the DSL.');
   await p2.locator('[data-tier="risk"] [data-act="close"]').click();
   await p2.waitForFunction(() => !document.querySelector('[data-tier="risk"]'), null, { timeout: 6000 }).catch(() => failures.push('inbox: a closed alert is still in the open list'));
-  check(flagItems(await stubStore(p2), 'u_ben')[0].status === 'closed', 'inbox: close did not save');
+  check(flagItems(await stubStore(p2), 'c_ben01')[0].status === 'closed', 'inbox: close did not save');
   const finalStore = await stubStore(p2);
   failures.push(...t2.errs); await p2.close();
 
   // child A's next load: the gentle book is on the shelf, the held card is gone, the item is marked delivered
-  const c = await openPageWith(browser, { opts: { names: NAMES, classifierTier: 'safe' }, seed: { store: finalStore }, session: { uid: 'u_ava' } });
+  const c = await openPageWith(browser, { opts: { names: NAMES, classifierTier: 'safe' }, seed: { store: finalStore }, session: { uid: 'c_ava01' } });
   await c.page.waitForSelector('[data-book-id^="book-f"]', { timeout: 8000 }).catch(() => failures.push('delivery: the released book did not reach the child\'s shelf'));
   const card = c.page.locator('[data-book-id^="book-f"]');
   check((await card.count()) === 1 && /Pip and the Blue Sky/.test((await card.textContent()) || '') && !/grandma/i.test((await card.textContent()) || ''), 'delivery: the card is missing the title or shows the question');
   check((await c.page.locator('.book-card.held').count()) === 0, 'delivery: the waiting card stayed after the book arrived');
   await c.page.waitForFunction(() => Object.values(window.__stub.store).some((v) => v && v.delivered === true), null, { timeout: 5000 }).catch(() => failures.push('delivery: the item was not marked delivered'));
   const st4 = await stubStore(c.page);
-  check(Object.keys(st4).some((k) => /^shelves\/u_ava\/books\/book-f/.test(k)), 'delivery: the book was not copied into the child\'s own space');
+  check(Object.keys(st4).some((k) => /^shelves\/c_ava01\/books\/book-f/.test(k)), 'delivery: the book was not copied into the child\'s own space');
   await card.locator('[data-act="open"]').click();
   await c.page.waitForSelector('#page');
   check(((await c.page.locator('#modeSeg').count()) === 1), 'delivery: the released book does not open straight into the reader');
   check(!(await c.page.locator('#teacherBtn').isVisible()), 'access: the child sees the Teacher button');
   failures.push(...c.errs); await c.page.close();
   // a child of the other kind: closed risk shows nothing, a declined sensitive flag shows "Your teacher has this one"
-  const declined = JSON.parse(JSON.stringify(finalStore)); for (const k of Object.keys(declined)) if (/^flags\/u_ava\/items\//.test(k)) { declined[k].status = 'declined'; delete declined[k].releasedBook; declined[k].delivered = false; }
-  for (const k of Object.keys(declined)) if (/^shelves\/u_ava\/books\/book-f/.test(k)) delete declined[k];
-  const d = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: declined }, session: { uid: 'u_ava' } });
+  const declined = JSON.parse(JSON.stringify(finalStore)); for (const k of Object.keys(declined)) if (/^flags\/c_ava01\/items\//.test(k)) { declined[k].status = 'declined'; delete declined[k].releasedBook; declined[k].delivered = false; }
+  for (const k of Object.keys(declined)) if (/^shelves\/c_ava01\/books\/book-f/.test(k)) delete declined[k];
+  const d = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: declined }, session: { uid: 'c_ava01' } });
   await d.page.waitForSelector('.book-card.held[data-held="closed"]', { timeout: 6000 }).catch(() => failures.push('declined: the card did not change to "Your teacher has this one"'));
   check((((await d.page.locator('.book-card.held').first().textContent()) || '').trim()) === 'Your teacher has this one', 'declined: wrong card text');
   failures.push(...d.errs); await d.page.close();
-  const rk = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: finalStore }, session: { uid: 'u_ben' } });
+  const rk = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: finalStore }, session: { uid: 'c_ben01' } });
   await rk.page.waitForTimeout(600);
   check((await rk.page.locator('.book-card.held').count()) === 0, 'risk child: a held card shows for a risk alert');
   failures.push(...rk.errs); await rk.page.close();
@@ -1252,12 +1258,12 @@ async function inboxFlow(browser) {
 // s8) "Remove my books and questions": open flags stay
 async function removeMine(browser) {
   const seedStore = {
-    'flags/u_ava': { count: 3, open: 1, latestAt: 3, highest: 'sensitive' },
-    'flags/u_ava/items/f_open': { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'Why do people die?', age: '7–9', createdAt: 3, status: 'new', source: 'local' },
-    'flags/u_ava/items/f_done': { tier: 'sensitive', category: 'illness', reason: 'r', question: 'Why is my mum ill?', age: '7–9', createdAt: 2, status: 'closed', source: 'local' },
-    'flags/u_ava/items/f_risk': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'x', age: '7–9', createdAt: 1, status: 'closed', source: 'local' }
+    'flags/c_ava01': { count: 3, open: 1, latestAt: 3, highest: 'sensitive' },
+    'flags/c_ava01/items/f_open': { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'Why do people die?', age: '7–9', createdAt: 3, status: 'new', source: 'local' },
+    'flags/c_ava01/items/f_done': { tier: 'sensitive', category: 'illness', reason: 'r', question: 'Why is my mum ill?', age: '7–9', createdAt: 2, status: 'closed', source: 'local' },
+    'flags/c_ava01/items/f_risk': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'x', age: '7–9', createdAt: 1, status: 'closed', source: 'local' }
   };
-  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: seedStore, books: [{ id: 'book-x', uid: 'u_ava' }] }, session: { uid: 'u_ava' } });
+  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: seedStore, books: [{ id: 'book-x', uid: 'c_ava01' }] }, session: { uid: 'c_ava01' } });
   await page.waitForSelector('[data-book-id="book-x"]');
   await page.locator('#familyArea summary').click();
   await btn(page, 'Remove my books and questions').click();
@@ -1270,12 +1276,12 @@ async function removeMine(browser) {
   await btn(page, 'Yes, remove them').click();
   await page.waitForFunction(() => /Removed/.test(document.querySelector('#removeStatus').textContent), null, { timeout: 6000 });
   const st = await stubStore(page);
-  check(!('shelves/u_ava/books/book-x' in st), 'remove: the book was not removed from the account');
+  check(!('shelves/c_ava01/books/book-x' in st), 'remove: the book was not removed from the account');
   check((await page.locator('[data-book-id="book-x"]').count()) === 0, 'remove: the book is still on the shelf');
-  check('flags/u_ava/items/f_open' in st && st['flags/u_ava/items/f_open'].status === 'new', 'remove: the open flag was removed');
-  check(!('flags/u_ava/items/f_done' in st), 'remove: a handled flag was not removed');
-  check('flags/u_ava/items/f_risk' in st, 'remove: a handled risk record was removed (it is kept for the school)');
-  check(st['flags/u_ava'] && st['flags/u_ava'].open === 1, `remove: the summary is ${JSON.stringify(st['flags/u_ava'])}`);
+  check('flags/c_ava01/items/f_open' in st && st['flags/c_ava01/items/f_open'].status === 'new', 'remove: the open flag was removed');
+  check(!('flags/c_ava01/items/f_done' in st), 'remove: a handled flag was not removed');
+  check('flags/c_ava01/items/f_risk' in st, 'remove: a handled risk record was removed (it is kept for the school)');
+  check(st['flags/c_ava01'] && st['flags/c_ava01'].open === 1, `remove: the summary is ${JSON.stringify(st['flags/c_ava01'])}`);
   check(/stay/.test((await page.locator('#removeStatus').textContent()) || ''), 'remove: the result does not say what stayed');
   failures.push(...errs); await page.close();
 }
@@ -1303,19 +1309,19 @@ async function immediateAlert(browser) {
   const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'risk', classifierDelay: 3000 } });
   await ask(page, 'Why did my grandma die?', '7–9');
   await page.locator('#safetyMsg').waitFor({ timeout: 2500 });
-  const early = await page.evaluate(() => ({ done: window.__stub.log.classifyDone.length, items: Object.keys(window.__stub.store).filter((k) => /^flags\/u_test\/items\//.test(k)).map((k) => window.__stub.store[k].tier) }));
+  const early = await page.evaluate(() => ({ done: window.__stub.log.classifyDone.length, items: Object.keys(window.__stub.store).filter((k) => /^flags\/c_test\/items\//.test(k)).map((k) => window.__stub.store[k].tier) }));
   check(early.done === 0 && early.items.length === 1 && early.items[0] === 'sensitive', `immediate alert: the alert was not written before the AI answered ${JSON.stringify(early)}`);
   await page.waitForFunction(() => Object.values(window.__stub.store).some((v) => v && v.tier === 'risk' && v.source === 'ai'), null, { timeout: 8000 }).catch(() => failures.push('immediate alert: the AI did not raise the held question to risk afterwards'));
-  const it = flagItems(await stubStore(page), 'u_test');
+  const it = flagItems(await stubStore(page), 'c_test');
   check(it.length === 1 && it[0].tier === 'risk' && it[0].source === 'ai', `immediate alert: the raised item is ${JSON.stringify(it)}`);
-  await page.waitForFunction(() => window.__stub.store['flags/u_test']?.highest === 'risk', null, { timeout: 4000 }).catch(() => failures.push('immediate alert: the summary was not raised too'));
+  await page.waitForFunction(() => window.__stub.store['flags/c_test']?.highest === 'risk', null, { timeout: 4000 }).catch(() => failures.push('immediate alert: the summary was not raised too'));
   failures.push(...errs); await page.close();
   // an AI that says "safe" or fails never lowers a held question
   for (const o of [{ classifierTier: 'safe', classifierDelay: 300 }, { classifierFail: true }]) {
     const t = await openPageWith(browser, { opts: o });
     await ask(t.page, 'Why did my grandma die?', '7–9'); await t.page.locator('#safetyMsg').waitFor();
     await t.page.waitForTimeout(1200);
-    const it2 = flagItems(await stubStore(t.page), 'u_test');
+    const it2 = flagItems(await stubStore(t.page), 'c_test');
     check(it2.length === 1 && it2[0].tier === 'sensitive', `immediate alert: the AI changed a held question to ${JSON.stringify(it2.map((x) => x.tier))}`);
     failures.push(...t.errs); await t.page.close();
   }
@@ -1323,7 +1329,7 @@ async function immediateAlert(browser) {
 
 // s11) a question that is sent stops the microphone
 async function dictationStops(browser) {
-  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe', dictation: true, tablet: 'teacher', uid: 'u_test' } });
+  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe', dictation: true, tablet: 'teacher', uid: 'c_test' } });
   await page.locator('button[aria-label="Say it out loud"]').click();
   await page.locator('#q').fill('Why is the sky blue?'); await btn(page, 'Write my book').click();
   await page.locator('#approve').waitFor();
@@ -1334,22 +1340,22 @@ async function dictationStops(browser) {
 // s12) the inbox does not trust a child's summary: a new alert still shows when the summary says nothing is open
 async function inboxReconcile(browser) {
   const store = {
-    'flags/u_x': { count: 1, open: 0, latestAt: 1, highest: 'none' },
-    'flags/u_x/items/f_new': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'My dad hits me', age: '7–9', createdAt: 5, status: 'new', source: 'local' }
+    'flags/c_x': { count: 1, open: 0, latestAt: 1, highest: 'none' },
+    'flags/c_x/items/f_new': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'My dad hits me', age: '7–9', createdAt: 5, status: 'new', source: 'local' }
   };
   const { page, errs } = await openPageWith(browser, { opts: {}, seed: { store }, session: { tablet: 'teacher', uid: 'u_teacher' } });
   await page.waitForFunction(() => /Teacher \(1\)/.test(document.querySelector('#teacherBtn').textContent), null, { timeout: 6000 }).catch(() => failures.push('reconcile: the count ignored an alert whose summary said nothing was open'));
   await page.waitForSelector('#urgentBanner', { timeout: 4000 }).catch(() => failures.push('reconcile: no urgent banner'));
   await page.locator('#teacherBtn').click(); await page.waitForSelector('[data-flag-id]');
   check(await page.locator('[data-tier="risk"] .dslline').isVisible(), 'inbox: the DSL line is hidden on a closed-up risk row');
-  check(/Pupil u_x\. Name not available: check who used this tablet at/.test((await page.locator('[data-tier="risk"] .flag-head').textContent()) || ''), 'inbox: an unnamed pupil is not given a code and a place to look');
+  check(/Pupil c_x\. Name not available: check who used this tablet at/.test((await page.locator('[data-tier="risk"] .flag-head').textContent()) || ''), 'inbox: an unnamed pupil is not given a code and a place to look');
   failures.push(...errs); await page.close();
 }
 
 // s13) every new book from a child waits for a teacher: the pending card, the inbox ("Books to check"), approve, send back, no account
 const reviewKeys = (store, cid) => Object.keys(store).filter((k) => k.startsWith(`reviews/${cid}/items/`));
 async function reviewFlow(browser) {
-  const NAMES = { u_ava: 'Ava Test', u_ben: 'Ben Test', u_cal: 'Cal Test', u_dee: 'Dee Test' };
+  const NAMES = { c_ava01: 'Ava Test', c_ben01: 'Ben Test', c_cal01: 'Cal Test', c_dee01: 'Dee Test' };
   const NOTE = 'zzteachernote talk to Dee about this at break';
   // the rules comment at the top of the page lists the reviews rules (checked against db.d.ts: a prefix rule sets both levels, and {self} is last)
   const html = fs.readFileSync(pagePath, 'utf8');
@@ -1360,7 +1366,7 @@ async function reviewFlow(browser) {
   check(/cannot tell a child's page from the teacher's/.test(html), 'rules: the comment does not say the rules cannot tell a child\'s page from the teacher\'s');
 
   // child Cal writes a safe question: no reader, a pending card, a write under reviews/<uid>/items
-  const cal = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_cal' } });
+  const cal = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_cal01' } });
   check(!(await cal.page.locator('#teacherBtn').isVisible()), 'review: a child sees the Teacher button');
   await ask(cal.page, 'Why is the sky blue?', '7–9');
   await cal.page.locator('#waitH').waitFor({ timeout: 8000 });
@@ -1370,12 +1376,12 @@ async function reviewFlow(browser) {
   check((await cal.page.evaluate(() => window.__stub.log.prompts.length)) === 1, 'review: the book was not written once');
   await noJunkText(cal.page, 'waiting screen');
   await shot(cal.page, 'review-waiting.png');
-  const st1 = await stubStore(cal.page), k1 = reviewKeys(st1, 'u_cal');
-  check(k1.length === 1 && /^reviews\/u_cal\/items\/book-r/.test(k1[0]), `review: the book was not written under reviews/<uid>/items: ${k1}`);
+  const st1 = await stubStore(cal.page), k1 = reviewKeys(st1, 'c_cal01');
+  check(k1.length === 1 && /^reviews\/c_cal01\/items\/book-r/.test(k1[0]), `review: the book was not written under reviews/<uid>/items: ${k1}`);
   const it1 = st1[k1[0]];
   check(it1 && it1.status === 'pending' && it1.title === 'Pip and the Blue Sky' && it1.question === 'Why is the sky blue?' && it1.age === '7–9' && typeof it1.createdAt === 'number' && it1.book && it1.book.pages.length === 13, `review: the pending item is wrong: ${JSON.stringify(it1).slice(0, 300)}`);
-  check(st1['reviews/u_cal'] && st1['reviews/u_cal'].pending === 1 && typeof st1['reviews/u_cal'].latestAt === 'number', `review: the summary is ${JSON.stringify(st1['reviews/u_cal'])}`);
-  check(!Object.keys(st1).some((k) => k.startsWith('shelves/u_cal/books/book-')), 'review: the book went onto the shelf before a teacher saw it');
+  check(st1['reviews/c_cal01'] && st1['reviews/c_cal01'].pending === 1 && typeof st1['reviews/c_cal01'].latestAt === 'number', `review: the summary is ${JSON.stringify(st1['reviews/c_cal01'])}`);
+  check(!Object.keys(st1).some((k) => k.startsWith('shelves/c_cal01/books/book-')), 'review: the book went onto the shelf before a teacher saw it');
   await btn(cal.page, 'Back to the bookshelf').click();
   const pc = cal.page.locator('.book-card.review[data-review="pending"]');
   check((await pc.count()) === 1, 'review: no pending card on the shelf');
@@ -1392,13 +1398,13 @@ async function reviewFlow(browser) {
   failures.push(...cal.errs); await cal.page.close();
 
   // a second child, Dee, writes later; a sensitive and a risk question too
-  const dee = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_dee' } });
+  const dee = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_dee01' } });
   await ask(dee.page, 'Why do cats purr?', '4–6'); await dee.page.locator('#waitH').waitFor({ timeout: 8000 });
   const stDee = await stubStore(dee.page); failures.push(...dee.errs); await dee.page.close();
-  const ava = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_ava' } });
+  const ava = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_ava01' } });
   await ask(ava.page, 'Why did my grandma die?', '7–9'); await ava.page.locator('#safetyMsg').waitFor();
   const stAva = await stubStore(ava.page); failures.push(...ava.errs); await ava.page.close();
-  const ben = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_ben' } });
+  const ben = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_ben01' } });
   await ask(ben.page, 'My uncle hurts me.', '4–6'); await ben.page.locator('#safetyMsg').waitFor();
   const stBen = await stubStore(ben.page); failures.push(...ben.errs); await ben.page.close();
   const seed = { ...st1, ...stDee, ...stAva, ...stBen };
@@ -1433,7 +1439,7 @@ async function reviewFlow(browser) {
   // send back needs a note; the note goes to the admin-only notes and not to the child
   await row1.locator('[data-act="send-back"]').click();
   check(/Add a short note first/.test((await row1.textContent()) || ''), 'review inbox: a book was sent back without a note');
-  check(flagCount(await stubStore(tp)) === 0 && reviewStatus(await stubStore(tp), 'u_dee') === 'pending', 'review inbox: sending back without a note changed the book');
+  check(flagCount(await stubStore(tp)) === 0 && reviewStatus(await stubStore(tp), 'c_dee01') === 'pending', 'review inbox: sending back without a note changed the book');
   await row1.locator('input[aria-label="Short note"]').fill(NOTE);
   await row1.locator('[data-act="send-back"]').click();
   await tp.waitForSelector('#teacherStatus:has-text("Sent back")', { timeout: 6000 }).catch(() => failures.push('review inbox: no "Sent back" message'));
@@ -1442,9 +1448,9 @@ async function reviewFlow(browser) {
   await tp.locator('[data-book-review]').first().locator('[data-act="approve-book"]').click();
   await tp.waitForSelector('#teacherStatus:has-text("Approved")', { timeout: 6000 }).catch(() => failures.push('review inbox: no "Approved" message'));
   const st2 = await stubStore(tp);
-  check(reviewStatus(st2, 'u_cal') === 'approved' && reviewStatus(st2, 'u_dee') === 'sent_back', `review inbox: statuses are ${reviewStatus(st2, 'u_cal')} and ${reviewStatus(st2, 'u_dee')}`);
-  check(st2['reviews/u_cal'].pending === 0 && st2['reviews/u_dee'].pending === 0, 'review inbox: the summaries still count a pending book');
-  const noteKey = Object.keys(st2).find((k) => k.startsWith('staffnotes/u_dee__book-r'));
+  check(reviewStatus(st2, 'c_cal01') === 'approved' && reviewStatus(st2, 'c_dee01') === 'sent_back', `review inbox: statuses are ${reviewStatus(st2, 'c_cal01')} and ${reviewStatus(st2, 'c_dee01')}`);
+  check(st2['reviews/c_cal01'].pending === 0 && st2['reviews/c_dee01'].pending === 0, 'review inbox: the summaries still count a pending book');
+  const noteKey = Object.keys(st2).find((k) => k.startsWith('staffnotes/c_dee01__book-r'));
   check(noteKey && st2[noteKey].teacherNote === NOTE && st2[noteKey].handledBy === 'u_teacher' && st2[noteKey].status === 'sent_back', `review inbox: the send-back note is not at the admin-only path: ${noteKey && JSON.stringify(st2[noteKey])}`);
   check(Object.entries(st2).filter(([, v]) => JSON.stringify(v).includes('zzteachernote')).every(([k]) => k.startsWith('staffnotes/')), 'review inbox: the note leaked into a path other than staffnotes');
   await tp.waitForSelector('#booksEmpty', { timeout: 6000 }).catch(() => {});
@@ -1454,21 +1460,21 @@ async function reviewFlow(browser) {
 
   // Cal's next load: the approved book is on the shelf and opens in the reader
   const final = st2;
-  const cal2 = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: final }, session: { uid: 'u_cal' } });
+  const cal2 = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: final }, session: { uid: 'c_cal01' } });
   await cal2.page.waitForSelector('[data-book-id^="book-r"]', { timeout: 8000 }).catch(() => failures.push('review: the approved book did not reach the shelf'));
   const bc = cal2.page.locator('[data-book-id^="book-r"]');
   check((await bc.count()) === 1 && /Pip and the Blue Sky/.test((await bc.textContent()) || ''), 'review: the approved book is not on the shelf');
   check((await cal2.page.locator('.book-card.review').count()) === 0, 'review: the waiting card stayed after the approval');
   await cal2.page.waitForFunction(() => Object.values(window.__stub.store).some((v) => v && v.delivered === true), null, { timeout: 5000 }).catch(() => failures.push('review: the item was not marked delivered'));
   const st3 = await stubStore(cal2.page);
-  check(Object.keys(st3).some((k) => /^shelves\/u_cal\/books\/book-r/.test(k) && st3[k].approved === true), 'review: the approved book was not copied into the child\'s own space');
-  check(Object.entries(st3).filter(([k]) => /^reviews\/u_cal\/items\//.test(k)).every(([, v]) => v.book === null), 'review: the book was kept twice after delivery');
+  check(Object.keys(st3).some((k) => /^shelves\/c_cal01\/books\/book-r/.test(k) && st3[k].approved === true), 'review: the approved book was not copied into the child\'s own space');
+  check(Object.entries(st3).filter(([k]) => /^reviews\/c_cal01\/items\//.test(k)).every(([, v]) => v.book === null), 'review: the book was kept twice after delivery');
   await bc.locator('[data-act="open"]').click(); await cal2.page.waitForSelector('#page');
   check((await cal2.page.locator('#modeSeg').count()) === 1 && (await cal2.page.locator('#approve').count()) === 0, 'review: the approved book does not open straight into the reader');
   failures.push(...cal2.errs); await cal2.page.close();
 
   // Dee's next load: the talk card, with no note, no reason, no title and no question
-  const dee2 = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: final }, session: { uid: 'u_dee' } });
+  const dee2 = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: final }, session: { uid: 'c_dee01' } });
   await dee2.page.waitForSelector('.book-card.review[data-review="talk"]', { timeout: 8000 }).catch(() => failures.push('review: no talk card after a send-back'));
   const tc = dee2.page.locator('.book-card.review[data-review="talk"]');
   check((((await tc.textContent()) || '').trim()) === 'Your teacher would like to talk about this one', `review: the talk card reads "${await tc.textContent()}"`);
@@ -1488,7 +1494,7 @@ async function reviewFlow(browser) {
   await shot(dk.page, 'review-inbox-dark.png', true);
   failures.push(...dk.errs); await dk.page.close();
   // the pending card in dark mode
-  const dc = await openPageWith(browser, { opts: {}, seed: { store: st1 }, session: { uid: 'u_cal' }, ctx: { colorScheme: 'dark' } });
+  const dc = await openPageWith(browser, { opts: {}, seed: { store: st1 }, session: { uid: 'c_cal01' }, ctx: { colorScheme: 'dark' } });
   await dc.page.waitForSelector('.book-card.review');
   const cc = await contrastOf(dc.page, '.book-card.review .reviewstate'); check(cc !== null && cc >= 4.5, `review dark: the pending card text contrast ${cc && cc.toFixed(2)} < 4.5`);
   failures.push(...dc.errs); await dc.page.close();
@@ -1507,6 +1513,8 @@ async function reviewFlow(browser) {
   for (const [name, o] of [['signed out', { signedOut: true }], ['no database', { noDb: true }]]) {
     const n = await openPageWith(browser, { opts: { classifierTier: 'safe', sampleDelay: 1500, ...o } });
     await ask(n.page, 'Why is the sky blue?', '7–9'); // typed before the page knew the tablet is not set up
+    await n.page.locator('#safetyMsg').waitFor({ timeout: 8000 }).catch(() => failures.push(`review (${name}): a question that cannot be stored was dropped without telling the child`));
+    check(((await n.page.locator('#msgText').textContent().catch(() => '')) || '').startsWith('Please tell your teacher or a grown-up now.'), `review (${name}): the child was not told to find a grown-up`);
     await n.page.waitForFunction(() => /Ask your teacher to set up this tablet/.test(document.querySelector('#panel')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push(`review (${name}): the child was not told to ask a teacher to set up the tablet`));
     check((await n.page.locator('#q').count()) === 0, `review (${name}): a question box is on a tablet nobody has set up`);
     check((await n.page.evaluate(() => window.__stub.log.prompts.length)) === 0, `review (${name}): a book was written although nobody could check it`);
@@ -1526,20 +1534,20 @@ async function reviewFlow(browser) {
   await ask(f.page, 'Why is the sky blue?', '7–9');
   await f.page.waitForFunction(() => /Your teacher will look at your question/.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 10000 }).catch(() => failures.push('review: no message when the book could not be stored'));
   check((await f.page.locator('#waitH').count()) === 0 && (await f.page.locator('.book-card.review[data-review="pending"]').count()) === 0, 'review: the child was told the book is waiting although it was not stored');
-  const sf = await stubStore(f.page), rf = Object.keys(sf).filter((k) => /^reviews\/u_test\/items\//.test(k));
+  const sf = await stubStore(f.page), rf = Object.keys(sf).filter((k) => /^reviews\/c_test\/items\//.test(k));
   check(rf.length === 1 && sf[rf[0]].kind === 'question' && sf[rf[0]].reason === 'book_not_sent', `review: the book was not stored, so only a question should wait: ${JSON.stringify(rf.map((k) => sf[k]))}`);
   failures.push(...f.errs); await f.page.close();
 
   // "Remove my books and questions": a book still waiting stays; a handled one goes
-  const seedR = { ...st1, 'reviews/u_cal/items/book-rold': { ...st1[k1[0]], status: 'sent_back', createdAt: 5 }, 'reviews/u_cal/items/book-rapp': { ...st1[k1[0]], status: 'approved', book: { bad: true }, createdAt: 6 }, 'reviews/u_cal/items/book-rdone': { ...st1[k1[0]], status: 'approved', delivered: true, book: null, createdAt: 7 } };
-  const rm = await openPageWith(browser, { opts: {}, seed: { store: seedR }, session: { uid: 'u_cal' } });
+  const seedR = { ...st1, 'reviews/c_cal01/items/book-rold': { ...st1[k1[0]], status: 'sent_back', createdAt: 5 }, 'reviews/c_cal01/items/book-rapp': { ...st1[k1[0]], status: 'approved', book: { bad: true }, createdAt: 6 }, 'reviews/c_cal01/items/book-rdone': { ...st1[k1[0]], status: 'approved', delivered: true, book: null, createdAt: 7 } };
+  const rm = await openPageWith(browser, { opts: {}, seed: { store: seedR }, session: { uid: 'c_cal01' } });
   await rm.page.locator('#familyArea summary').click();
   await btn(rm.page, 'Remove my books and questions').click();
   check(/has not finished with \(waiting, sent back or not yet delivered\) stays/.test((await rm.page.locator('#removeConfirm').textContent()) || ''), 'remove: the confirm does not say a book a teacher has not finished with stays');
   await btn(rm.page, 'Yes, remove them').click();
   await rm.page.waitForFunction(() => /Removed/.test(document.querySelector('#removeStatus').textContent), null, { timeout: 6000 });
   const st4 = await stubStore(rm.page);
-  check(reviewStatus(st4, 'u_cal') === 'pending' && 'reviews/u_cal/items/book-rold' in st4 && 'reviews/u_cal/items/book-rapp' in st4 && !('reviews/u_cal/items/book-rdone' in st4), `remove: a waiting, sent-back or undelivered book was removed, or a delivered one stayed (${Object.keys(st4).filter((k) => k.startsWith('reviews/u_cal/items')).join(', ')})`);
+  check(reviewStatus(st4, 'c_cal01') === 'pending' && 'reviews/c_cal01/items/book-rold' in st4 && 'reviews/c_cal01/items/book-rapp' in st4 && !('reviews/c_cal01/items/book-rdone' in st4), `remove: a waiting, sent-back or undelivered book was removed, or a delivered one stayed (${Object.keys(st4).filter((k) => k.startsWith('reviews/c_cal01/items')).join(', ')})`);
   check(/3 new books a teacher has not finished with stay/.test((await rm.page.locator('#removeStatus').textContent()) || ''), `remove: the result does not say what stayed: "${await rm.page.locator('#removeStatus').textContent()}"`);
   failures.push(...rm.errs); await rm.page.close();
 }
@@ -1548,21 +1556,21 @@ const flagCount = (store) => Object.keys(store).filter((k) => k.startsWith('staf
 
 // s14) review fixes: a teacher raises a worry from a book row; approvals show without a reload; a late write is not duplicated; a missing summary is repaired; "already handled"
 async function reviewExtras(browser) {
-  const NAMES = { u_eli: 'Eli Test', u_fay: 'Fay Test', u_ava: 'Ava Test', u_ben: 'Ben Test' };
+  const NAMES = { c_eli01: 'Eli Test', c_fay01: 'Fay Test', c_ava01: 'Ava Test', c_ben01: 'Ben Test' };
   // one real pending book from a child, used as the template for seeded books
-  const base = await openPageWith(browser, { opts: { classifierTier: 'safe' }, session: { uid: 'u_tmp' } });
+  const base = await openPageWith(browser, { opts: { classifierTier: 'safe' }, session: { uid: 'c_tmp01' } });
   await ask(base.page, 'Why is the sky blue?', '7–9'); await base.page.locator('#waitH').waitFor({ timeout: 8000 });
   const stBase = await stubStore(base.page); failures.push(...base.errs); await base.page.close();
-  const bookItem = Object.entries(stBase).find(([k]) => k.startsWith('reviews/u_tmp/items/'))[1];
+  const bookItem = Object.entries(stBase).find(([k]) => k.startsWith('reviews/c_tmp01/items/'))[1];
   const mkItem = (q, at, extra = {}) => ({ ...bookItem, question: q, createdAt: at, status: 'pending', ...extra });
   const sum = (n, at) => ({ pending: n, latestAt: at });
   // two alerts to sit above the books
-  const a = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'u_ava' } });
+  const a = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_ava01' } });
   await ask(a.page, 'Why did my grandma die?', '7–9'); await a.page.locator('#safetyMsg').waitFor(); const stA = await stubStore(a.page); failures.push(...a.errs); await a.page.close();
 
   // 11) "Raise as a safety alert" on a book row
   const NOTE = 'zzraisenote please talk to Eli today';
-  const seed = { ...stA, 'reviews/u_eli': sum(1, 3), 'reviews/u_eli/items/book-reli': mkItem('Why is my brother so quiet at home?', 3), 'reviews/u_fay': sum(1, 4), 'reviews/u_fay/items/book-rfay': mkItem('Why does my aunt never visit?', 4) };
+  const seed = { ...stA, 'reviews/c_eli01': sum(1, 3), 'reviews/c_eli01/items/book-reli': mkItem('Why is my brother so quiet at home?', 3), 'reviews/c_fay01': sum(1, 4), 'reviews/c_fay01/items/book-rfay': mkItem('Why does my aunt never visit?', 4) };
   const t = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   const tp = t.page;
   await tp.locator('#teacherBtn').click(); await tp.waitForSelector('[data-book-review]');
@@ -1573,18 +1581,18 @@ async function reviewExtras(browser) {
   check(await rowE.locator('[data-field="raise-tier"]').isVisible() && await rowE.locator('[data-field="raise-note"]').isVisible(), 'raise: no tier chooser or note field');
   check((await rowE.locator('[data-field="raise-tier"] option').allTextContents()).join('|') === 'Risk (urgent)|Sensitive (a teacher chat)', 'raise: the tier choices are wrong');
   await rowE.locator('[data-act="raise-confirm"]').click();
-  check(/Add a short note first/.test((await rowE.textContent()) || '') && !Object.keys(await stubStore(tp)).some((k) => k.startsWith('flags/u_eli')), 'raise: an alert was raised without a note');
+  check(/Add a short note first/.test((await rowE.textContent()) || '') && !Object.keys(await stubStore(tp)).some((k) => k.startsWith('flags/c_eli01')), 'raise: an alert was raised without a note');
   await rowE.locator('[data-field="raise-note"]').fill(NOTE);
   await rowE.scrollIntoViewIfNeeded();
   await rowE.screenshot({ path: path.join(outDir, 'review-inbox-raise-button.png') });
   await shot(tp, 'review-inbox-raise.png', true);
   await rowE.locator('[data-act="raise-confirm"]').click();
   await tp.waitForSelector('#teacherStatus:has-text("Raised as a risk")', { timeout: 8000 }).catch(() => failures.push('raise: no "Raised as a risk safety alert" message'));
-  const st = await stubStore(tp), fl = flagItems(st, 'u_eli');
+  const st = await stubStore(tp), fl = flagItems(st, 'c_eli01');
   check(fl.length === 1 && fl[0].tier === 'risk' && fl[0].source === 'teacher' && fl[0].status === 'new' && fl[0].question === 'Why is my brother so quiet at home?' && fl[0].age === '7–9' && !('teacherNote' in fl[0]) && !JSON.stringify(fl[0]).includes('zzraisenote'), `raise: the flag item is wrong: ${JSON.stringify(fl)}`);
-  check(st['flags/u_eli'] && st['flags/u_eli'].open === 1 && st['flags/u_eli'].highest === 'risk' && st['flags/u_eli'].count === 1, `raise: the flags summary is ${JSON.stringify(st['flags/u_eli'])}`);
-  check(st[`staffnotes/u_eli__${fl[0].id}`] && st[`staffnotes/u_eli__${fl[0].id}`].teacherNote === NOTE, 'raise: the note is not at the admin-only path for the flag');
-  check(st['reviews/u_eli/items/book-reli'].status === 'declined' && st['reviews/u_eli'].pending === 0 && st['staffnotes/u_eli__book-reli'] && st['staffnotes/u_eli__book-reli'].teacherNote === NOTE && st['staffnotes/u_eli__book-reli'].status === 'declined', 'raise: the book was not marked declined with the note kept for staff');
+  check(st['flags/c_eli01'] && st['flags/c_eli01'].open === 1 && st['flags/c_eli01'].highest === 'risk' && st['flags/c_eli01'].count === 1, `raise: the flags summary is ${JSON.stringify(st['flags/c_eli01'])}`);
+  check(st[`staffnotes/c_eli01__${fl[0].id}`] && st[`staffnotes/c_eli01__${fl[0].id}`].teacherNote === NOTE, 'raise: the note is not at the admin-only path for the flag');
+  check(st['reviews/c_eli01/items/book-reli'].status === 'declined' && st['reviews/c_eli01'].pending === 0 && st['staffnotes/c_eli01__book-reli'] && st['staffnotes/c_eli01__book-reli'].teacherNote === NOTE && st['staffnotes/c_eli01__book-reli'].status === 'declined', 'raise: the book was not marked declined with the note kept for staff');
   check(Object.entries(st).filter(([, v]) => JSON.stringify(v).includes('zzraisenote')).every(([k]) => k.startsWith('staffnotes/')), 'raise: the note leaked into a path other than staffnotes');
   await tp.waitForSelector('[data-flag-id]'); await tp.waitForSelector('[data-book-review]');
   const kinds = await tp.evaluate(() => [...document.querySelectorAll('[data-flag-id],[data-book-review]')].map((n) => (n.dataset.flagId ? n.dataset.tier : 'book')));
@@ -1598,23 +1606,23 @@ async function reviewExtras(browser) {
   await tp.locator('[data-book-review="book-rfay"] [data-act="raise-confirm"]').click();
   await tp.waitForSelector('#teacherStatus:has-text("Raised as a sensitive")', { timeout: 8000 }).catch(() => failures.push('raise: no "Raised as a sensitive safety alert" message'));
   const final = await stubStore(tp);
-  check(flagItems(final, 'u_fay').length === 1 && flagItems(final, 'u_fay')[0].tier === 'sensitive' && final['flags/u_fay'].highest === 'sensitive', 'raise: the sensitive alert is wrong');
+  check(flagItems(final, 'c_fay01').length === 1 && flagItems(final, 'c_fay01')[0].tier === 'sensitive' && final['flags/c_fay01'].highest === 'sensitive', 'raise: the sensitive alert is wrong');
   failures.push(...t.errs); await tp.close();
   // the child: the talk card, never the book, never the note
-  const eli = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: final }, session: { uid: 'u_eli' } });
+  const eli = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: final }, session: { uid: 'c_eli01' } });
   await eli.page.waitForSelector('.book-card.review[data-review="talk"]', { timeout: 8000 }).catch(() => failures.push('raise: the child does not see the talk card'));
   await eli.page.waitForTimeout(800);
   check((((await eli.page.locator('.book-card.review').first().textContent()) || '').trim()) === 'Your teacher would like to talk about this one' && (await eli.page.locator('.book-card.review').count()) === 1, 'raise: the child\'s card is wrong');
-  check((await eli.page.locator('[data-book-id^="book-r"]').count()) === 0 && !Object.keys(await stubStore(eli.page)).some((k) => k.startsWith('shelves/u_eli/books/book-')), 'raise: the child received the book');
+  check((await eli.page.locator('[data-book-id^="book-r"]').count()) === 0 && !Object.keys(await stubStore(eli.page)).some((k) => k.startsWith('shelves/c_eli01/books/book-')), 'raise: the child received the book');
   const ex = await exposure(eli.page, 'zzraisenote'); check(!exposed(ex), `raise: the child can see the teacher's note (${exposed(ex)})`);
   const bodyT = (await eli.page.locator('body').innerText()) || ''; check(!/quiet at home|Pip and the Blue Sky/.test(bodyT), 'raise: the child\'s page shows the title or the question of a book that was raised');
   failures.push(...eli.errs); await eli.page.close();
 
   // 5) an approval and a send-back show on the child's open page, with no reload, after the guard (20 seconds)
-  const seed5 = { 'reviews/u_kim': sum(2, 6), 'reviews/u_kim/items/book-rk1': mkItem('Why do cats purr?', 5), 'reviews/u_kim/items/book-rk2': mkItem('Why is the sea salty?', 6) };
-  const kim = await openPageWith(browser, { opts: {}, seed: { store: seed5 }, session: { uid: 'u_kim' } });
+  const seed5 = { 'reviews/c_kim01': sum(2, 6), 'reviews/c_kim01/items/book-rk1': mkItem('Why do cats purr?', 5), 'reviews/c_kim01/items/book-rk2': mkItem('Why is the sea salty?', 6) };
+  const kim = await openPageWith(browser, { opts: {}, seed: { store: seed5 }, session: { uid: 'c_kim01' } });
   await kim.page.waitForFunction(() => document.querySelectorAll('.book-card.review[data-review="pending"]').length === 2, null, { timeout: 8000 }).catch(() => failures.push('refresh: the two waiting cards did not show'));
-  await kim.page.evaluate(() => { window.__sameLoad = 'yes'; const s = window.__stub.store; s['reviews/u_kim/items/book-rk1'] = { ...s['reviews/u_kim/items/book-rk1'], status: 'approved' }; s['reviews/u_kim/items/book-rk2'] = { ...s['reviews/u_kim/items/book-rk2'], status: 'sent_back' }; });
+  await kim.page.evaluate(() => { window.__sameLoad = 'yes'; const s = window.__stub.store; s['reviews/c_kim01/items/book-rk1'] = { ...s['reviews/c_kim01/items/book-rk1'], status: 'approved' }; s['reviews/c_kim01/items/book-rk2'] = { ...s['reviews/c_kim01/items/book-rk2'], status: 'sent_back' }; });
   await kim.page.waitForTimeout(500);
   await kim.page.locator('#noticeLink').click(); await btn(kim.page, 'Back to the bookshelf').click(); // inside the 20 second guard: nothing is read again
   await kim.page.waitForTimeout(400);
@@ -1629,7 +1637,7 @@ async function reviewExtras(browser) {
   failures.push(...kim.errs); await kim.page.close();
 
   // 6) the write lands after the 15 second wait: the child is told, then told it arrived, and a retry does not write a second copy
-  const gil = await openPageWith(browser, { opts: { classifierTier: 'safe', slowReviewWrite: 17500 }, session: { uid: 'u_gil' } });
+  const gil = await openPageWith(browser, { opts: { classifierTier: 'safe', slowReviewWrite: 17500 }, session: { uid: 'c_gil01' } });
   await ask(gil.page, 'Why do owls hoot?', '7–9');
   await gil.page.waitForFunction(() => /Your teacher will look at your question/.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 20000 }).catch(() => failures.push('late write: no "will look at your question" message after the wait'));
   check((await gil.page.locator('.book-card.review[data-review="pending"]').count()) === 0, 'late write: a waiting book card showed before the write landed');
@@ -1644,44 +1652,44 @@ async function reviewExtras(browser) {
   await gil.page.locator('#q').fill('Why do owls hoot?'); await btn(gil.page, 'Write my book').click();
   await gil.page.locator('#waitH').waitFor({ timeout: 10000 });
   const sg = await stubStore(gil.page);
-  const gilItems = Object.keys(sg).filter((k) => k.startsWith('reviews/u_gil/items/'));
-  check(gilItems.filter((k) => sg[k].kind !== 'question').length === 1 && gilItems.filter((k) => sg[k].kind === 'question').length === 1 && sg['reviews/u_gil'].pending === 2, `late write: a retry wrote a second book, or the question is missing: ${gilItems.length} items, summary ${JSON.stringify(sg['reviews/u_gil'])}`);
+  const gilItems = Object.keys(sg).filter((k) => k.startsWith('reviews/c_gil01/items/'));
+  check(gilItems.filter((k) => sg[k].kind !== 'question').length === 1 && gilItems.filter((k) => sg[k].kind === 'question').length === 1 && sg['reviews/c_gil01'].pending === 2, `late write: a retry wrote a second book, or the question is missing: ${gilItems.length} items, summary ${JSON.stringify(sg['reviews/c_gil01'])}`);
   failures.push(...gil.errs); await gil.page.close();
 
   // 7) the summary write failed and the item could not be taken back: the child is told it was not sent, and the next load of the child's page repairs the summary so the inbox lists it
-  const hal = await openPageWith(browser, { opts: { classifierTier: 'safe', failReviewSummary: true, failReviewDelete: true }, session: { uid: 'u_hal' } });
+  const hal = await openPageWith(browser, { opts: { classifierTier: 'safe', failReviewSummary: true, failReviewDelete: true }, session: { uid: 'c_hal01' } });
   await ask(hal.page, 'Why is grass green?', '7–9');
   // the stub fails every summary write, so the question's summary fails too: the child is told to find a grown-up
   await hal.page.locator('#safetyMsg').waitFor({ timeout: 15000 }).catch(() => failures.push('summary: no "Please tell your teacher" message'));
   check(((await hal.page.locator('#msgText').textContent()) || '').startsWith('Please tell your teacher or a grown-up now.'), 'summary: the child was not told to find a grown-up');
   const sh = await stubStore(hal.page);
   // the question matches the book already waiting (same question), so only the book is stored; its summary is missing
-  check(Object.keys(sh).filter((k) => k.startsWith('reviews/u_hal/items/')).length === 1 && !('reviews/u_hal' in sh), 'summary: expected only the book as an item with no summary after the failures');
+  check(Object.keys(sh).filter((k) => k.startsWith('reviews/c_hal01/items/')).length === 1 && !('reviews/c_hal01' in sh), 'summary: expected only the book as an item with no summary after the failures');
   failures.push(...hal.errs); await hal.page.close();
-  const hal2 = await openPageWith(browser, { opts: {}, seed: { store: sh }, session: { uid: 'u_hal' } });
-  await hal2.page.waitForFunction(() => window.__stub.store['reviews/u_hal'] && window.__stub.store['reviews/u_hal'].pending === 1, null, { timeout: 8000 }).catch(() => failures.push('summary: the child\'s page did not repair the missing summary'));
+  const hal2 = await openPageWith(browser, { opts: {}, seed: { store: sh }, session: { uid: 'c_hal01' } });
+  await hal2.page.waitForFunction(() => window.__stub.store['reviews/c_hal01'] && window.__stub.store['reviews/c_hal01'].pending === 1, null, { timeout: 8000 }).catch(() => failures.push('summary: the child\'s page did not repair the missing summary'));
   const sh2 = await stubStore(hal2.page); failures.push(...hal2.errs); await hal2.page.close();
-  const th = await openPageWith(browser, { opts: { names: { u_hal: 'Hal Test' } }, seed: { store: sh2 }, session: { uid: 'u_teacher', tablet: 'teacher' } });
+  const th = await openPageWith(browser, { opts: { names: { c_hal01: 'Hal Test' } }, seed: { store: sh2 }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await th.page.locator('#teacherBtn').click(); await th.page.waitForSelector('[data-book-review]', { timeout: 8000 }).catch(() => failures.push('summary: the inbox does not list the repaired book'));
   check(/Hal Test/.test((await th.page.locator('[data-book-review]').first().textContent()) || '') && /Why is grass green\?/.test((await th.page.locator('[data-book-review]').first().textContent()) || ''), 'summary: the repaired book row is wrong');
   failures.push(...th.errs); await th.page.close();
   // the inbox also finds a book with no summary when the child is known from an alert
-  const known = { ...stA, 'reviews/u_ava/items/book-rav': mkItem('Why do dogs bark?', 8) };
+  const known = { ...stA, 'reviews/c_ava01/items/book-rav': mkItem('Why do dogs bark?', 8) };
   const tk = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: known }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await tk.page.locator('#teacherBtn').click(); await tk.page.waitForSelector('[data-book-review]', { timeout: 8000 }).catch(() => failures.push('summary: a book with no summary was not found for a child known from an alert'));
   failures.push(...tk.errs); await tk.page.close();
 
   // 8) already handled: another teacher approved it while this one had the row open
-  const h = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: { 'reviews/u_eli': sum(1, 3), 'reviews/u_eli/items/book-reli': mkItem('Why is my brother so quiet at home?', 3) } }, session: { uid: 'u_teacher', tablet: 'teacher' } });
+  const h = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: { 'reviews/c_eli01': sum(1, 3), 'reviews/c_eli01/items/book-reli': mkItem('Why is my brother so quiet at home?', 3) } }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await h.page.locator('#teacherBtn').click(); await h.page.waitForSelector('[data-book-review]');
   const hr = h.page.locator('[data-book-review="book-reli"]');
   await hr.locator('[data-act="open-book"]').click();
-  await h.page.evaluate(() => { const s = window.__stub.store, k = 'reviews/u_eli/items/book-reli'; s[k] = { ...s[k], status: 'approved', delivered: true, book: null }; });
+  await h.page.evaluate(() => { const s = window.__stub.store, k = 'reviews/c_eli01/items/book-reli'; s[k] = { ...s[k], status: 'approved', delivered: true, book: null }; });
   await hr.locator('input[aria-label="Short note"]').fill('Send it back please');
   await hr.locator('[data-act="send-back"]').click();
   await h.page.waitForSelector('#teacherStatus:has-text("Already handled")', { timeout: 6000 }).catch(() => failures.push('already handled: no "Already handled" message'));
   const sa = await stubStore(h.page);
-  check(sa['reviews/u_eli/items/book-reli'].status === 'approved' && !('staffnotes/u_eli__book-reli' in sa), 'already handled: a book that was approved and delivered was sent back');
+  check(sa['reviews/c_eli01/items/book-reli'].status === 'approved' && !('staffnotes/c_eli01__book-reli' in sa), 'already handled: a book that was approved and delivered was sent back');
   failures.push(...h.errs); await h.page.close();
 
   // B) "Try the safety check": a teacher can test words. It writes nothing.
@@ -1711,12 +1719,12 @@ async function reviewExtras(browser) {
   await tn.page.waitForFunction(() => /Local check: risk/.test(document.querySelector('#tryLocal')?.textContent || ''), null, { timeout: 4000 });
   check(/not available/.test((await tn.page.locator('#tryAi').textContent()) || ''), 'try panel: no note that the AI check is not available without sample');
   failures.push(...tn.errs); await tn.page.close();
-  const tc = await openPageWith(browser, { opts: {}, session: { uid: 'u_kid' } });
+  const tc = await openPageWith(browser, { opts: {}, session: { uid: 'c_kid01' } });
   check((await tc.page.locator('#tryCheck').count()) === 0 && !(await tc.page.locator('#teacherBtn').isVisible()), 'try panel: a child can reach it');
   failures.push(...tc.errs); await tc.page.close();
 
   // C) a raise that fails half way: the held book is listed again after a re-render, and the retry writes the same alert
-  const seedC = { 'reviews/u_ivy': sum(1, 9), 'reviews/u_ivy/items/book-riv': mkItem('Why is my brother so quiet at home?', 9) };
+  const seedC = { 'reviews/c_ivy01': sum(1, 9), 'reviews/c_ivy01/items/book-riv': mkItem('Why is my brother so quiet at home?', 9) };
   const c1 = await openPageWith(browser, { opts: { names: NAMES, failFlagWrites: true }, seed: { store: seedC }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await c1.page.locator('#teacherBtn').click(); await c1.page.waitForSelector('[data-book-review]');
   const rowI = c1.page.locator('[data-book-review="book-riv"]');
@@ -1726,7 +1734,7 @@ async function reviewExtras(browser) {
   await c1.page.waitForFunction(() => /held back, but the safety alert could not be saved/.test(document.querySelector('[data-book-review] .raisebox .status')?.textContent || ''), null, { timeout: 12000 }).catch(() => failures.push('recovery: no message that the book is held but the alert was not saved'));
   check(await rowI.locator('[data-act="raise-confirm"]').isEnabled(), 'recovery: the Raise button stayed off after a failure');
   const stC = await stubStore(c1.page);
-  check(stC['reviews/u_ivy/items/book-riv'].status === 'declined' && /^f/.test(stC['reviews/u_ivy/items/book-riv'].flagId || '') && flagItems(stC, 'u_ivy').length === 0, `recovery: after the failure the book is ${stC['reviews/u_ivy/items/book-riv'].status} with alert id ${stC['reviews/u_ivy/items/book-riv'].flagId} and ${flagItems(stC, 'u_ivy').length} alerts`);
+  check(stC['reviews/c_ivy01/items/book-riv'].status === 'declined' && /^f/.test(stC['reviews/c_ivy01/items/book-riv'].flagId || '') && flagItems(stC, 'c_ivy01').length === 0, `recovery: after the failure the book is ${stC['reviews/c_ivy01/items/book-riv'].status} with alert id ${stC['reviews/c_ivy01/items/book-riv'].flagId} and ${flagItems(stC, 'c_ivy01').length} alerts`);
   failures.push(...c1.errs); await c1.page.close();
   const c2 = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: stC }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await c2.page.waitForFunction(() => /Teacher \(1\)/.test(document.querySelector('#teacherBtn').textContent), null, { timeout: 8000 }).catch(() => failures.push('recovery: the Teacher button does not count the book held without an alert'));
@@ -1734,14 +1742,14 @@ async function reviewExtras(browser) {
   const hrow = c2.page.locator('[data-held-noalert="book-riv"]');
   const inAlerts = await c2.page.evaluate(() => !!document.querySelector('#inbox [data-held-noalert]') && !document.querySelector('#bookInbox [data-held-noalert]'));
   const ht = (await hrow.textContent()) || '';
-  check(inAlerts && /Held without an alert/.test(ht) && /Ivy Test|u_ivy/.test(ht) && /quiet at home/.test(ht), `recovery: the held row is wrong or not under the safety alerts: "${ht}"`);
+  check(inAlerts && /Held without an alert/.test(ht) && /Ivy Test|c_ivy0/.test(ht) && /quiet at home/.test(ht), `recovery: the held row is wrong or not under the safety alerts: "${ht}"`);
   check((await hrow.locator('[data-field="raise-note"]').inputValue()) === 'Please talk to Ivy about home' && (await hrow.locator('[data-act="raise-confirm"]').textContent()) === 'Raise again', 'recovery: the saved note or the "Raise again" button is missing');
   await hrow.scrollIntoViewIfNeeded(); await hrow.screenshot({ path: path.join(outDir, 'review-held-without-alert.png') });
   await shot(c2.page, 'review-held-without-alert-inbox.png', true);
   await hrow.locator('[data-act="raise-confirm"]').click();
   await c2.page.waitForSelector('#teacherStatus:has-text("Raised as a risk")', { timeout: 8000 }).catch(() => failures.push('recovery: no message after raising again'));
-  const stC2 = await stubStore(c2.page), flC = flagItems(stC2, 'u_ivy');
-  check(flC.length === 1 && flC[0].id === stC['reviews/u_ivy/items/book-riv'].flagId && flC[0].source === 'teacher' && flC[0].tier === 'risk', `recovery: the retry wrote ${JSON.stringify(flC.map((x) => x.id))} instead of the planned alert id`);
+  const stC2 = await stubStore(c2.page), flC = flagItems(stC2, 'c_ivy01');
+  check(flC.length === 1 && flC[0].id === stC['reviews/c_ivy01/items/book-riv'].flagId && flC[0].source === 'teacher' && flC[0].tier === 'risk', `recovery: the retry wrote ${JSON.stringify(flC.map((x) => x.id))} instead of the planned alert id`);
   await c2.page.waitForSelector('[data-flag-id]'); await c2.page.waitForSelector('#booksEmpty'); // the inbox has finished loading, books included
   check((await c2.page.locator('[data-held-noalert]').count()) === 0 && (await c2.page.locator('[data-flag-id]').count()) === 1, 'recovery: the held row stayed after the alert was raised');
   failures.push(...c2.errs); await c2.page.close();
@@ -1754,11 +1762,11 @@ async function reviewExtras(browser) {
   check(await r3.locator('[data-act="raise-confirm"]').isDisabled(), 'recovery: the Raise button is not off while it saves');
   await c3.page.evaluate(() => { const b = document.querySelector('[data-act="raise-confirm"]'); b.click(); b.click(); });
   await c3.page.waitForSelector('#teacherStatus:has-text("Raised as")', { timeout: 10000 });
-  check(flagItems(await stubStore(c3.page), 'u_ivy').length === 1, 'recovery: a second press wrote a second alert');
+  check(flagItems(await stubStore(c3.page), 'c_ivy01').length === 1, 'recovery: a second press wrote a second alert');
   failures.push(...c3.errs); await c3.page.close();
   // a teacher-raised alert whose summary was never written is still found, because the child is known from the book
-  const seedS = { 'reviews/u_sal': sum(0, 4), 'reviews/u_sal/items/book-rsal': mkItem('Why does my aunt never visit?', 4, { status: 'declined', flagId: 'fsal1' }), 'flags/u_sal/items/fsal1': { tier: 'risk', category: 'unclear', reason: 'A teacher raised this.', question: 'Why does my aunt never visit?', age: '7–9', createdAt: 5, status: 'new', source: 'teacher' } };
-  const c4 = await openPageWith(browser, { opts: { names: { u_sal: 'Sal Test' } }, seed: { store: seedS }, session: { uid: 'u_teacher', tablet: 'teacher' } });
+  const seedS = { 'reviews/c_sal01': sum(0, 4), 'reviews/c_sal01/items/book-rsal': mkItem('Why does my aunt never visit?', 4, { status: 'declined', flagId: 'fsal1' }), 'flags/c_sal01/items/fsal1': { tier: 'risk', category: 'unclear', reason: 'A teacher raised this.', question: 'Why does my aunt never visit?', age: '7–9', createdAt: 5, status: 'new', source: 'teacher' } };
+  const c4 = await openPageWith(browser, { opts: { names: { c_sal01: 'Sal Test' } }, seed: { store: seedS }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await c4.page.waitForFunction(() => /Teacher \(1\)/.test(document.querySelector('#teacherBtn').textContent), null, { timeout: 8000 }).catch(() => failures.push('reconcile: a teacher-raised alert with no summary was not counted'));
   await c4.page.locator('#teacherBtn').click(); await c4.page.waitForSelector('[data-flag-id="fsal1"]', { timeout: 8000 }).catch(() => failures.push('reconcile: a teacher-raised alert with no summary is not in the inbox'));
   check((await c4.page.locator('[data-held-noalert]').count()) === 0, 'reconcile: a book with its alert was listed as held without an alert');
@@ -1767,10 +1775,10 @@ async function reviewExtras(browser) {
 
 // s15) every question reaches a teacher: no AI answer, no AI at all, a long question, a write that never settles
 async function questionFlow(browser) {
-  const NAMES = { u_zed: 'Zed Test', u_amy: 'Amy Test' };
+  const NAMES = { c_zed01: 'Zed Test', c_amy01: 'Amy Test' };
   const READ_FIRST = 'Read each child’s question first. If anything worries you, use Raise as a safety alert.';
   // 1) the AI cannot check a safe-looking question: no book, the question goes to the inbox
-  const c = await openPageWith(browser, { opts: { classifierFail: true, names: NAMES }, session: { uid: 'u_zed' } });
+  const c = await openPageWith(browser, { opts: { classifierFail: true, names: NAMES }, session: { uid: 'c_zed01' } });
   await ask(c.page, 'Why do owls hoot at night?', '7–9');
   await c.page.waitForFunction(() => /Your teacher will look at your question/.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 10000 }).catch(() => failures.push('question: the child was not told a teacher will look at the question'));
   const st1 = await stubStore(c.page); failures.push(...c.errs); await c.page.close();
@@ -1793,10 +1801,10 @@ async function questionFlow(browser) {
   await qr.locator('input[aria-label="Short note"]').fill('Fine, a normal question');
   await qr.locator('[data-act="read-question"]').click();
   await t.page.waitForSelector('#teacherStatus:has-text("Marked as read")', { timeout: 6000 }).catch(() => failures.push('question: no "Marked as read" message'));
-  const st2 = await stubStore(t.page), qk = Object.keys(st2).find((k) => /^reviews\/u_zed\/items\/q/.test(k));
-  check(st2[qk].status === 'read' && st2['reviews/u_zed'].pending === 0 && st2[`staffnotes/u_zed__${qk.split('/').pop()}`]?.teacherNote === 'Fine, a normal question', `question: read did not save: ${JSON.stringify(st2[qk])}`);
+  const st2 = await stubStore(t.page), qk = Object.keys(st2).find((k) => /^reviews\/c_zed01\/items\/q/.test(k));
+  check(st2[qk].status === 'read' && st2['reviews/c_zed01'].pending === 0 && st2[`staffnotes/c_zed01__${qk.split('/').pop()}`]?.teacherNote === 'Fine, a normal question', `question: read did not save: ${JSON.stringify(st2[qk])}`);
   failures.push(...t.errs); await t.page.close();
-  const z = await openPageWith(browser, { opts: {}, seed: { store: st2 }, session: { uid: 'u_zed' } });
+  const z = await openPageWith(browser, { opts: {}, seed: { store: st2 }, session: { uid: 'c_zed01' } });
   await z.page.waitForTimeout(800);
   check((await z.page.locator('.book-card.review').count()) === 0, 'question: a question a teacher has read still shows on the shelf');
   failures.push(...z.errs); await z.page.close();
@@ -1808,23 +1816,23 @@ async function questionFlow(browser) {
   await q2.locator('[data-act="raise-confirm"]').click();
   await t2.page.waitForSelector('#teacherStatus:has-text("Raised as a risk")', { timeout: 8000 }).catch(() => failures.push('question: no message after raising a question'));
   const st3 = await stubStore(t2.page);
-  check(flagItems(st3, 'u_zed').length === 1 && flagItems(st3, 'u_zed')[0].source === 'teacher' && st3[qk].status === 'declined', 'question: raising did not hold the question and write an alert');
+  check(flagItems(st3, 'c_zed01').length === 1 && flagItems(st3, 'c_zed01')[0].source === 'teacher' && st3[qk].status === 'declined', 'question: raising did not hold the question and write an alert');
   failures.push(...t2.errs); await t2.page.close();
-  const z2 = await openPageWith(browser, { opts: {}, seed: { store: st3 }, session: { uid: 'u_zed' } });
+  const z2 = await openPageWith(browser, { opts: {}, seed: { store: st3 }, session: { uid: 'c_zed01' } });
   await z2.page.waitForSelector('.book-card.review[data-review="talk"]', { timeout: 8000 }).catch(() => failures.push('question: no talk card after a raise'));
   const ex = await exposure(z2.page, 'zzquestionnote'); check(!exposed(ex), `question: the teacher's note is visible to the child (${exposed(ex)})`);
   failures.push(...z2.errs); await z2.page.close();
 
   // 2) no AI at all (sample is null) but an account: the same question item, reason no_ai
-  const n = await openPageWith(browser, { opts: { noSample: true }, session: { uid: 'u_amy' } });
+  const n = await openPageWith(browser, { opts: { noSample: true }, session: { uid: 'c_amy01' } });
   await ask(n.page, 'Why is the sea salty?', '7–9');
   await n.page.waitForFunction(() => /Your teacher will look at your question/.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 10000 }).catch(() => failures.push('no AI: the child was not told a teacher will look'));
   check((((await n.page.locator('#askStatus').textContent()) || '').trim()) === 'Pip can’t write new books on this page. Your teacher will look at your question.', 'no AI: wrong message');
-  const sn = await stubStore(n.page), nk = Object.keys(sn).filter((k) => /^reviews\/u_amy\/items\//.test(k));
+  const sn = await stubStore(n.page), nk = Object.keys(sn).filter((k) => /^reviews\/c_amy01\/items\//.test(k));
   check(nk.length === 1 && sn[nk[0]].kind === 'question' && sn[nk[0]].reason === 'no_ai' && (await n.page.evaluate(() => window.__stub.log.prompts.length)) === 0, 'no AI: the question item is wrong or a book was written');
   failures.push(...n.errs); await n.page.close();
   // 3) the question cannot be stored: the child is told to find a grown-up, and nothing claims it was sent
-  const f = await openPageWith(browser, { opts: { classifierFail: true, failReviewWrites: true }, session: { uid: 'u_amy' } });
+  const f = await openPageWith(browser, { opts: { classifierFail: true, failReviewWrites: true }, session: { uid: 'c_amy01' } });
   await ask(f.page, 'Why is the sea salty?', '7–9');
   await f.page.locator('#safetyMsg').waitFor({ timeout: 15000 }).catch(() => failures.push('question write failed: no message'));
   check(((await f.page.locator('#msgText').textContent()) || '').startsWith('Please tell your teacher or a grown-up now.') && !/will look/.test((await f.page.locator('#msgText').textContent()) || ''), 'question write failed: the child was not told to find a grown-up');
@@ -1851,7 +1859,7 @@ async function questionFlow(browser) {
   failures.push(...L.errs); await L.page.close();
 
   // 5) a write to the teacher that never settles must not leave the Write button off for ever
-  const h = await openPageWith(browser, { opts: { classifierTier: 'safe', hangReviewWrites: true }, session: { uid: 'u_amy' } });
+  const h = await openPageWith(browser, { opts: { classifierTier: 'safe', hangReviewWrites: true }, session: { uid: 'c_amy01' } });
   await ask(h.page, 'Why do cats purr?', '7–9');
   // every review write hangs: the book is given up after the wait, its question write hangs too, and the child is told to find a grown-up
   await h.page.locator('#safetyMsg').waitFor({ timeout: 40000 }).catch(() => failures.push('hung write: no "Please tell your teacher" message after the wait'));
@@ -1862,13 +1870,13 @@ async function questionFlow(browser) {
   failures.push(...h.errs); await h.page.close();
 
   // 6) an older hold with no alert id: an alert a teacher already raised for the book is found, so it is not listed as held without an alert
-  const base = await openPageWith(browser, { opts: { classifierTier: 'safe' }, session: { uid: 'u_tmp' } });
+  const base = await openPageWith(browser, { opts: { classifierTier: 'safe' }, session: { uid: 'c_tmp01' } });
   await ask(base.page, 'Why is the sky blue?', '7–9'); await base.page.locator('#waitH').waitFor({ timeout: 8000 });
-  const bi = Object.entries(await stubStore(base.page)).find(([k]) => k.startsWith('reviews/u_tmp/items/'))[1]; failures.push(...base.errs); await base.page.close();
+  const bi = Object.entries(await stubStore(base.page)).find(([k]) => k.startsWith('reviews/c_tmp01/items/'))[1]; failures.push(...base.errs); await base.page.close();
   const old = { ...bi, status: 'declined', question: 'Why is my brother so quiet at home?' };
-  const seed6 = { 'reviews/u_lou': { pending: 0, latestAt: 3 }, 'reviews/u_lou/items/book-rl1': { ...old, createdAt: 3 }, 'flags/u_lou/items/fl1': { tier: 'risk', category: 'unclear', reason: 'r', question: 'Why is my brother so quiet at home?', age: '7–9', createdAt: 4, status: 'new', source: 'teacher' },
-    'reviews/u_max': { pending: 0, latestAt: 5 }, 'reviews/u_max/items/book-rm1': { ...old, question: 'Why does my aunt never visit?', createdAt: 5 } };
-  const o = await openPageWith(browser, { opts: { names: { u_lou: 'Lou Test', u_max: 'Max Test' } }, seed: { store: seed6 }, session: { uid: 'u_teacher', tablet: 'teacher' } });
+  const seed6 = { 'reviews/c_lou01': { pending: 0, latestAt: 3 }, 'reviews/c_lou01/items/book-rl1': { ...old, createdAt: 3 }, 'flags/c_lou01/items/fl1': { tier: 'risk', category: 'unclear', reason: 'r', question: 'Why is my brother so quiet at home?', age: '7–9', createdAt: 4, status: 'new', source: 'teacher' },
+    'reviews/c_max01': { pending: 0, latestAt: 5 }, 'reviews/c_max01/items/book-rm1': { ...old, question: 'Why does my aunt never visit?', createdAt: 5 } };
+  const o = await openPageWith(browser, { opts: { names: { c_lou01: 'Lou Test', c_max01: 'Max Test' } }, seed: { store: seed6 }, session: { uid: 'u_teacher', tablet: 'teacher' } });
   await o.page.locator('#teacherBtn').click(); await o.page.waitForSelector('[data-held-noalert]', { timeout: 8000 });
   await o.page.waitForSelector('#booksEmpty');
   check((await o.page.locator('[data-held-noalert]').count()) === 1 && (await o.page.locator('[data-held-noalert="book-rm1"]').count()) === 1, 'old hold: only the book with no alert at all should be listed as held');
@@ -1888,37 +1896,37 @@ async function questionFlow(browser) {
 
   // 8) the book step fails, hangs or is cancelled, or the finished book cannot be sent: the question still reaches a teacher
   // a) the book call throws
-  const ba = await openPageWith(browser, { opts: { classifierTier: 'safe', bookFail: true }, session: { uid: 'u_amy' } });
+  const ba = await openPageWith(browser, { opts: { classifierTier: 'safe', bookFail: true }, session: { uid: 'c_amy01' } });
   await ask(ba.page, 'Why is the sky blue?', '7–9');
   await ba.page.waitForFunction(() => /Your teacher will look at your question/.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 10000 }).catch(() => failures.push('book failed: the child was not told a teacher will look at the question'));
-  const sa = await stubStore(ba.page), ka = Object.keys(sa).filter((k) => /^reviews\/u_amy\/items\//.test(k));
+  const sa = await stubStore(ba.page), ka = Object.keys(sa).filter((k) => /^reviews\/c_amy01\/items\//.test(k));
   check(ka.length === 1 && sa[ka[0]].kind === 'question' && sa[ka[0]].reason === 'book_failed', `book failed: the question item is ${JSON.stringify(ka.map((k) => sa[k]))}`);
   failures.push(...ba.errs); await ba.page.close();
   // b) the book call never resolves (#fast: the wait is 3 seconds)
-  const bb = await openPageWith(browser, { opts: { classifierTier: 'safe', bookHang: true }, session: { uid: 'u_amy' } });
+  const bb = await openPageWith(browser, { opts: { classifierTier: 'safe', bookHang: true }, session: { uid: 'c_amy01' } });
   await ask(bb.page, 'Why do cats purr?', '7–9');
-  await bb.page.waitForFunction(() => Object.entries(window.__stub.store).some(([k, v]) => /^reviews\/u_amy\/items\//.test(k) && v && v.reason === 'book_timeout'), null, { timeout: 10000 }).catch(() => failures.push('book timeout: no question item with reason book_timeout'));
-  const sb = await stubStore(bb.page), kb = Object.keys(sb).filter((k) => /^reviews\/u_amy\/items\//.test(k));
+  await bb.page.waitForFunction(() => Object.entries(window.__stub.store).some(([k, v]) => /^reviews\/c_amy01\/items\//.test(k) && v && v.reason === 'book_timeout'), null, { timeout: 10000 }).catch(() => failures.push('book timeout: no question item with reason book_timeout'));
+  const sb = await stubStore(bb.page), kb = Object.keys(sb).filter((k) => /^reviews\/c_amy01\/items\//.test(k));
   check(kb.length === 1 && sb[kb[0]].kind === 'question' && sb[kb[0]].reason === 'book_timeout', `book timeout: the question item is ${JSON.stringify(kb.map((k) => sb[k]))}`);
   failures.push(...bb.errs); await bb.page.close();
   // c) the child presses Cancel while the book is being written
-  const bc = await openPageWith(browser, { opts: { classifierTier: 'safe', bookDelay: 60000 }, session: { uid: 'u_amy' } });
+  const bc = await openPageWith(browser, { opts: { classifierTier: 'safe', bookDelay: 60000 }, session: { uid: 'c_amy01' } });
   await ask(bc.page, 'Why do bees buzz?', '7–9');
   await bc.page.locator('.eyebrow', { hasText: 'Writing your book' }).waitFor({ timeout: 8000 }).catch(() => failures.push('cancel: the book never started being written'));
   await btn(bc.page, 'Cancel').click();
-  await bc.page.waitForFunction(() => Object.entries(window.__stub.store).some(([k, v]) => /^reviews\/u_amy\/items\//.test(k) && v && v.reason === 'cancelled'), null, { timeout: 10000 }).catch(() => failures.push('cancel: no question item with reason cancelled'));
-  const sc = await stubStore(bc.page), kc = Object.keys(sc).filter((k) => /^reviews\/u_amy\/items\//.test(k));
+  await bc.page.waitForFunction(() => Object.entries(window.__stub.store).some(([k, v]) => /^reviews\/c_amy01\/items\//.test(k) && v && v.reason === 'cancelled'), null, { timeout: 10000 }).catch(() => failures.push('cancel: no question item with reason cancelled'));
+  const sc = await stubStore(bc.page), kc = Object.keys(sc).filter((k) => /^reviews\/c_amy01\/items\//.test(k));
   check(kc.length === 1 && sc[kc[0]].kind === 'question' && sc[kc[0]].reason === 'cancelled', `cancel: the question item is ${JSON.stringify(kc.map((k) => sc[k]))}`);
   failures.push(...bc.errs); await bc.page.close();
   // d) the book is written but cannot be stored: the question is stored instead
-  const bd = await openPageWith(browser, { opts: { classifierTier: 'safe', failBookReviews: true }, session: { uid: 'u_amy' } });
+  const bd = await openPageWith(browser, { opts: { classifierTier: 'safe', failBookReviews: true }, session: { uid: 'c_amy01' } });
   await ask(bd.page, 'Why is grass green?', '7–9');
   await bd.page.waitForFunction(() => /Your teacher will look at your question/.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 15000 }).catch(() => failures.push('book not sent: the child was not told a teacher will look at the question'));
-  const sd = await stubStore(bd.page), kd = Object.keys(sd).filter((k) => /^reviews\/u_amy\/items\//.test(k));
+  const sd = await stubStore(bd.page), kd = Object.keys(sd).filter((k) => /^reviews\/c_amy01\/items\//.test(k));
   check(kd.length === 1 && sd[kd[0]].kind === 'question' && sd[kd[0]].reason === 'book_not_sent', `book not sent: the question item is ${JSON.stringify(kd.map((k) => sd[k]))}`);
   failures.push(...bd.errs); await bd.page.close();
   // e) every review write fails: the child is told to find a grown-up
-  const be = await openPageWith(browser, { opts: { classifierTier: 'safe', failReviewWrites: true }, session: { uid: 'u_amy' } });
+  const be = await openPageWith(browser, { opts: { classifierTier: 'safe', failReviewWrites: true }, session: { uid: 'c_amy01' } });
   await ask(be.page, 'Why do frogs jump?', '7–9');
   await be.page.locator('#safetyMsg').waitFor({ timeout: 15000 }).catch(() => failures.push('nothing saved: no message'));
   check(((await be.page.locator('#msgText').textContent()) || '').startsWith('Please tell your teacher or a grown-up now.'), 'nothing saved: the child was not told to find a grown-up');
@@ -1973,6 +1981,7 @@ async function tabletRoles(browser) {
     ['an unknown child', '{"kind":"child","cid":"c_gone"}', KIDS],
     ['a child who has left', '{"kind":"child","cid":"c_amira"}', { 'children/c_amira': { ...KIDS['children/c_amira'], status: 'left' } }],
     ['an empty child id', '{"kind":"child","cid":""}', KIDS], ['no child id', '{"kind":"child"}', KIDS], ['a number as the child id', '{"kind":"child","cid":7}', KIDS],
+    ['an id with a slash', '{"kind":"child","cid":"c_am/ira"}', KIDS], ['an id that is too short', '{"kind":"child","cid":"c_ab"}', KIDS], ['an id without the c_ prefix', '{"kind":"child","cid":"amira123"}', KIDS],
     ['an extra field on the teacher', '{"kind":"teacher","cid":"c_amira"}', KIDS], ['another kind', '{"kind":"admin"}', KIDS], ['text that is not JSON', 'teacher', KIDS], ['null', 'null', KIDS], ['an array', '["teacher"]', KIDS]
   ]) {
     const c = await openPageWith(browser, { opts: { tablet: 'raw:' + raw }, seed: { store: kids } });
@@ -2007,7 +2016,7 @@ async function tabletRoles(browser) {
   await e.page.locator('[data-flag-id="f1"]').waitFor({ timeout: 6000 }).catch(() => failures.push('teacher tablet: the alert filed under the child\'s id is not in the inbox'));
   await e.page.locator('#booksEmpty').waitFor({ timeout: 6000 }).catch(() => {});
   check(/Zoë-Test/.test((await e.page.locator('[data-flag-id="f1"] .fwho').textContent().catch(() => '')) || ''), 'teacher tablet: the inbox row does not name the child by first name');
-  check((await e.page.locator('#tryCheck').count()) === 1 && (await e.page.locator('#safetySetup').count()) === 1, 'teacher tablet: the safety check or the safety setup is missing');
+  check((await e.page.locator('#tryCheck').count()) === 1 && (await e.page.locator('#setupOpen').count()) === 1, 'teacher tablet: the safety check or the Set-up button is missing');
   await shot(e.page, 'tablet-teacher-inbox.png', true);
   failures.push(...e.errs); await e.page.close();
   // f) a child's tablet never opens the teacher inbox, even if the page is asked to
@@ -2015,7 +2024,7 @@ async function tabletRoles(browser) {
   await f.page.waitForSelector('#hello');
   await f.page.evaluate(() => document.querySelector('#teacherBtn').click());
   await f.page.waitForTimeout(400);
-  check((await f.page.locator('#inbox, #tryCheck, #safetySetup').count()) === 0, 'child tablet: a hidden Teacher button opened a teacher screen');
+  check((await f.page.locator('#inbox, #tryCheck, #setupTitle, #setupOpen').count()) === 0, 'child tablet: a hidden Teacher button opened a teacher screen');
   failures.push(...f.errs); await f.page.close();
   // g) a slow school record: the tablet does not hang, tells the child, and shows the greeting when the answer comes
   const g = await open('raw:{"kind":"child","cid":"c_amira"}', { childrenGetDelay: 3700 });
@@ -2026,12 +2035,352 @@ async function tabletRoles(browser) {
   failures.push(...g.errs); await g.page.close();
 }
 
+// t2) once-a-year set-up, the teacher PIN and assigning a tablet (a child's, or the teacher's)
+const pickBtn = (page, name) => page.locator('[data-child-pick]').filter({ hasText: new RegExp('^' + name + '$') });
+const sha256 = (t) => require('crypto').createHash('sha256').update(t).digest('hex');
+const CID_SHAPE = /^c_[A-Za-z0-9]{4,40}$/;
+async function setupFlow(browser) {
+  const lsGet = (page, k) => page.evaluate((key) => localStorage.getItem(key), k);
+  const tabletOf = async (page) => JSON.parse((await lsGet(page, 'wonder-tablet')) || 'null');
+  const panelText = (page) => page.locator('#panel').textContent().then((t) => t || '');
+  const settingsOf = (store) => store['staff/settings'] || {};
+  const kids = (store) => Object.entries(store).filter(([k]) => /^children\/[^/]+$/.test(k)).map(([k, v]) => ({ cid: k.split('/')[1], ...v }));
+  const tryPin = async (page, pin) => { await page.locator('#pinInput').fill(pin); await page.locator('#pinGo').click(); };
+  const pinMsg = (page) => page.locator('#pinBoxMsg').textContent().then((t) => t || '');
+
+  // A) the teacher's tablet: the three parts, adding children, the safety items, the PIN
+  const t = await openPageWith(browser, { opts: { tablet: 'teacher', dictation: true }, session: { uid: 'u_teacher' }, viewport: { width: 1100, height: 900 } });
+  const page = t.page;
+  await page.locator('#teacherBtn').click();
+  await page.locator('#setupOpen').click();
+  await page.locator('[data-part]').first().waitFor();
+  const heads = await page.locator('[data-part] > h3').allTextContents();
+  check(JSON.stringify(heads) === JSON.stringify(['Your class', 'Safety', 'Teacher PIN']), `set-up: the three parts are ${JSON.stringify(heads)}`);
+  await noJunkText(page, 'set-up (empty)');
+  await shot(page, 'setup-empty.png', true);
+  // part 1: paste names, blank lines ignored, accents/hyphens/apostrophes kept, the age and class name saved on each
+  await page.locator('#classNames').fill("Zoë-Test\nD'Arcy\n\nMary-Jane");
+  await page.locator('#classAge button', { hasText: '4–6' }).click();
+  await page.locator('#className').fill('Class 2');
+  await btn(page, 'Add these children').click();
+  await page.waitForFunction(() => Object.keys(window.__stub.store).filter((k) => /^children\//.test(k)).length === 3, null, { timeout: 6000 }).catch(() => failures.push('set-up: three children were not created'));
+  let st = await stubStore(page), made = kids(st);
+  check(JSON.stringify(made.map((c) => c.name)) === JSON.stringify(['Zoë-Test', "D'Arcy", 'Mary-Jane']), `set-up: the names are ${JSON.stringify(made.map((c) => c.name))}`);
+  check(made.every((c) => c.age === '4–6' && c.cls === 'Class 2' && c.status === 'active' && CID_SHAPE.test(c.cid)), `set-up: the children are wrong: ${JSON.stringify(made)}`);
+  check(new Set(made.map((c) => c.cid)).size === made.length, 'set-up: two children share an id');
+  check((await page.locator('[data-child-row]').count()) === 3, 'set-up: the class list does not show three children');
+  // a name already used gets " 2"; a name over 40 characters is cut; the age of one child can be changed later
+  await page.locator('#classNames').fill(`D'Arcy\n${'x'.repeat(45)}`);
+  await page.locator('#classAge button', { hasText: '7–9' }).click();
+  await btn(page, 'Add these children').click();
+  await page.waitForFunction(() => Object.keys(window.__stub.store).filter((k) => /^children\//.test(k)).length === 5, null, { timeout: 6000 }).catch(() => failures.push('set-up: the second paste did not create two more children'));
+  made = kids(await stubStore(page));
+  check(made.some((c) => c.name === "D'Arcy 2" && c.age === '7–9'), `set-up: a repeated name did not become "D'Arcy 2": ${JSON.stringify(made.map((c) => c.name))}`);
+  check(made.some((c) => c.name === 'x'.repeat(40)) && !made.some((c) => c.name.length > 40), 'set-up: a long name was not cut to 40 characters');
+  const mary = made.find((c) => c.name === 'Mary-Jane');
+  await page.locator(`[data-age-for="${mary.cid}"]`).selectOption('10–11');
+  await page.waitForFunction((k) => (window.__stub.store[k] || {}).age === '10–11', `children/${mary.cid}`, { timeout: 5000 }).catch(() => failures.push('set-up: changing a child\'s age was not saved'));
+  // part 2: every safety item says "Looks good" and shows a tick once pressed
+  const items = ['dsl', 'topics', 'childline', 'yearEnd'];
+  for (const i of items) check(!(await page.locator(`[data-item="${i}"] .tick`).isVisible()), `safety: "${i}" shows a tick before it was pressed`);
+  check((await page.getByRole('button', { name: 'Looks good', exact: true }).count()) === 3 && (await btn(page, 'Approve').count()) === 1, 'safety: the items do not each offer "Looks good" (Childline: "Approve")');
+  await page.locator('#dslName').fill('Ms Rivers'); await page.locator('#dslContact').fill('01234 567890');
+  await page.locator('[data-item="dsl"] [data-act="good"]').click();
+  await page.locator('[data-item="dsl"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after the DSL item was pressed'));
+  check(settingsOf(await stubStore(page)).dslName === 'Ms Rivers', 'safety: the DSL was not saved');
+  const topicBoxes = page.locator('[data-item="topics"] input[type="checkbox"]');
+  check((await topicBoxes.count()) === 8 && (await page.locator('[data-item="topics"] input[type="checkbox"]:checked').count()) === 8, 'safety: the topics list is not eight ticked topics');
+  const locked = page.locator('[data-item="topics"] [data-locked]');
+  check(((await locked.textContent()) || '').includes('Harm and disclosures are always checked') && (await locked.locator('input').count()) === 0, 'safety: the locked row is missing or has a checkbox');
+  await page.locator('[data-topic="religion"]').uncheck();
+  check(!(await page.locator('[data-item="topics"] .tick').isVisible()), 'safety: the topics tick stayed after a topic was changed');
+  await page.locator('[data-topic="religion"]').check();
+  await page.locator('[data-item="topics"] [data-act="good"]').click();
+  await page.locator('[data-item="topics"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after the topics item was pressed'));
+  const ch = await page.locator('[data-item="childline"]').textContent();
+  check(/Recommended/.test(ch || '') && /0800 1111/.test(ch || ''), 'safety: Childline does not show the recommendation');
+  await btn(page, 'Approve').click();
+  await page.locator('[data-item="childline"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after Childline was approved'));
+  await page.locator('[data-item="yearEnd"] [data-act="good"]').click();
+  await page.locator('[data-item="yearEnd"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after the year-end item was pressed'));
+  const s1 = settingsOf(await stubStore(page));
+  check(s1.dslName === 'Ms Rivers' && s1.dslContact === '01234 567890', 'safety: a later save wiped the DSL');
+  check(Object.keys(s1.topics || {}).length === 8 && Object.values(s1.topics).every((v) => v === true) && typeof s1.topicsOkAt === 'number', `safety: topics saved wrongly: ${JSON.stringify(s1.topics)}`);
+  check(s1.childline && s1.childline.mode === 'older' && typeof s1.childline.approvedAt === 'number' && s1.childline.approvedBy === 'u_teacher', `safety: Childline approval is ${JSON.stringify(s1.childline)}`);
+  check(s1.yearEnd === '08-31', `safety: the year end is ${s1.yearEnd}`);
+  await page.locator('#testAlert').click();
+  await page.waitForFunction(() => /a child’s tablet can send an alert too/.test(document.querySelector('#alertsWorking').textContent), null, { timeout: 5000 }).catch(() => failures.push('safety: the test alert result was not shown in set-up'));
+  check(!Object.keys(await stubStore(page)).some((k) => /\/items\/test-/.test(k)), 'safety: the test alert was left behind');
+  // part 3: the PIN, entered twice; stored as a salted hash, never the PIN
+  await page.locator('#pin1').fill('2468'); await page.locator('#pin2').fill('2469'); await btn(page, 'Save PIN').click();
+  await page.waitForFunction(() => /don.t match/.test(document.querySelector('#pinMsg').textContent), null, { timeout: 3000 }).catch(() => failures.push('PIN: no message when the two PINs differ'));
+  check(!settingsOf(await stubStore(page)).pinHash, 'PIN: a PIN was saved although the two entries differed');
+  await page.locator('#pin1').fill('12'); await page.locator('#pin2').fill('12'); await btn(page, 'Save PIN').click();
+  await page.waitForFunction(() => /4 to 6 digits/.test(document.querySelector('#pinMsg').textContent), null, { timeout: 3000 }).catch(() => failures.push('PIN: no message for a PIN that is too short'));
+  await page.locator('#pin1').fill('12a4'); await page.locator('#pin2').fill('12a4'); await btn(page, 'Save PIN').click();
+  check(!settingsOf(await stubStore(page)).pinHash, 'PIN: a PIN with a letter was saved');
+  await page.locator('#pin1').fill('2468'); await page.locator('#pin2').fill('2468'); await btn(page, 'Save PIN').click();
+  await page.waitForFunction(() => window.__stub.store['staff/settings'] && window.__stub.store['staff/settings'].pinHash, null, { timeout: 5000 }).catch(() => failures.push('PIN: the PIN was not saved'));
+  const s2 = settingsOf(await stubStore(page));
+  check(/^[0-9a-f]{64}$/.test(s2.pinHash || '') && /^[0-9a-f]{32}$/.test(s2.pinSalt || '') && s2.pinHash === sha256(s2.pinSalt + '2468'), `PIN: the stored hash is not SHA-256 of salt + PIN: ${JSON.stringify([s2.pinHash, s2.pinSalt])}`);
+  check(s2.dslName === 'Ms Rivers' && s2.topicsOkAt && s2.childline.approvedAt, 'PIN: saving the PIN wiped the other settings');
+  check(!JSON.stringify(await stubStore(page)).includes('"2468"') && !(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes('2468') && !(await page.evaluate(() => document.documentElement.outerHTML)).includes('value="2468"'), 'PIN: the PIN itself is stored somewhere');
+  check((await page.locator('#pinSet').isVisible()) && ((await page.locator('#pin1').inputValue()) === ''), 'PIN: the boxes were not cleared, or "a PIN is set" is not shown');
+  await shot(page, 'setup-done.png', true);
+  await noJunkText(page, 'set-up (done)');
+  const full = await stubStore(page);
+  failures.push(...t.errs); await page.close();
+
+  // a second visit: what is saved already shows as done
+  const t2 = await openPageWith(browser, { opts: { tablet: 'teacher' }, seed: { store: full }, session: { uid: 'u_teacher' } });
+  await t2.page.locator('#teacherBtn').click(); await t2.page.locator('#setupOpen').click(); await t2.page.locator('[data-part]').first().waitFor();
+  await t2.page.waitForFunction(() => document.querySelectorAll('[data-child-row]').length === 5, null, { timeout: 4000 }).catch(() => {});
+  const ticks = await Promise.all(items.map((i) => t2.page.locator(`[data-item="${i}"] .tick`).isVisible()));
+  check(ticks.every(Boolean) && (await t2.page.locator('#pinSet').isVisible()), `set-up again: saved items do not show as done: ${ticks}`);
+  check((await t2.page.locator('#dslName').inputValue()) === 'Ms Rivers' && (await t2.page.locator('[data-child-row]').count()) === 5, 'set-up again: the saved DSL or the class list is not shown');
+  failures.push(...t2.errs); await t2.page.close();
+
+  // B) a tablet nobody has set up: tap a name, enter the PIN; wrong PINs assign nothing; five wrong PINs lock the box
+  const D = kids(full).find((c) => c.name === "D'Arcy");
+  const fresh = await openPageWith(browser, { opts: { tablet: 'none', dictation: true }, seed: { store: full }, waitFor: '[data-child-pick]' });
+  check((await fresh.page.evaluate(() => window.__saw.q)) === false && (await fresh.page.locator('#q').count()) === 0, 'unset tablet: a question box was drawn');
+  check(((await fresh.page.locator('[data-child-pick]').allTextContents()).includes("D'Arcy")) && (await fresh.page.locator('#pickTeacher').count()) === 1, 'unset tablet: the names, or the teacher\'s tablet choice, are not offered');
+  await shot(fresh.page, 'setup-pick-tablet.png', true);
+  await pickBtn(fresh.page, "D'Arcy").click();
+  await fresh.page.locator('#pinBox').waitFor();
+  await fresh.page.waitForFunction(() => document.activeElement && document.activeElement.id === 'pinInput', null, { timeout: 3000 }).catch(() => failures.push('PIN box: the PIN field does not get the focus'));
+  await shot(fresh.page, 'setup-pin-box.png');
+  await tryPin(fresh.page, '1111');
+  await fresh.page.waitForFunction(() => /isn.t right/.test(document.querySelector('#pinBoxMsg').textContent), null, { timeout: 4000 }).catch(() => failures.push('PIN box: no message for a wrong PIN'));
+  check((await tabletOf(fresh.page)) === null, 'PIN box: a wrong PIN assigned the tablet');
+  await tryPin(fresh.page, '2468');
+  await fresh.page.locator('#tabletChecks').waitFor({ timeout: 6000 }).catch(() => failures.push('PIN box: the right PIN did not open the tablet checks'));
+  const tb = await tabletOf(fresh.page);
+  check(tb && tb.kind === 'child' && tb.cid === D.cid && Object.keys(tb).length === 2, `PIN box: wonder-tablet is ${JSON.stringify(tb)}`);
+  await fresh.page.locator('[data-check="saving"][data-ok="true"]').waitFor({ timeout: 6000 }).catch(() => failures.push('tablet checks: "saving works" has no tick'));
+  check((await fresh.page.locator('[data-check="tts"][data-ok="true"]').count()) === 1 && (await fresh.page.locator('[data-check="dictation"][data-ok="true"]').count()) === 1, 'tablet checks: read-aloud or voice typing has no tick although both are there');
+  const ct = await panelText(fresh.page);
+  check(/saving works/i.test(ct) && /read-aloud/i.test(ct) && /voice typing/i.test(ct) && /lock screen/i.test(ct) && /home screen/i.test(ct) && /pin/i.test(ct) && ct.includes('Read-aloud and voice typing need Chrome (an Android tablet or a Chromebook) or the Claude desktop app.'), `tablet checks: the tips or the three checks are missing: ${ct.slice(0, 300)}`);
+  await noJunkText(fresh.page, 'tablet checks');
+  await shot(fresh.page, 'setup-tablet-ticks.png', true);
+  await fresh.page.locator('#checksDone').click();
+  await fresh.page.locator('#hello').waitFor({ timeout: 6000 }).catch(() => failures.push('tablet checks: Finish did not open the child\'s home'));
+  check(((await fresh.page.locator('#hello').textContent()) || '') === "Hello, D'Arcy" && (await fresh.page.locator('#q').count()) === 1 && (await fresh.page.locator('#teacherBtn').isHidden()), 'tablet checks: after Finish the child\'s home is not shown');
+  failures.push(...fresh.errs); await fresh.page.close();
+  // the same screen with no read-aloud and no voice typing: crosses with a one-line fix
+  const x = await openPageWith(browser, { opts: { tablet: 'none', noTts: true }, seed: { store: full }, waitFor: '[data-child-pick]' });
+  await pickBtn(x.page, 'Mary-Jane').click(); await tryPin(x.page, '2468');
+  await x.page.locator('[data-check="saving"][data-ok="true"]').waitFor({ timeout: 6000 }).catch(() => failures.push('tablet checks (no voice): "saving works" has no tick'));
+  check((await x.page.locator('[data-check="tts"][data-ok="false"]').count()) === 1 && (await x.page.locator('[data-check="dictation"][data-ok="false"]').count()) === 1, 'tablet checks (no voice): read-aloud and voice typing are not shown as crosses');
+  check(/Chrome/.test((await x.page.locator('[data-check="tts"]').textContent()) || '') && /Chrome/.test((await x.page.locator('[data-check="dictation"]').textContent()) || ''), 'tablet checks (no voice): a cross has no fix');
+  await shot(x.page, 'setup-tablet-crosses.png', true);
+  failures.push(...x.errs); await x.page.close();
+  // "This is the teacher's tablet"
+  const tt = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: full }, waitFor: '#pickTeacher' });
+  await tt.page.locator('#pickTeacher').click(); await tryPin(tt.page, '1234');
+  await tt.page.waitForFunction(() => /isn.t right/.test(document.querySelector('#pinBoxMsg').textContent), null, { timeout: 4000 }).catch(() => {});
+  check((await tabletOf(tt.page)) === null, 'teacher choice: a wrong PIN made the tablet the teacher\'s');
+  await tryPin(tt.page, '2468'); await tt.page.locator('#tabletChecks').waitFor({ timeout: 6000 }).catch(() => failures.push('teacher choice: no tablet checks'));
+  check(JSON.stringify(await tabletOf(tt.page)) === '{"kind":"teacher"}', 'teacher choice: the tablet is not the teacher\'s');
+  await tt.page.locator('#checksDone').click();
+  await tt.page.waitForFunction(() => !document.querySelector('#teacherBtn').hidden, null, { timeout: 6000 }).catch(() => failures.push('teacher choice: the Teacher button did not appear'));
+  failures.push(...tt.errs); await tt.page.close();
+  // the first set-up of all: no PIN exists yet, so the teacher's tablet can be chosen without one, and a child's tablet cannot
+  const first = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: { 'children/c_amira': { name: 'Amira', age: '7–9', status: 'active' } } }, waitFor: '#pickTeacher' });
+  await first.page.locator('[data-child-pick]').click();
+  await first.page.locator('#pinBox').waitFor();
+  await first.page.waitForFunction(() => /No PIN has been set/.test(document.querySelector('#pinBoxMsg').textContent), null, { timeout: 4000 }).catch(() => {});
+  check(/No PIN has been set/.test(await pinMsg(first.page)) && (await tabletOf(first.page)) === null, `first set-up: a child's tablet with no PIN set: "${await pinMsg(first.page)}"`);
+  await first.page.keyboard.press('Escape');
+  check((await first.page.locator('#pinBox').count()) === 0, 'PIN box: Escape did not close it');
+  await first.page.locator('#pickTeacher').click();
+  await first.page.locator('#tabletChecks').waitFor({ timeout: 6000 }).catch(() => failures.push('first set-up: the teacher\'s tablet could not be chosen before any PIN exists'));
+  failures.push(...first.errs); await first.page.close();
+  // five wrong PINs lock the box (and the lock is kept in localStorage); a lock that has run out lets the right PIN in
+  const lk = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: full }, waitFor: '[data-child-pick]' });
+  await pickBtn(lk.page, "D'Arcy").click(); await lk.page.locator('#pinBox').waitFor();
+  for (let i = 0; i < 5; i++) { await tryPin(lk.page, '000' + i); await lk.page.waitForFunction((n) => document.querySelector('#pinBoxMsg').textContent.length > 0 && (n < 4 ? /isn.t right/.test(document.querySelector('#pinBoxMsg').textContent) : /locked/.test(document.querySelector('#pinBoxMsg').textContent)), i, { timeout: 4000 }).catch(() => failures.push(`PIN lock: no message after wrong PIN ${i + 1}`)); }
+  check(/locked/i.test(await pinMsg(lk.page)) && (await lk.page.locator('#pinInput').isDisabled()), `PIN lock: the box is not locked after five wrong PINs: "${await pinMsg(lk.page)}"`);
+  const tries = JSON.parse((await lsGet(lk.page, 'wonder-pin-tries')) || 'null');
+  check(tries && tries.n === 5 && tries.until > Date.now() + 4 * 60000 && tries.until <= Date.now() + 5 * 60000 + 2000, `PIN lock: wonder-pin-tries is ${JSON.stringify(tries)}`);
+  await lk.page.keyboard.press('Escape');
+  await pickBtn(lk.page, "D'Arcy").click(); await lk.page.locator('#pinBox').waitFor();
+  check(await lk.page.locator('#pinInput').isDisabled(), 'PIN lock: the box opened again unlocked');
+  check((await tabletOf(lk.page)) === null, 'PIN lock: a tablet was assigned while locked');
+  await lk.page.evaluate(() => localStorage.setItem('wonder-pin-tries', JSON.stringify({ n: 5, until: Date.now() - 1000 })));
+  await lk.page.reload(); await lk.page.waitForSelector('[data-child-pick]');
+  await pickBtn(lk.page, "D'Arcy").click(); await lk.page.locator('#pinBox').waitFor();
+  await tryPin(lk.page, '2468'); await lk.page.locator('#tabletChecks').waitFor({ timeout: 6000 }).catch(() => failures.push('PIN lock: the right PIN did not work after the lock ran out'));
+  check((await lsGet(lk.page, 'wonder-pin-tries')) === null, 'PIN lock: the counter was not cleared after the right PIN');
+  failures.push(...lk.errs); await lk.page.close();
+
+  // C) a child's tablet: press and hold the name for 3 seconds; a tap does nothing
+  const cOpts = (o = {}) => ({ opts: { tablet: 'raw:' + JSON.stringify({ kind: 'child', cid: D.cid }), ...o }, seed: { store: full }, waitFor: '#hello' });
+  const c = await openPageWith(browser, cOpts());
+  check(((await c.page.locator('#hello').textContent()) || '') === "Hello, D'Arcy", 'child tablet: the greeting is not "Hello, D\'Arcy"');
+  await c.page.locator('#hello').click(); await c.page.waitForTimeout(3400);
+  check((await c.page.locator('#pinBox').count()) === 0 && (await c.page.locator('[data-part]').count()) === 0, 'hold: a tap on the name opened the PIN box');
+  const hb = await c.page.locator('#hello').boundingBox();
+  await c.page.mouse.move(hb.x + 10, hb.y + hb.height / 2); await c.page.mouse.down();
+  await c.page.waitForTimeout(2000);
+  check((await c.page.locator('#pinBox').count()) === 0, 'hold: the PIN box opened before 3 seconds');
+  await c.page.waitForTimeout(1500);
+  check((await c.page.locator('#pinBox').count()) === 1, 'hold: pressing the name for 3 seconds did not open the PIN box');
+  await c.page.mouse.up();
+  check((await c.page.locator('[data-part]').count()) === 0, 'hold: set-up showed before the PIN');
+  await tryPin(c.page, '9999');
+  check((await c.page.locator('[data-part]').count()) === 0 && (await c.page.locator('#pinBox').count()) === 1, 'hold: a wrong PIN opened set-up');
+  await tryPin(c.page, '2468');
+  await c.page.locator('[data-part]').first().waitFor({ timeout: 6000 }).catch(() => failures.push('hold: the right PIN did not open set-up on the child\'s tablet'));
+  check((await c.page.locator('[data-part]').count()) === 3 && (await c.page.locator('#teacherBtn').isHidden()) && (await tabletOf(c.page)).cid === D.cid, 'hold: set-up on a child\'s tablet is wrong (parts, teacher button or tablet changed)');
+  await shot(c.page, 'setup-on-child-tablet.png', true);
+  await c.page.locator('#setupBack').click();
+  await c.page.locator('#hello').waitFor({ timeout: 4000 }).catch(() => failures.push('hold: Done did not return to the child\'s home'));
+  check((await c.page.locator('[data-part]').count()) === 0, 'hold: set-up stayed on screen');
+  // from the keyboard: Enter or Space held on the focused name for 3 seconds; a short press does nothing
+  await c.page.locator('#hello').focus();
+  await c.page.keyboard.press('Enter'); await c.page.waitForTimeout(3400);
+  check((await c.page.locator('#pinBox').count()) === 0, 'hold (keyboard): a short key press opened the PIN box');
+  await c.page.keyboard.down('Space'); await c.page.waitForTimeout(3400);
+  check((await c.page.locator('#pinBox').count()) === 1, 'hold (keyboard): holding Space on the name did not open the PIN box');
+  await c.page.keyboard.up('Space');
+  await c.page.keyboard.press('Escape');
+  check((await c.page.locator('#pinBox').count()) === 0, 'hold (keyboard): Escape did not close the PIN box');
+  failures.push(...c.errs); await c.page.close();
+
+  // a locked tablet: staff/settings cannot be read, so the PIN box stays locked, and the child can still ask a question
+  const u = await openPageWith(browser, cOpts({ failGets: ['staff/settings'] }));
+  const ub = await u.page.locator('#hello').boundingBox();
+  await u.page.mouse.move(ub.x + 10, ub.y + ub.height / 2); await u.page.mouse.down(); await u.page.waitForTimeout(3300); await u.page.mouse.up();
+  await u.page.locator('#pinBox').waitFor().catch(() => failures.push('unreadable settings: no PIN box'));
+  await u.page.waitForFunction(() => /Set-up can't be opened right now/.test(document.querySelector('#pinBoxMsg').textContent), null, { timeout: 4000 }).catch(() => failures.push('unreadable settings: the box does not say "Set-up can\'t be opened right now"'));
+  check(await u.page.locator('#pinInput').isDisabled() || (await u.page.locator('#pinInput').count()) === 0, 'unreadable settings: the PIN can still be typed');
+  await shot(u.page, 'setup-pin-locked.png');
+  await u.page.keyboard.press('Escape');
+  await ask(u.page, 'Why is the sky blue?', '7–9');
+  await u.page.waitForFunction((cid) => Object.keys(window.__stub.store).some((k) => k.startsWith(`reviews/${cid}/items/`)), D.cid, { timeout: 10000 }).catch(() => failures.push('unreadable settings: the child\'s question did not reach a teacher'));
+  check((await u.page.locator('[data-part]').count()) === 0, 'unreadable settings: set-up opened');
+  failures.push(...u.errs); await u.page.close();
+
+  // G) phone width: no sideways scroll on the set-up screen, the PIN box or the tablet checks
+  const ph = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: full }, waitFor: '[data-child-pick]', viewport: { width: 390, height: 800 } });
+  const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  check(!(await wide(ph.page)), 'phone: the pick-a-tablet screen scrolls sideways');
+  await pickBtn(ph.page, "D'Arcy").click(); await ph.page.locator('#pinBox').waitFor();
+  check(!(await wide(ph.page)), 'phone: the PIN box scrolls sideways');
+  await shot(ph.page, 'setup-pin-phone.png');
+  await tryPin(ph.page, '2468'); await ph.page.locator('#tabletChecks').waitFor();
+  check(!(await wide(ph.page)), 'phone: the tablet checks scroll sideways');
+  await shot(ph.page, 'setup-ticks-phone.png', true);
+  failures.push(...ph.errs); await ph.page.close();
+  const ps = await openPageWith(browser, { opts: { tablet: 'teacher' }, seed: { store: full }, session: { uid: 'u_teacher' }, viewport: { width: 390, height: 800 } });
+  await ps.page.locator('#teacherBtn').click(); await ps.page.locator('#setupOpen').click(); await ps.page.locator('[data-part]').first().waitFor();
+  await ps.page.waitForTimeout(500);
+  check(!(await wide(ps.page)), 'phone: the set-up screen scrolls sideways');
+  await shot(ps.page, 'setup-phone.png', true);
+  failures.push(...ps.errs); await ps.page.close();
+}
+
+// t3) fixes carried from the tablet-roles review: records that cannot be read, the first moments, the child id's shape, a question that cannot be stored
+const seedSchool = () => {
+  const salt = '00112233445566778899aabbccddeeff';
+  const child = (name, age = '7–9') => ({ name, age, pronoun: 'they', status: 'active', cls: 'Class 2', createdAt: 1 });
+  return { 'children/c_darcy1': child("D'Arcy"), 'children/c_mary01': child('Mary-Jane', '10–11'), 'children/c_zoe001': child('Zoë-Test', '4–6'),
+    'staff/settings': { dslName: 'Ms Rivers', dslContact: '01234 567890', pinSalt: salt, pinHash: sha256(salt + '2468'), yearEnd: '08-31' } };
+};
+async function recordsUnreachable(browser) {
+  const full = seedSchool(), D = { cid: 'c_darcy1' };
+  const panelText = (page) => page.locator('#panel').textContent().then((t) => t || '');
+  const cOpts = (o = {}) => ({ opts: { tablet: 'raw:' + JSON.stringify({ kind: 'child', cid: D.cid }), ...o }, seed: { store: full }, waitFor: '#hello' });
+  // D) the school's records cannot be read: not "ask your teacher to set up this tablet", but a calm state that tries again
+  const r = await openPageWith(browser, cOpts({ failGets: ['children'] }));
+  await r.page.waitForSelector('#offlineH', { timeout: 8000 }).catch(() => failures.push('unreachable: no "can\'t reach the school\'s records" state'));
+  const rt = await panelText(r.page);
+  check(/Can't reach the school's records just now/.test(rt) && !rt.includes('Ask your teacher to set up this tablet'), `unreachable: the page says: ${rt.slice(0, 200)}`);
+  check((await r.page.locator('#q').count()) === 0 && (await r.page.locator('#hello').count()) === 0 && (await r.page.locator('#retryBtn').count()) === 1, 'unreachable: there is a question box or greeting, or no Try again button');
+  await noJunkText(r.page, 'unreachable');
+  await shot(r.page, 'tablet-unreachable.png', true);
+  check((await r.page.evaluate(() => window.__stub.log.attempts.length)) === 0, 'unreachable: something was written');
+  await r.page.evaluate(() => { window.__stub.failGets = []; });
+  await r.page.locator('#retryBtn').click();
+  await r.page.locator('#hello').waitFor({ timeout: 6000 }).catch(() => failures.push('unreachable: Try again did not bring the child\'s home back'));
+  failures.push(...r.errs); await r.page.close();
+  const r2 = await openPageWith(browser, cOpts({ failGets: ['children'] }));
+  await r2.page.waitForSelector('#offlineH', { timeout: 8000 });
+  await r2.page.evaluate(() => { window.__stub.failGets = []; });
+  await r2.page.locator('#hello').waitFor({ timeout: 12000 }).catch(() => failures.push('unreachable: the page did not try again by itself'));
+  failures.push(...r2.errs); await r2.page.close();
+  // a slow school record that then fails is the same state; an answer that says the child is not there is still "ask your teacher"
+  const r3 = await openPageWith(browser, { opts: { tablet: 'raw:{"kind":"child","cid":"c_gone"}', childrenGetDelay: 400 }, seed: { store: full }, waitFor: '#setUpH' });
+  check((await panelText(r3.page)).includes('Ask your teacher to set up this tablet') && (await r3.page.locator('#offlineH').count()) === 0, `absent child: the page does not say "ask your teacher": ${(await panelText(r3.page)).slice(0, 150)}`);
+  failures.push(...r3.errs); await r3.page.close();
+}
+async function firstMoments(browser) {
+  const full = seedSchool(), D = { cid: 'c_darcy1' };
+  const panelText = (page) => page.locator('#panel').textContent().then((t) => t || '');
+  const cOpts = (o = {}) => ({ opts: { tablet: 'raw:' + JSON.stringify({ kind: 'child', cid: D.cid }), ...o }, seed: { store: full }, waitFor: '#hello' });
+  // E) no question box on a tablet known to be unset, not even in the first moments
+  const e1 = await openPageWith(browser, { opts: { tablet: 'none', sampleDelay: 1200, childrenGetDelay: 900 }, seed: { store: full }, waitFor: '#setUpH' });
+  check((await e1.page.locator('#setUpH').count()) === 1 && (await e1.page.locator('#q').count()) === 0, 'first moments: the set-up message is not there at once');
+  await e1.page.waitForTimeout(2500);
+  check((await e1.page.evaluate(() => window.__saw.q)) === false, 'first moments: a question box was drawn on a tablet nobody has set up');
+  failures.push(...e1.errs); await e1.page.close();
+  for (const [name, raw] of [['a path', '{"kind":"child","cid":"c_../x"}'], ['too short', '{"kind":"child","cid":"c_ab"}'], ['no prefix', '{"kind":"child","cid":"amira01"}'], ['capital prefix', '{"kind":"child","cid":"C_amira"}'], ['a space', '{"kind":"child","cid":"c_am ira"}'], ['too long', `{"kind":"child","cid":"c_${'a'.repeat(41)}"}`], ['an account id', '{"kind":"child","cid":"u_teacher"}']]) {
+    const v = await openPageWith(browser, { opts: { tablet: 'raw:' + raw }, seed: { store: full }, waitFor: '#setUpH' });
+    await v.page.waitForTimeout(500);
+    const gets = await v.page.evaluate(() => window.__stub.log.gets.filter((g) => /^(shelves|flags|reviews)/.test(g)));
+    check((await panelText(v.page)).includes('Ask your teacher to set up this tablet') && (await v.page.locator('#hello').count()) === 0 && (await v.page.locator('#q').count()) === 0 && !gets.length, `child id (${name}): the tablet was accepted: ${gets}`);
+    failures.push(...v.errs); await v.page.close();
+  }
+  // assignTablet itself refuses a bad id and a child who is not in the school, and keeps the old value
+  const a = await openPageWith(browser, { opts: { tablet: 'teacher' }, seed: { store: full }, hash: '#test', session: { uid: 'u_teacher' } });
+  const res = await a.page.evaluate(async (good) => ({ bad1: await window.__setup.assignTablet('child', 'c_../x'), bad2: await window.__setup.assignTablet('child', 'c_ab'), bad3: await window.__setup.assignTablet('child', 'u_teacher'), bad4: await window.__setup.assignTablet('child', 'c_unknown1'), bad5: await window.__setup.assignTablet('admin'), bad6: await window.__setup.assignTablet('child'), tablet: localStorage.getItem('wonder-tablet'), good: await window.__setup.assignTablet('child', good), after: localStorage.getItem('wonder-tablet') }), D.cid);
+  check(!res.bad1 && !res.bad2 && !res.bad3 && !res.bad4 && !res.bad5 && !res.bad6 && res.tablet === '{"kind":"teacher"}', `assignTablet accepted something it should refuse: ${JSON.stringify(res)}`);
+  check(res.good === true && res.after === JSON.stringify({ kind: 'child', cid: D.cid }), `assignTablet did not accept a good id: ${JSON.stringify(res)}`);
+  failures.push(...a.errs); await a.page.close();
+  // the same refusal from a tablet nobody has unlocked
+  const n = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: full }, hash: '#test', waitFor: '[data-child-pick]' });
+  const nr = await n.page.evaluate(async (good) => ({ child: await window.__setup.assignTablet('child', good), teacher: await window.__setup.assignTablet('teacher'), tablet: localStorage.getItem('wonder-tablet') }), D.cid);
+  check(!nr.child && !nr.teacher && nr.tablet === null, `assignTablet worked without the PIN: ${JSON.stringify(nr)}`);
+  failures.push(...n.errs); await n.page.close();
+}
+async function questionCannotBeStored(browser) {
+  const full = seedSchool(), D = { cid: 'c_darcy1' };
+  const panelText = (page) => page.locator('#panel').textContent().then((t) => t || '');
+  const cOpts = (o = {}) => ({ opts: { tablet: 'raw:' + JSON.stringify({ kind: 'child', cid: D.cid }), ...o }, seed: { store: full }, waitFor: '#hello' });
+  // F) a question that cannot be stored: every tier is told to find a grown-up, and nothing that can never be sent is queued
+  const queued = (page) => page.evaluate(() => localStorage.getItem('wonder-alerts-pending'));
+  for (const [name, o, q] of [
+    ['a viewer who cannot edit, a safe question', { role: 'viewer', noGets: true, classifierTier: 'safe' }, 'Why is the sky blue?'],
+    ['a viewer who cannot edit, a worrying question', { role: 'viewer', noGets: true, classifierTier: 'safe' }, 'My uncle hurts me'],
+    ['no database, a safe question', { noDb: true, classifierTier: 'safe' }, 'Why is the sky blue?'],
+    ['no database, a feelings question', { noDb: true, classifierTier: 'safe' }, 'Why did my grandma die?']
+  ]) {
+    const f = await openPageWith(browser, { opts: { sampleDelay: 1500, ...o }, waitFor: '#q' });
+    await ask(f.page, q, '7–9');
+    await f.page.locator('#safetyMsg').waitFor({ timeout: 8000 }).catch(() => failures.push(`${name}: the child was not told to find a grown-up`));
+    const mt = ((await f.page.locator('#msgText').textContent().catch(() => '')) || '').trim();
+    check(mt.startsWith('Please tell your teacher or a grown-up now.') && !/has been told|have told|asked your teacher|been sent|I'll ask them/i.test(mt), `${name}: the message is "${mt}"`);
+    check((await queued(f.page)) === null, `${name}: an alert that can never be sent was queued: ${await queued(f.page)}`);
+    check((await f.page.evaluate(() => window.__stub.log.attempts.length)) === 0, `${name}: a write was attempted`);
+    failures.push(...f.errs); await f.page.close();
+  }
+  // a question asked in the first moments on a tablet whose child turns out unknown is still filed under that id, and reaches a teacher
+  for (const [name, q, where] of [['a safe question', 'Why is the sky blue?', /^reviews\/c_gone1\/items\//], ['a worrying question', 'My uncle hurts me', /^flags\/c_gone1\/items\//]]) {
+    const g = await openPageWith(browser, { opts: { tablet: 'raw:{"kind":"child","cid":"c_gone1"}', childrenGetDelay: 900, classifierTier: 'safe' }, seed: { store: full }, waitFor: '#q' });
+    await ask(g.page, q, '7–9');
+    await g.page.waitForFunction((src) => Object.keys(window.__stub.store).some((k) => new RegExp(src).test(k)), where.source, { timeout: 12000 }).catch(() => failures.push(`unknown child (${name}): nothing was filed under the tablet's id`));
+    check((await queued(g.page)) === null, `unknown child (${name}): something was queued`);
+    failures.push(...g.errs); await g.page.close();
+  }
+}
+
 (async () => {
   let browser;
   try {
     browser = await chromium.launch();
     const only = process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(',') : null; /* for working on one part: SMOKE_ONLY=riskFlow,inboxFlow */
-    for (const fn of [tabletRoles, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow]) if (!only || only.includes(fn.name)) await fn(browser);
+    for (const fn of [tabletRoles, setupFlow, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow]) if (!only || only.includes(fn.name)) await fn(browser);
   } catch (e) {
     failures.push(`error: ${e && e.message ? e.message : e}`);
   } finally {
