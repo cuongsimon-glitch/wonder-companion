@@ -1,211 +1,234 @@
-# Design: teacher-led tablets, school set-up and keepsake copies
+# Design: teacher-led tablets, once-a-year set-up, avatars and keepsake copies
 
-Status: draft for the user to approve, 2026-11-29. Builds on `docs/safety.md` and `docs/decisions.md`.
-"(My call)" marks choices the orchestrator made that the user can change.
+Status: draft 2, for the user to approve after seeing a mockup, 2026-11-29. Builds on
+`docs/safety.md` and `docs/decisions.md`. "(My call)" marks choices the orchestrator made that the
+user can change.
 
 ## 1. Why
-- Children must be able to use Wonder Companion without signing in. A teacher sets each tablet up
-  beforehand, and the set-up should be simple and intuitive (user, 2026-11-29).
-- claude.ai, where the page lives, is for adults only: Anthropic's consumer terms say users must
-  be at least 18. Products for children are allowed on Anthropic's API, built by an organisation
-  that adds safeguards. So for now the page is **teacher-led**: the tablet uses a teacher's own
-  sign-in, a teacher is alongside, and the school confirms with Anthropic before children use it.
-  A school-run version on the Claude API comes later (section 9) (user's choice).
-- The school chooses its sensitive topics, how long data is kept and whether to show Childline,
-  all on one set-up screen (user).
+- Children must be able to use Wonder Companion without signing in, and teachers must not get much
+  extra admin: the teacher signs in and sets up once, at the start of the school year (user).
+- claude.ai, where the page lives, is for adults only (Anthropic's consumer terms: at least 18).
+  Products for children are allowed on Anthropic's API, built by an organisation that adds
+  safeguards. So for now the page is **teacher-led**: tablets use a teacher's own sign-in and the
+  school confirms with Anthropic before children use it. A school-run version on the Claude API
+  comes later (section 9) (user).
+- Children should feel the stories are theirs: their own avatar is the hero (user).
+- The child's screens should be clean and minimal, with only what matters: the question and making
+  the book (user).
 
 ## 2. Goals
-1. A child taps their own picture to open their bookshelf. No child ever types a password or signs in.
-2. A teacher can set up a tablet in a few minutes by following the set-up screen, and the screen
-   shows a clear tick or cross for each thing that must work.
-3. Children can't reach the teacher inbox, other children's alerts or the set-up screen.
-4. One set-up screen covers: safety lead, PINs, classes and children's pictures, sensitive topics,
-   Childline, keeping data, and this tablet's checks.
-5. At the end of the school year, sensitive data is deleted. A child's books are deleted only
-   after the child has been given a copy of their books to keep (user, 2026-11-29).
+1. Set-up takes one sitting at the start of the year, mostly defaults, plus about two minutes per
+   child's tablet.
+2. A child picks up the tablet with their name on its lock screen, unlocks it, and is on their own
+   screen. No sign-in, no picture to tap.
+3. A child's screen shows their name, their avatar, the question box (with Pip peeking in and out),
+   "Make my book" and their bookshelf. Nothing else competes for attention.
+4. A child can make or change their avatar at any time, and it stars in every story, with Pip as
+   the sidekick.
+5. All checking happens on the teacher's own tablet. An AI assistant reviews each book's facts;
+   only the teacher presses Approve.
+6. At the end of the school year, sensitive data is deleted. A child's books are deleted only after
+   the child has been given a copy of their books to keep.
 
 ## 3. Non-goals and anti-goals
-- Non-goals: child accounts, a school-run server, a print layout beyond simple print styles,
-  moving data from version 6 (no school has used it yet).
+- Non-goals: child accounts, a school-run server, a print layout beyond simple print styles, moving
+  data from version 7 (no school has used it yet), controlling the tablet's own lock screen (the
+  set-up only explains how to put the name there).
 - Anti-goals (a failure even if it works):
   - anything that lets a harm or disclosure check be switched off;
   - any question that no teacher reads, including deletion of anything no teacher has handled;
-  - a child's real name stored anywhere in the page's data;
+  - a child's name, or anything that describes them, sent to the AI;
+  - a teacher screen (alerts, books to check, set-up) reachable from a child's tablet without the PIN;
   - a book deleted by the year-end sweep before its keepsake copy was given;
-  - a keepsake copy that holds a held or flagged question, a teacher note or a safety alert.
+  - a keepsake copy that holds a held or flagged question, a teacher note or a safety alert;
+  - extra steps for the teacher beyond the once-a-year set-up and approving books.
 
 ## 4. Decisions made by the user
-- Teacher-led on claude.ai now; each child taps their own picture; a school-run version later.
-- Harm and disclosure checks are locked on. The school ticks which sensitive topics are held for a
-  teacher chat. A topic left unticked still gets a book, which a teacher checks before the child
-  sees it, so every question still reaches a teacher. This is a deliberate, school-controlled
-  exception to "nothing may lower a tier": it covers only the topic list, never harm or disclosure
-  checks, and all topics start ticked.
-- Childline: until a teacher chooses on the set-up screen, our recommendation applies (ages 7–11
-  see "0800 1111"; ages 4–6 don't). The set-up screen asks a teacher to approve or change it.
-- Keeping data: sensitive data is deleted at the end of the school year. Books are deleted only
+- Teacher-led on claude.ai now; a school-run version later.
+- Set-up once at the start of the year, as simple as possible.
+- One tablet per child. The child's **first name** shows on the tablet's lock screen and on their
+  screen. No pictures of children. (This replaces "the child's name is never asked or stored": names
+  are now stored, in teacher-only storage, and never sent to the AI.)
+- The teacher has a separate tablet with an AI assistant that reviews the facts. The Approve button
+  is the teacher's.
+- The age range is chosen by the teacher at the start of the year.
+- The child can create and change an avatar at any time; it is the main person in the stories. Pip
+  is the sidekick in the stories and peeks in and out around the question box with gestures of
+  curiosity and wonder.
+- Minimal interface. No suggested questions: the child's imagination chooses.
+- After reading: one short reflection and the family note, both simplified.
+- Harm and disclosure checks are locked on; the school ticks which sensitive topics are held for a
+  teacher chat. An unticked topic still gets a book, which a teacher checks first. This is a
+  deliberate, school-controlled exception to "nothing may lower a tier", for the topic list only.
+- Childline: our recommendation applies until a teacher approves or changes it (ages 7–11 see
+  "0800 1111"; ages 4–6 don't).
+- Keeping data: sensitive data is deleted at the end of the school year; books are deleted only
   after a copy has been given to the child.
-- "Watermark" means watercolour (confirmed).
+- "Watermark" means watercolour.
 
 ## 5. Approaches considered
 | Approach | Trade-off | Pick |
 |---|---|---|
-| **A. One shared school space.** Tablets use a teacher's sign-in; all children's shelves, alerts and settings live in teacher-only storage. Any teacher's tablet shows its class's pictures, and a child's books follow them to any tablet. | Simple for teachers; works on shared tablets; the page itself must keep children out of teacher areas (PINs). | **Chosen** (my call) |
-| B. Each teacher's private space (`data/users/<teacher>`) | Other staff (the DSL, a teaching assistant) can't see the class's books; a child's shelf exists only on that teacher's tablets. | No |
-| C. One sign-in per child's tablet, as first described | Children would be using an adult account, which claude.ai doesn't allow. | No (user) |
+| **A. One shared school space, one tablet per child.** Every tablet uses a teacher's sign-in; each child's tablet is set once to that child; books, alerts and settings live in teacher-only storage. | Least admin; children just unlock their tablet; teacher screens stay on the teacher's tablet. | **Chosen** |
+| B. Shared tablets with a picture or name grid | A tap to choose a name each time, and children can open each other's shelves. | No (user) |
+| C. One sign-in per child | Children would use an adult account, which claude.ai doesn't allow. | No |
 
 ## 6. The design
 
 ### 6a. Who's who
-- Tablets are signed in with a teacher's own claude.ai account, shared on the artifact as an
-  Editor. Editors and the owner count as teachers, as now.
-- One published page serves the whole school. Teachers create **classes** with a name (for
-  example "Robins"). Each tablet is set to one class. Settings (safety lead, PINs, topics,
-  Childline, end-of-year date) are for the whole school. (My call.)
-- Children have no accounts. Each child is a **picture profile** in a class: an animal and a colour
-  (for example "Green Otter"), with a random id. About 12 animals × 3 colours gives 36 per class.
-  No names, birthdays or initials are stored; the existing rule "the child's name is never asked or
-  stored" stays.
-- Teachers match pictures to children on paper: the set-up screen prints a **class picture sheet**
-  with each picture and a blank line for the teacher to write a name by hand. Safety alerts show the
-  picture and class, so the class teacher (or the DSL, with the sheet) knows which child it is.
-- Each profile keeps the child's **age band** (4–6, 7–9, 10–11), set by the teacher when adding the
-  child and changeable at any time. The child no longer picks an age band. Books use all three bands
-  as now; the safety messages and Childline treat 7–9 and 10–11 the same ("7–11"), as now.
-- A removed child's picture isn't given to a new child while any alert about that child remains.
-  Alerts point to the child's id, never to the picture alone. (My call.)
-- Profiles carry over into the next school year until a teacher removes them or moves them to
-  another class. (My call.)
+- Every tablet (each child's and the teacher's) is signed in with the teacher's own claude.ai
+  account, which is an Editor on the artifact. Editors and the owner count as teachers.
+- One published page serves the whole school. Each teacher sets up their own class; school-wide
+  settings (safety lead, sensitive topics, Childline, end-of-year date) are set once by whoever sets
+  up first and show as done for everyone else. (My call.)
+- A child is a **profile**: first name, age range, avatar, pronouns (he / she / they, chosen by the
+  child in the avatar maker) and a random id. If two children share a first name, the teacher adds an
+  initial. (My call.)
+- Which child a tablet belongs to is remembered on that tablet (just the child's id, in the browser).
+  If the browser's data is cleared, the tablet shows "Ask your teacher to set up this tablet".
 
-### 6b. Child mode (what a child sees)
-- The page opens on **"Who's reading today?"**: a grid of big picture tiles for the tablet's class.
-  Tapping a picture opens that child's shelf and the Ask screen, as today.
-- **"I've finished"** returns to the picture grid. After a few minutes with no taps, the page goes
-  back to the grid on its own, so the next child doesn't land on someone else's shelf.
-- Any child can tap any picture. This is accepted in teacher-led use: a shelf holds only books a
-  teacher approved and "Waiting for your teacher" cards with no topic words, and reflections and
-  family notes aren't saved. (My call; noted in known issues.)
-- A small **"Teacher"** button asks for the **teacher PIN**. Only after it do the teacher inbox,
-  set-up and "Try the safety check" appear. Safeguarding actions ask for a separate **DSL PIN**:
-  marking an alert "Recorded in our safeguarding system", changing an alert's tier, and deleting
-  anything early. (My call: so a child who learns the class PIN still can't make an alert vanish.)
-- PIN rules (my call): after 5 wrong tries the PIN box locks for 5 minutes; if the settings can't be
-  read, teacher areas stay locked; a forgotten PIN is reset by the artifact's owner on the owner's
-  own account; the PINs are speed bumps for children, not real security, because the tablet is
-  signed in as a teacher, and the set-up screen says so.
-- First run: until a teacher PIN and at least one class with one child exist, the page opens
-  straight into set-up and never shows the picture grid.
-- Held and waiting books keep showing only "Waiting for your teacher", with no topic words.
-- If the tablet isn't signed in as a teacher, the page shows the sample book and "Ask your teacher
-  to set up this tablet". It doesn't let a child ask a question, because nothing could be saved or
-  sent to a teacher.
+### 6b. Set-up (once a year, on the teacher's tablet)
+One screen, three short parts, with sensible defaults already filled in:
+1. **Your class**: type or paste the children's first names (one per line) and choose the age range
+   for the class (4–6, 7–9 or 10–11). Any child's range can be changed later.
+2. **Safety** (already done if another teacher set it up): safety lead (DSL) name and contact, and a
+   test alert; sensitive topics (all ticked, with the locked row "Harm and disclosures are always
+   checked"); Childline (our recommendation, with one "Approve" button); the end-of-year date
+   (31 August). Each has a single "Looks good".
+3. **Teacher PIN**: 4–6 digits, entered twice. It is only used to set up or change a child's tablet.
 
-### 6c. The set-up screen ("Set up Wonder Companion")
-Teacher only, after the teacher PIN. One page with seven steps, each with a tick when done:
-1. **Safety lead**: DSL name and contact, "Send a test alert" (exists today).
-2. **PINs**: a teacher PIN and a DSL PIN, 4–6 digits each, entered twice. The DSL PIN can only be
-   changed with the old DSL PIN (or by the owner).
-3. **Classes and children**: add a class; "Add a child" gives the next free picture; set the age
-   band; "Print class picture sheet"; "Remove" (offers the keepsake copy first, see 6e).
-4. **Sensitive topics**: a locked row first, "Harm and disclosures (for example 'someone hurts me')
-   are always checked", then ticks for: death and dying (including pets); serious illness; bodies
-   and puberty; where babies come from; war and violence in the news; family break-up; religion and
-   belief; identity and family make-up. All ticked to start.
-5. **Childline**: shows our recommendation (7–11 yes, 4–6 no) with "Approve", or a change
-   (all ages / ages 7–11 / no one). Shows who approved and when. Until then: "Using the
-   recommendation, waiting for a teacher's approval".
-6. **Keeping data**: the end-of-year date (default 31 August, the end of the school year in
-   England; the school can change it), with a plain list of what is deleted then and what waits for
-   a keepsake copy (6e).
-7. **This tablet**: which class it's for, then live checks with ticks or crosses and a one-line fix
-   for each cross: signed in as a teacher; saving works (a test write that is then removed);
-   read-aloud available; voice typing available; keepsake download available. Tips: read-aloud and
-   voice typing need Chrome (an Android tablet or a Chromebook) or the Claude desktop app, and are
-   not offered in Safari, so iPads may have neither; pin the screen (Android screen pinning, or
-   Chromebook kiosk) so a child stays on the page and can't open the teacher's other claude.ai chats.
+Then, on each child's tablet, once: sign in with the teacher's account, open the page, tap the
+child's name, enter the PIN. The tablet shows ticks for "saving works", "read-aloud" and "voice
+typing", with a one-line fix for any cross. Tips on the same screen: put the child's name on the
+lock screen in the tablet's settings (Android: lock screen message); add the page to the home
+screen; pin the screen so the child stays on the page and can't open the teacher's other claude.ai
+chats. Read-aloud and voice typing need Chrome (an Android tablet or a Chromebook) or the Claude
+desktop app; Safari doesn't offer them.
 
-### 6d. Sensitive topics in the screening
+The teacher's tablet is set up the same way with "This is the teacher's tablet".
+
+Dropped from draft 1 to save admin: picture profiles and the class picture sheet, the separate DSL
+PIN (teacher screens never appear on child tablets), and the idle return to a picture grid (one
+child per tablet).
+
+### 6c. The child's tablet
+- **Home** (the only screen most of the time): "Hello, Amira" with the child's avatar (tap it to
+  change it); the question box, with Pip peeking in and out around its edge, looking at what the
+  child types, tilting his head, his leaves perking up, his lantern glowing, a little sparkle when
+  the child stops typing; a microphone button when voice typing is available; one big
+  **"Make my book"** button; the bookshelf underneath (each cover shows the avatar); a small, quiet
+  "Tell a grown-up" button (kept because it's a safeguarding feature; my call).
+- No step bar, no age picker, no suggested questions, no teacher button. The teacher reaches set-up
+  on a child's tablet by pressing and holding the child's name for 3 seconds, then the PIN. (My call.)
+- After "Make my book": the screening runs as now. A new book shows on the shelf as "With your
+  teacher" (no topic words) until it's approved, then "New!".
+- **Reading**: the page and its painting, Back and Next, one small control for "I'll read / Read with
+  me / Read to me", and tap a word to hear it.
+- **After reading**: one reflection question ("What did you find out?", typed or spoken, optional),
+  then the family note with one button to copy or send it. Then back to Home.
+- Safety messages for flagged questions are unchanged.
+- Motion respects "reduce motion": Pip then stays still beside the box.
+
+### 6d. The avatar
+- **Avatar maker** (any time, from Home): a big live preview in the watercolour style and a few
+  choices with 4–8 options each: skin tone, face shape, hair style, hair colour, eyes (with or
+  without glasses), coat or top colour, and a favourite thing to carry (for example a lantern, a
+  magnifying glass, a notebook or a torch). Then "In my stories, call me: he / she / they". One
+  "That's me!" button saves it.
+- **In the stories**: the avatar is the hero, drawn where Pip is drawn today, with the same poses,
+  moods and actions. Pip walks beside the hero as the sidekick: smaller, reacting, helping. Real
+  animals stay realistic and never talk; Pip and the villain stay the only fantastical characters
+  (with the robot helper).
+- **Names stay off the AI**: the AI writes the hero as a placeholder with the chosen pronouns, and
+  the tablet puts the child's first name in when it shows the book. The AI never receives the name,
+  the avatar's looks or anything else about the child.
+- Books always show the child's current avatar. (My call.)
+
+### 6e. The teacher's tablet
+- Opens on the inbox: safety alerts first, then "Books to check" and "Questions to read", each with
+  the child's first name.
+- Opening a book to check shows the book next to a **fact check**: the AI assistant lists each fact
+  the book teaches (the lessons, the answer page, the recap) with "looks right", "check this" or
+  "looks wrong" and a one-line reason. The teacher reads it and presses **Approve** (the book goes to
+  the child's shelf) or **Not this one** (as "send back" today). The AI never approves anything. If the
+  AI isn't available, the panel says "Fact check isn't available here; please check the facts
+  yourself."
+- Set-up and "Try the safety check" are here too.
+
+### 6f. Sensitive topics in the screening
 - `riskOf` (the urgent phrases) and `netOf` (a person word plus a worry word) always run. They are
   not on the list and can't be switched off.
 - `topicOf` checks only the topics the school has ticked. The AI check's prompt (rule 6 in
   `classifierPrompt`) lists only the ticked topics. The rules for risk don't change, and the AI can
-  still only raise a tier, never lower one. If the AI still says "sensitive" about a question on an
-  unticked topic, the hold stands. (My call.)
+  still only raise a tier. If the AI still says "sensitive" about an unticked topic, the hold stands.
 - If the settings can't be read, every topic counts as ticked (fail closed).
 - Every question still reaches a teacher: as an alert, a book to check or a question to read.
 
-### 6e. Keeping data and keepsake copies
-The year-end sweep runs only after the teacher PIN, on the first teacher visit after the
-end-of-year date, and shows a summary of what it deleted. (My call.)
+### 6g. Keeping data and keepsake copies
+The year-end sweep runs on the teacher's tablet, on the first visit after the end-of-year date, and
+shows a summary of what it deleted.
 - **Deleted:** held questions, questions to read, books to check and alerts that a teacher has
-  already handled (released, declined, read or approved), with their teacher notes.
+  already handled, with their teacher notes.
 - **Never deleted by the sweep:** anything no teacher has handled yet. It stays, with a reminder.
-- **Safety alerts** are deleted only once the DSL (with the DSL PIN) has marked them "Recorded in
-  our safeguarding system". Until then they stay and show a reminder to the DSL. Reason: the
-  school's own safeguarding system is the lasting record (local guidance based on the IRMS toolkit
-  keeps child protection files until the child is 25), so the page's copy must not vanish first.
-- **Books** stay until a keepsake copy has been given. From 1 July the set-up screen shows "Give
+- **Safety alerts** are deleted only once the safety lead has marked them "Recorded in our
+  safeguarding system". Until then they stay, with a reminder. Reason: the school's own safeguarding
+  system is the lasting record (local guidance based on the IRMS toolkit keeps child protection
+  files until the child is 25).
+- **Books** stay until a keepsake copy has been given. From 1 July the teacher's tablet shows "Give
   keepsake copies" with one row per child.
 
-A **keepsake copy** is one `.html` file per child (for example `Green Otter's books.html`) that
-opens in any browser with no internet and no sign-in. It holds each book the child could read: the
-cover, the pages with their paintings and words, the answer page and the recap, with the book's
-title but not the child's typed question. It has the fonts built in, simple print styles and no
-scripts. It never holds held or flagged questions, teacher notes, alerts or questions to a
-teacher. Before making it, the teacher sees the list of books with ticks and can untick any.
-A book released as a gentle version of a held question starts unticked, with the note "This book
-came from a question a teacher talked about with the child. Include it only if you're sure." (My
-call.)
+A **keepsake copy** is one `.html` file per child (for example `Amira's books.html`) that opens in
+any browser with no internet and no sign-in: each book the child could read, with its paintings (the
+avatar as it is when the copy is made) and words, the title but not the child's typed question,
+built-in fonts, simple print styles and no scripts. Never held or flagged questions, teacher notes,
+alerts or questions to a teacher. The teacher can untick any book first; a book released as a gentle
+version of a held question starts unticked. The teacher taps "Make copy", gives it to the family by
+the school's usual route, then taps "Given to the child"; only then are that child's books deleted,
+after one confirmation. For a family's request to delete their child's data, "Delete without a copy"
+is available behind the PIN.
 
-The teacher taps "Make copy" (saved with the page's download feature), gives it to the family by
-the school's usual route, then taps "Given to the child". Only then are that child's books deleted,
-after one confirmation. The same steps run when a child leaves mid-year ("Remove" in step 3). If
-downloads don't work on this device, the page says to open it in Chrome on a computer. For a
-family's request to delete their child's data, the DSL PIN allows "Delete without a copy". (My call:
-a deletion request must be honoured even without a copy.)
+### 6h. Storage
+- Everything lives in teacher-only storage (read and write: Editors and the owner); the storage rules
+  simplify to one admin-only rule.
+- Paths (the engineer may adjust): `children/<childId>` (first name, class, age range, avatar,
+  pronouns, status); `shelves/<childId>/books/<bookId>`; `flags/<childId>/...` and
+  `reviews/<childId>/...` as today but keyed by child; `staff/settings` (safety lead, PIN hash,
+  topics, Childline choice and approval, end-of-year date); `staffnotes/...` as today.
+- On each tablet, the browser keeps only which child (or the teacher) the tablet is for, and the
+  small alert retry queue (no question words).
+- New capability: `downloads` (keepsake copies; `.html` is allowed).
 
-### 6f. Storage
-- Everything lives in teacher-only storage (read and write: Editors and the owner). The storage rules
-  simplify to one admin-only rule for the whole page.
-- Paths (the engineer may adjust): `classes/<classId>`; `children/<childId>` (profile: class,
-  animal, colour, age band, status); `shelves/<childId>/books/<bookId>`; `flags/<childId>/...` and
-  `reviews/<childId>/...` as today but keyed by child, not account; `staff/settings` (DSL, PIN
-  hashes, topics, Childline choice and approval, end-of-year date); `staffnotes/...` as today.
-- The teacher note box says "Use the child's picture, not their name". (My call.)
-- The tablet's browser storage is no longer used for books, because books kept there couldn't
-  follow the keepsake and deletion rules. The small alert retry queue stays as today (the tier,
-  category and time, no question words; `docs/safety.md` section 5 is updated to match).
-- New capability: `downloads` (for keepsake copies; `.html` is on its list of allowed files).
-
-### 6g. Decisions this replaces
-- 2026-11-27 "Books are saved per child to `data/users/<id>` or the tablet's localStorage" and its
-  open question on how children sign in: replaced by picture profiles in teacher-only storage.
+### 6i. Decisions this replaces
+- 2026-11-27 "Books saved per child to `data/users/<id>` or the tablet's localStorage", and its open
+  question on sign-in: replaced by child profiles in teacher-only storage.
+- 2026-11-27 "Pip is the hero": the child's avatar is the hero; Pip is the sidekick.
+- 2026-11-28 "The child's name is never asked or stored": first names are stored, never sent to the AI.
 - 2026-11-28 "Children are Contributors; children write only their own flags": children have no
-  accounts now; the tablet is a teacher session, and the PINs keep children out of teacher areas.
-- 2026-11-28 "A teacher approves every book because a child could approve their own on a shared
-  tablet": the rule stays, and the teacher PIN now enforces it.
-- `docs/safety.md` "a held question shows only on that child's own login": now "only on that
-  child's own picture".
+  accounts; child tablets never show teacher screens.
+- The child's age picker and the example questions on the Ask screen are removed.
 
 ## 7. Left to the engineer
-- The animals, colours and how the tiles look (in the existing watercolour style, realistic animals
-  that don't talk), the idle time-out length, the PIN hashing method, exact path names, how the
-  sweep is built, and how the smoke test's stand-ins model the teacher-account tablet.
+- The exact look of the avatar parts, Pip's peeking gestures and timings, the hidden hold for the
+  teacher, PIN hashing, path names, how the sweep is built, and how the smoke test's stand-ins model
+  the teacher-account tablets.
 
 ## 8. Checks
-- The smoke test is updated to the new model (the parts that rely on child accounts, listed in the
-  brief) and still prints PASS.
-- New checks: first run opens set-up; picture grid → shelf → "I've finished"; idle return; PIN gate
-  (a wrong PIN shows nothing; lock after 5 tries); DSL PIN needed for "Recorded"; each set-up step
-  saves and shows its tick; an unticked topic isn't held and still reaches "Books to check"; harm and
-  disclosure questions are flagged with every topic unticked; Childline follows the setting; the
-  sweep deletes only handled items, keeps unhandled items, unrecorded alerts and un-given books; a
-  keepsake file opens offline, has no script, and holds no held question, note or alert; no screen
-  shows "null", "undefined" or "NaN".
+- The smoke test is updated to the new model and still prints PASS.
+- New checks: set-up with defaults in one sitting; a child's tablet opens straight to Home with the
+  child's name; no teacher screen without the PIN; the avatar maker saves and the avatar appears as
+  the hero in every page of the sample book, with Pip beside it; the child's name never appears in
+  anything sent to the AI (checked on the stand-in `sample` calls); the book shows the name; no
+  suggestions or age picker on Home; Pip's peeking stops under reduced motion; fact check shows on
+  the teacher's tablet and Approve is the only way a book reaches a shelf; an unticked topic isn't
+  held and still reaches "Books to check"; harm and disclosure questions are flagged with every topic
+  unticked; Childline follows the setting; the sweep deletes only handled items; a keepsake file
+  opens offline, has no script and holds no held question, note or alert; no screen shows "null",
+  "undefined" or "NaN".
 - Screening change: the orchestrator tests it on fresh questions the engineer has never seen.
-- Not testable outside Claude: real sign-in, real downloads, read-aloud and voice typing.
+- Not testable outside Claude: real sign-in, real downloads, the AI fact check, read-aloud and voice
+  typing.
 
 ## 9. Later: the school-run version (separate plan)
 A short plan in `docs/school-app-plan.md`: the same page served by the school (or a provider) with
 the Claude API under Anthropic's guidelines for organisations serving minors, school-managed
-accounts or picture profiles, UK data storage, and a DPIA. Written after this build.
+accounts, UK data storage, and a DPIA. Written after this build.
