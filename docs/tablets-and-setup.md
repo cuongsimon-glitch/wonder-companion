@@ -130,7 +130,9 @@ child per tablet).
   avatar make gestures of curiosity and wonder (a question mark, a sparkle, a lantern glow, wide
   eyes); real animals (a fox cub, an owl, a hedgehog, a squirrel) are drawn realistically and only
   do what real animals do (sniff, twitch their ears, tilt their heads, blink), following the rule
-  that real animals never talk. When the child taps the box, Pip leans in and stays. (Cast: my call.)
+  that real animals never talk. Everyday objects with eyes (a teacup, a pencil, an acorn, a little
+  cloud, an alarm clock, a wellington boot) are fantastical and may show wonder too (user, round 3).
+  The same kind never peeks twice in a row. When the child taps the box, Pip leans in and stays.
 - No step bar, no age picker, no suggested questions, no teacher button. The teacher reaches set-up
   on a child's tablet by pressing and holding the child's name for 3 seconds, then the PIN. (My call.)
 - After "Make my book": the screening runs as now. A new book shows in the library as "With your
@@ -181,10 +183,16 @@ child per tablet).
 ### 6e. The teacher's tablet
 - Opens on the inbox: safety alerts first, then "Books to check" and "Questions to read", each with
   the child's first name.
-- Opening a book to check shows the book next to a **fact check**: the AI assistant lists each fact
-  the book teaches (the lessons, the answer page, the recap) with "looks right", "check this" or
-  "looks wrong" and a one-line reason. The teacher reads it and presses **Approve** (the book goes to
-  the child's shelf) or **Not this one** (as "send back" today). The AI never approves anything. If the
+- The inbox (mockup round 3): safety alerts first, then "Books to check" (first name, question,
+  time, subject or topic, and the fact check's summary such as "4 look right · 1 to check"), then
+  "Questions to read", and a side panel "What your class is curious about" (questions by subject).
+- Opening a book to check shows "Amira asked: …", the book (paged with Back and Next) next to a
+  **fact check** by "Your AI assistant": a summary line, then each fact the book teaches with
+  "Looks right", "Check this" or "Looks wrong" (icon and word), a one-line reason, a page link that
+  turns the book to that page, a suggested fix for anything to check, and an "I've checked this"
+  tick. An "Ask your assistant" box lets the teacher ask about any fact or page. The teacher presses
+  **Approve** (the book goes to the child's library, with Undo) or **Not this one** (choose "A fact is
+  wrong", "Not right for this child" or "Something else", then "Send back", with Undo). The AI never approves anything. If the
   AI isn't available, the panel says "Fact check isn't available here; please check the facts
   yourself."
 - Set-up and "Try the safety check" are here too.
