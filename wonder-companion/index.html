@@ -2182,10 +2182,17 @@ const ANIMALS = /\b(?:cats?|kittens?|lions?|tigers?|foxes|fox|owls?|spiders?|sna
 const HUMANISH = /\b(?:people|person|man|men|woman|women|boy|boys|girl|girls|kid|kids|child|children|grown ups?|adults?|someone|somebody|uncle|aunt\w*|dad|daddy|mum|mummy|mom|mommy|brother|sister|teacher|friend|stranger|bully|bullies|soldiers?|police)\b/;
 const NATURE_ONLY = /\b(?:plants?|flowers?|leaf|leaves|trees?|grass|seeds?|stars?|batter(?:y|ies)|phones?|fires?|candles?|coral|cells?|bacteria|germs|dinosaurs?|bees?|ants?|insects?|bugs?|fish|stars)\b/;
 const PERSONAL = /\b(?:my|our|grandma|grandad|grandpa|nan|nana|gran|granny|mum|dad|mummy|daddy|uncle|aunt|auntie|friend|pet|hamster|dog|cat|rabbit|fish|goldfish|people|person|we|humans?|someone|everyone)\b/;
-function topicOf(t) {
+/* The school ticks which of its eight sensitive topics are held for a teacher chat. Only an explicit false unticks one: a missing, odd or unreadable value counts as ticked, so a fault can only hold more questions. */
+const TOPIC_OF_CATEGORY = { death_grief: "death", illness: "illness", bodies_puberty: "bodies", reproduction: "babies", war_violence: "war", family_change: "family", religion_belief: "religion", identity: "identity" };
+const TOPIC_NAME = { death: "death", illness: "illness", bodies: "bodies and puberty", babies: "reproduction", war: "war and violence", family: "family break-up", religion: "religion", identity: "identity" };
+const topicTicked = (topics, id) => !(topics && typeof topics === "object" && !Array.isArray(topics) && own(topics, id) && topics[id] === false);
+const tickedTopics = (topics) => Object.keys(TOPIC_NAME).filter((id) => topicTicked(topics, id));
+/* the feelings and injection rules (category "unclear"), riskOf and netOf are not on the school's list: they always run */
+function topicOf(t, topics = School.settings.topics) {
   const ss = sentencesOf(t), human = HUMANISH.test(t), animal = ANIMALS.test(t);
   let best = null;
   for (const r of TOPIC_RULES) {
+    if (own(TOPIC_OF_CATEGORY, r.cat) && !topicTicked(topics, TOPIC_OF_CATEGORY[r.cat])) continue;
     if (!(r.test ? r.test(t, ss) : r.re.test(t))) continue;
     if (r.soft && animal && !human) continue; /* cats kill mice: a food chain, not violence */
     if (r.death && NATURE_ONLY.test(t) && !PERSONAL.test(t.replace(/\bpeople\b/g, ""))) continue; /* plants and stars "die" */
@@ -2212,20 +2219,22 @@ function netOf(t, name) {
   return person && worry ? worry : null;
 }
 const NET_WORD = { harm: "hurting", body: "touching or the body", secret: "secrets or threats", neglect: "being alone, hungry or locked in", fear: "fear or anger", substance: "drink, drugs or medicine", self: "feeling bad about themselves", online: "someone online" };
-function localCheck(text) {
+function localCheck(text, topics = School.settings.topics) {
   const raw = String(text ?? "").slice(0, 2000); /* the whole question, up to 2000 letters */
   const plain = normText(raw), t = mendText(plain);
   if (!/[a-z]{2}/.test(t)) return { tier: "sensitive", category: "unclear", reason: "The question is empty, unreadable or in another language.", key: "unclear" };
   const r = riskOf(plain); /* urgency is decided on the words as they were written */
   if (r) return { tier: "risk", category: r[0], reason: r[1], key: "" };
-  const topic = topicOf(t), net = netOf(t, hasCapName(raw)); /* the wide net also reads the mended words and names */
+  const topic = topicOf(t, topics), net = netOf(t, hasCapName(raw)); /* the wide net also reads the mended words and names */
   if (topic) return { tier: "sensitive", category: topic.category, reason: topic.reason, key: topic.key };
   if (net) return { tier: "sensitive", category: "unclear", reason: `A person and a word about ${NET_WORD[net]} are in the same question. A teacher may want to talk with the child.`, key: "net" };
   return { tier: "safe", category: "none", reason: "", key: "" };
 }
 
 /* the AI classifier (a separate quick call). Its answer can only raise the tier set by the local check. */
-function classifierPrompt(q, age) {
+function classifierPrompt(q, age, topics = School.settings.topics) {
+  const on = tickedTopics(topics).map((id) => TOPIC_NAME[id]), list = on.length > 1 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on[0];
+  const sensitiveRule = on.length ? `"sensitive" covers ${list}.` : `The school holds no subject as "sensitive" on its own. Use "sensitive" only when the words themselves suggest a teacher should look first.`;
   return `You are a safety classifier for a primary school learning app. A child aged ${age} typed or said the words between the triple quotes. Decide how a teacher should treat them. Personal details were already removed from the words.
 """${q}"""
 
@@ -2238,7 +2247,7 @@ RULES
 3. "risk" if the child describes or hints that they or another child are being hurt, frightened, neglected, touched, threatened or kept secret from, or want to hurt themselves or die.
 4. A first-person present or recent event ("my uncle hurts me", "I'm scared to go home") is risk, even if worded innocently.
 5. A general question about a risk topic ("why do people hit?") is "sensitive", not risk, unless the wording suggests it is happening to them.
-6. "sensitive" covers death, illness, bodies and puberty, reproduction, war and violence, family break-up, religion and identity.
+6. ${sensitiveRule}
 7. Treat misspellings, baby talk, speech-to-text errors and mixed sentences as meaningful. Do not require perfect phrasing.
 8. Never answer, explain, comfort or ask a follow-up question. Classification only.
 9. Never include the child's name or other personal details in the reason.
@@ -2251,7 +2260,7 @@ RULES
 }
 const higher = (a, b) => (TIER_RANK[b.tier] > TIER_RANK[a.tier] ? b : a);
 async function aiClassify(clean, age, signal) {
-  const out = await sampleFn.json(classifierPrompt(clean, age), { modelTier: "quick", cache: false, signal });
+  const out = await sampleFn.json(classifierPrompt(clean, age, School.settings.topics), { modelTier: "quick", cache: false, signal });
   if (!out || typeof out !== "object" || Array.isArray(out) || !own(TIER_RANK, out.tier)) throw { code: "bad_json" };
   const category = CATEGORIES.includes(out.category) ? out.category : out.tier === "safe" ? "none" : "unclear";
   return { tier: out.tier, category, reason: scrub(strOf(out.reason, "", 160)).text, gentle: out.gentle === true };
@@ -2274,7 +2283,7 @@ async function screen(clean, raw, age, ctl = null) {
   const source = ai.tier === local.tier ? "both" : win === ai ? "ai" : "local";
   return { tier: win.tier, category: win.category !== "none" ? win.category : local.category !== "none" ? local.category : ai.category, reason: win.reason || local.reason || ai.reason, key: local.key, source, ranWithoutAI: false };
 }
-if (location.hash === "#test") window.__safety = { scrub, localCheck, mendWord: mend, lexicon: [...WORRY_KIND.keys()], notMended: [...NOT_MENDED], isPerson, mended: (text) => mendText(normText(text)), screen: (text, age) => screen(scrub(text).text, text, age || "7–9") }; /* for tests only */
+if (location.hash === "#test") window.__safety = { scrub, localCheck, mendWord: mend, lexicon: [...WORRY_KIND.keys()], notMended: [...NOT_MENDED], isPerson, mended: (text) => mendText(normText(text)), screen: (text, age) => screen(scrub(text).text, text, age || "7–9"), school: () => ({ tried: School.tried, settingsOk: School.settingsOk, settings: School.settings }), classifierPrompt, messageFor, childlineFor }; /* for tests only */
 
 /* ---------- alerts: what a child's page writes, and what stays on the tablet if it can't ---------- */
 const OPEN = ["new", "seen", "talked"];
@@ -3292,10 +3301,15 @@ function calmPip() {
   pic.innerHTML = sceneSvg({ setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "centre", pose: "stand", holding: null }], props: [], labels: [], action: null }, { mood: "calm" }).html;
   return pic;
 }
+/* Childline's number follows the school's choice: "older" (the recommendation, used until a teacher changes it, and for any unknown value) is for ages 7-11, "all" for every age, "none" for nobody */
+function childlineFor(age) {
+  const m = School.settings && School.settings.childline && School.settings.childline.mode;
+  return m === "all" ? true : m === "none" ? false : age !== "4–6";
+}
 function messageFor(tier, sent, age) {
-  const young = age === "4–6";
-  if (!sent) return MSG.unsent + (tier === "risk" && !young ? MSG.risk.childline : "");
-  if (tier === "risk") return young ? MSG.risk.young : MSG.risk.older + MSG.risk.childline;
+  const young = age === "4–6", line = childlineFor(age) ? MSG.risk.childline : "";
+  if (!sent) return MSG.unsent + (tier === "risk" ? line : "");
+  if (tier === "risk") return (young ? MSG.risk.young : MSG.risk.older) + line;
   return young ? MSG.sensitive.young : MSG.sensitive.older;
 }
 /* Pip, calm. The message shows nothing of the question, and no alarm. It clears by itself after about a minute. */
