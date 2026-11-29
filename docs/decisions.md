@@ -73,3 +73,27 @@ Each entry gives the date, the decision and the reason.
   held-out testing showed a word list misses many disclosures phrased in ordinary words (the
   latest fresh set: 12 of 20 held, 8 marked safe), while teacher reading catches what words miss.
   Urgent (risk) is kept narrow to avoid alert fatigue.
+- 2026-11-29: **Fonts are built into the page** (user decision). Andika, Fredoka and Atkinson
+  Hyperlegible (Fontsource 5.3.0, SIL Open Font License 1.1) are embedded as woff2, latin and
+  latin-ext. Reason: loading them from Google sent each child's IP address to Google. The page
+  now makes no outside requests. It grew from 335,599 to 756,512 bytes.
+- 2026-11-29: **"Watermark" is watercolour** (confirmed by the user).
+- 2026-11-29: **Research is approved in advance** (user). No need to ask before researching. The
+  `wonder-companion` cloud environment allows gov.uk, ICO, NSPCC, Childline, IRMS and journal sites.
+- 2026-11-29: **Teacher-led use on claude.ai for now; a school-run version on the Claude API later**
+  (user decision). Reason: claude.ai is for adults (Anthropic's consumer terms: at least 18), while
+  Anthropic allows organisations to build products for children on its API with safeguards. Tablets
+  use a teacher's sign-in and each child taps their own picture; children never sign in. The
+  school confirms with Anthropic before children use it. Design: `docs/tablets-and-setup.md`
+  (awaiting the user's approval).
+- 2026-11-29: **Sensitive topics are chosen by the school; harm and disclosure checks are locked
+  on** (user decision). An unticked topic still gets a book that a teacher checks first, so every
+  question still reaches a teacher.
+- 2026-11-29: **Childline: our recommendation applies until a teacher approves or changes it**
+  (user decision): ages 7–11 see "0800 1111", ages 4–6 don't.
+- 2026-11-29: **Keeping data** (user decision): sensitive data is deleted at the end of the school
+  year; a child's books are deleted only after the child has been given a copy of their books to
+  keep and reflect on.
+- 2026-11-29: **Page positions are saved at most every 2 seconds, even when a change arrives
+  during a save.** Reason: a change made while a save was running was written about 80 ms later.
+  The race predated the fonts; the heavier page made the smoke test hit it.
