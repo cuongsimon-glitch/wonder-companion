@@ -2186,9 +2186,12 @@ async function tabletRoles(browser) {
   failures.push(...f.errs); await f.page.close();
   // g) a slow school record: the tablet does not hang, tells the child, and shows the greeting when the answer comes
   const g = await open('raw:{"kind":"child","cid":"c_amira"}', { childrenGetDelay: 3700 });
+  await g.page.locator('#libBtn').waitFor(); await openLib(g.page); // the library says it too, and has the sample
   await g.page.waitForFunction(() => /can’t be reached yet/.test(document.querySelector('#shelfNote')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('slow school: no "can’t be reached yet" note while the school record was slow'));
   check((await g.page.locator('[data-book-id="sample-fox-camera"]').count()) === 1, 'slow school: the sample is not on the shelf while waiting');
+  await g.page.locator('#libBack').click();
   await g.page.waitForSelector('#hello', { timeout: 6000 }).catch(() => failures.push('slow school: the greeting never appeared after the late answer'));
+  await openLib(g.page);
   check(!/reached yet/.test((await g.page.locator('#shelfNote').textContent()) || ''), 'slow school: the "can’t be reached yet" note stayed after the answer came');
   failures.push(...g.errs); await g.page.close();
 }
