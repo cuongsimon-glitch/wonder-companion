@@ -73,7 +73,7 @@ Every brief states:
 - If a Haiku worker fails the same check twice, give the job to `engineer` instead.
 - Never pass on a worker's report unchecked.
 - For any change to screening or word lists, test it yourself on a fresh set of questions the worker has never seen, kept outside the scratchpad; a worker's score on its own lists doesn't count.
-- Safety screening: nothing may lower a tier, and every question a child asks must reach a teacher; reject any change that adds an exception.
+- Safety screening: nothing may lower a tier, and every question a child asks must reach a teacher; reject any change that adds an exception. The one exception is the school's own choice of sensitive topics on the set-up screen; harm and disclosure checks can never be switched off.
 
 ### Sessions
 - **Start of every session:** read this file and the three files in `docs/`.

@@ -1,6 +1,7 @@
 # Design: teacher-led tablets, once-a-year set-up, avatars and keepsake copies
 
-Status: draft 2, for the user to approve after seeing a mockup, 2026-11-29. Builds on
+Status: approved by the user on 2026-11-29 after two mockup rounds, with the changes in draft 3
+(a range of peeking characters, a separate library, subject shelves and the child's own topics). Builds on
 `docs/safety.md` and `docs/decisions.md`. "(My call)" marks choices the orchestrator made that the
 user can change.
 
@@ -21,13 +22,16 @@ user can change.
    child's tablet.
 2. A child picks up the tablet with their name on its lock screen, unlocks it, and is on their own
    screen. No sign-in, no picture to tap.
-3. A child's screen shows their name, their avatar, the question box (with Pip peeking in and out),
-   "Make my book" and their bookshelf. Nothing else competes for attention.
+3. A child's Home shows their name, their avatar, the question box ("What are you curious about
+   today?", with a range of characters peeking in and out), "Make my book" and a "My library"
+   button. Nothing else competes for attention.
 4. A child can make or change their avatar at any time, and it stars in every story, with Pip as
    the sidekick.
 5. All checking happens on the teacher's own tablet. An AI assistant reviews each book's facts;
    only the teacher presses Approve.
-6. At the end of the school year, sensitive data is deleted. A child's books are deleted only after
+6. Books are organised in a separate library: shelves by subject, made automatically, and the
+   child's own topics, where each new book builds on the earlier ones.
+7. At the end of the school year, sensitive data is deleted. A child's books are deleted only after
    the child has been given a copy of their books to keep.
 
 ## 3. Non-goals and anti-goals
@@ -55,7 +59,12 @@ user can change.
 - The child can create and change an avatar at any time; it is the main person in the stories. Pip
   is the sidekick in the stories and peeks in and out around the question box with gestures of
   curiosity and wonder.
-- Minimal interface. No suggested questions: the child's imagination chooses.
+- Minimal interface. No suggested questions: the child's imagination chooses. The question box
+  says "What are you curious about today?".
+- A range of characters peeks in and out around the question box, not only Pip.
+- "My books" is a button that opens a separate library.
+- Books are organised by subject automatically, and a child can start their own topics, where each
+  new book builds on the earlier ones (user's choice of "subject shelves + child's own topics").
 - After reading: one short reflection and the family note, both simplified.
 - Harm and disclosure checks are locked on; the school ticks which sensitive topics are held for a
   teacher chat. An unticked topic still gets a book, which a teacher checks first. This is a
@@ -113,21 +122,46 @@ child per tablet).
 
 ### 6c. The child's tablet
 - **Home** (the only screen most of the time): "Hello, Amira" with the child's avatar (tap it to
-  change it); the question box, with Pip peeking in and out around its edge, looking at what the
-  child types, tilting his head, his leaves perking up, his lantern glowing, a little sparkle when
-  the child stops typing; a microphone button when voice typing is available; one big
-  **"Make my book"** button; the bookshelf underneath (each cover shows the avatar); a small, quiet
-  "Tell a grown-up" button (kept because it's a safeguarding feature; my call).
+  change it); the question box, "What are you curious about today?", with characters taking turns
+  to peek in and out around its edge; a microphone button when voice typing is available; one big
+  **"Make my book"** button; a **"My library"** button (with a "new" count); a small, quiet "Tell a
+  grown-up" button (kept because it's a safeguarding feature; my call).
+- **The peeking characters** take turns from different edges: Pip, the robot helper and the child's
+  avatar make gestures of curiosity and wonder (a question mark, a sparkle, a lantern glow, wide
+  eyes); real animals (a fox cub, an owl, a hedgehog, a squirrel) are drawn realistically and only
+  do what real animals do (sniff, twitch their ears, tilt their heads, blink), following the rule
+  that real animals never talk. When the child taps the box, Pip leans in and stays. (Cast: my call.)
 - No step bar, no age picker, no suggested questions, no teacher button. The teacher reaches set-up
   on a child's tablet by pressing and holding the child's name for 3 seconds, then the PIN. (My call.)
-- After "Make my book": the screening runs as now. A new book shows on the shelf as "With your
+- After "Make my book": the screening runs as now. A new book shows in the library as "With your
   teacher" (no topic words) until it's approved, then "New!".
+- **The library** (from "My library"; Back returns Home): "My topics" first, with each of the
+  child's topics as a shelf and a "Start a topic" button; then one shelf per subject that has books.
+  Books still with the teacher show as "With your teacher".
 - **Reading**: the page and its painting, Back and Next, one small control for "I'll read / Read with
   me / Read to me", and tap a word to hear it.
 - **After reading**: one reflection question ("What did you find out?", typed or spoken, optional),
   then the family note with one button to copy or send it. Then back to Home.
 - Safety messages for flagged questions are unchanged.
 - Motion respects "reduce motion": Pip then stays still beside the box.
+
+### 6c-2. Subjects and the child's own topics
+- **Subjects** come from a fixed, child-friendly list (my call): Animals and nature; Space and sky;
+  Earth and weather; How things work; The human body; People and places; Long ago; Art, music and
+  stories; Numbers and shapes; and "Other wonders" for anything else. The AI picks one subject when
+  it writes the book; the page checks it is on the list and otherwise uses "Other wonders".
+- **Topics**: in the library, "Start a topic" asks "What's your topic?" (typed or spoken). The topic
+  name is scrubbed and screened exactly like a question (local check and AI check); a flagged topic
+  name follows the same alert path and no topic is made. Inside a topic, "Ask a question in
+  Volcanoes" opens the question box with the topic shown above it (with a way to leave the topic).
+- **Building on earlier books**: when a question is asked in a topic, the book prompt also gets the
+  titles and lessons of that topic's earlier approved books (AI-written text only, nothing about the
+  child), so the new book can say what Pip and the hero found out last time and go further.
+- **Teacher's view**: each book to check shows its subject and topic; the class list on the
+  teacher's tablet shows each child's subjects at a glance (for example "Space and sky 3, Animals
+  and nature 2"), to help plan the Wonder block. Topic names reach the teacher with the first book
+  asked in that topic.
+- Keepsake copies group books by topic, then subject.
 
 ### 6d. The avatar
 - **Avatar maker** (any time, from Home): a big live preview in the watercolour style and a few
@@ -191,7 +225,8 @@ is available behind the PIN.
 - Everything lives in teacher-only storage (read and write: Editors and the owner); the storage rules
   simplify to one admin-only rule.
 - Paths (the engineer may adjust): `children/<childId>` (first name, class, age range, avatar,
-  pronouns, status); `shelves/<childId>/books/<bookId>`; `flags/<childId>/...` and
+  pronouns, status); `shelves/<childId>/books/<bookId>` (each book also records its subject and
+  topic id); `topics/<childId>/items/<topicId>` (the scrubbed topic name); `flags/<childId>/...` and
   `reviews/<childId>/...` as today but keyed by child; `staff/settings` (safety lead, PIN hash,
   topics, Childline choice and approval, end-of-year date); `staffnotes/...` as today.
 - On each tablet, the browser keeps only which child (or the teacher) the tablet is for, and the
@@ -221,7 +256,11 @@ is available behind the PIN.
   suggestions or age picker on Home; Pip's peeking stops under reduced motion; fact check shows on
   the teacher's tablet and Approve is the only way a book reaches a shelf; an unticked topic isn't
   held and still reaches "Books to check"; harm and disclosure questions are flagged with every topic
-  unticked; Childline follows the setting; the sweep deletes only handled items; a keepsake file
+  unticked; Childline follows the setting; the library shows topic and subject shelves and "My
+  library" opens it from Home; a subject not on the list becomes "Other wonders"; a topic name is
+  screened like a question (a harm phrase as a topic name raises an alert and makes no topic); a
+  question in a topic sends the earlier books' titles and lessons to the AI and nothing about the
+  child; the question box reads "What are you curious about today?"; the sweep deletes only handled items; a keepsake file
   opens offline, has no script and holds no held question, note or alert; no screen shows "null",
   "undefined" or "NaN".
 - Screening change: the orchestrator tests it on fresh questions the engineer has never seen.
