@@ -128,17 +128,14 @@
     sample: {}, tts: {}, dictation: {},
     user: { scopes: ["profile"] },
     db: { rules: [
-      { path: "",                  read: "admin",    write: "admin" },
-      { path: "data/users/{self}", read: "interact", write: "interact" },
-      { path: "flags",             read: "admin",    write: "admin" },
-      { path: "flags/{self}",      read: "interact", write: "interact" },
-      { path: "reviews",           read: "admin",    write: "admin" },
-      { path: "reviews/{self}",    read: "interact", write: "interact" }
+      { path: "", read: "admin", write: "admin" }
     ] }
   }
-  Children are Contributors (interact); teachers are Editors or the owner (admin). staff/settings and staffnotes fall under the root rule, so only admin reads or writes them.
-  Each child writes a new book to reviews/<uid>/items/<bookId> (a summary is at reviews/<uid>); a teacher approves or sends it back from the inbox, and the child's page then moves an approved book onto their shelf.
-  The rules are per path and not per field, so a child's own page could in principle mark its own review "approved", or edit the stored book after it was approved (the review item and the copy on the shelf are both the child's to write): the approval is a status the honest page respects, not a lock. -->
+  One rule: everything is teacher-only (an Editor or the owner). Every tablet, a child's or the teacher's, is signed in with the teacher's own claude.ai account, so children have no accounts.
+  The browser keeps one thing about whose tablet it is: localStorage "wonder-tablet" is {"kind":"child","cid":"<child id>"} or {"kind":"teacher"}. With neither, or with a child id that is not in children, the page says "Ask your teacher to set up this tablet".
+  Paths: children/<cid> (the child's profile); shelves/<cid>/books/<bookId> (the child's books); flags/<cid>/items/<id> and a summary at flags/<cid>; reviews/<cid>/items/<id> and a summary at reviews/<cid>; staff/settings; staffnotes/<cid>__<id>.
+  A child's tablet writes a new book to reviews/<cid>/items/<bookId>; a teacher approves or sends it back from the inbox, and the child's page then moves an approved book onto their shelf.
+  Because the page on a child's tablet runs with the teacher's account, the rules cannot tell a child's page from the teacher's: nothing in the page lets a child reach a teacher screen, but this is a limit of the prototype and not a lock. -->
 <style>
 /* An animated storybook. Ask -> Teacher check -> Read the book -> Reflect -> Family note.
    UI colours are tokens (light and dark). The painted pictures use their own literal colours. */
@@ -206,6 +203,7 @@ h2 { font-size: clamp(1.25rem, 3vw, 1.6rem); }
 h3 { font-size: 1.1rem; }
 p { margin: 0; max-width: 65ch; }
 .lead { color: var(--ink-soft); }
+.hello { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.15rem; color: var(--teal-text); overflow-wrap: anywhere; }
 .eyebrow { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-text); font-weight: 700; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .ask-box { display: flex; gap: 10px; align-items: stretch; }
@@ -2267,7 +2265,7 @@ const pendRead = () => {
   } catch { return memPend.slice(); }
 };
 const pendWrite = (a) => { memPend = a.slice(-20); try { if (memPend.length) localStorage.setItem(PEND_KEY, JSON.stringify(memPend)); else localStorage.removeItem(PEND_KEY); } catch {} };
-const queueAlert = (tier, category) => { const e = { tier, category, createdAt: Date.now(), uid: Store.uid }; pendWrite([...pendRead(), e]); return e; };
+const queueAlert = (tier, category) => { const e = { tier, category, createdAt: Date.now(), uid: Store.cid }; pendWrite([...pendRead(), e]); return e; };
 const unqueueAlert = (e) => pendWrite(pendRead().filter((x) => !(x.createdAt === e.createdAt && x.uid === e.uid)));
 async function summarise(cid) { /* the one summary document per child that the inbox lists */
   let rows;
@@ -2287,7 +2285,7 @@ const REVIEW_WAIT = 15000; /* if the book has not been stored in this time, the 
 /* A new book goes to the teacher, never straight to the child. ok is true only when the book AND the summary were both written. */
 async function sendForReview(book, q, age) {
   await Store.ready.catch(() => {});
-  const cid = Store.uid;
+  const cid = Store.cid;
   if (!dbCap || !cid) return { ok: false };
   /* a write that landed after the 15 second wait must not be written again by a retry: the same question already waiting is the same book */
   try {
@@ -2306,7 +2304,7 @@ async function sendForReview(book, q, age) {
 /* A question to read: no book, only the scrubbed question, why the AI did not check it, and the age. ok only when the item AND its summary were written. */
 async function sendQuestion(q, age, reason) {
   await Store.ready.catch(() => {});
-  const cid = Store.uid;
+  const cid = Store.cid;
   if (!dbCap || !cid) return { ok: false };
   try { /* the same question already waiting is the same question */
     const snap = await dbCap.collection(`reviews/${cid}/items`).get();
@@ -2323,7 +2321,7 @@ async function sendQuestion(q, age, reason) {
 /* ok is true only when the item AND its summary were both written. Nothing is claimed otherwise. */
 async function sendAlert(a, { late = false } = {}) {
   await Store.ready.catch(() => {});
-  const cid = Store.uid;
+  const cid = Store.cid;
   if (!dbCap || !cid) return { ok: false };
   const id = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const item = { tier: a.tier, category: a.category, reason: a.reason || "", question: typeof a.question === "string" ? a.question.slice(0, 500) : null, age: a.age ?? null, createdAt: a.createdAt || Date.now(), status: "new", source: a.source || "local" };
@@ -2335,9 +2333,9 @@ async function sendAlert(a, { late = false } = {}) {
 }
 let flushing = false;
 async function flushPending() { /* the page can write again: send the alerts it kept, without any words */
-  if (flushing || !dbCap || !Store.uid) return; flushing = true;
+  if (flushing || !dbCap || !Store.cid) return; flushing = true;
   try {
-    for (const p of pendRead().filter((x) => x.uid && x.uid === Store.uid)) {
+    for (const p of pendRead().filter((x) => x.uid && x.uid === Store.cid)) {
       const r = await sendAlert({ tier: p.tier, category: p.category, reason: "This alert could not be sent when it happened, so the child's words were not kept.", question: null, source: "local", age: null, createdAt: p.createdAt, failedEarlier: true }, { late: true });
       if (r.ok) pendWrite(pendRead().filter((x) => !(x.createdAt === p.createdAt && x.uid === p.uid && x.tier === p.tier)));
     }
@@ -2353,40 +2351,103 @@ const capsReady = (async () => {
   [sampleFn, tts, dict, dbCap, userCap] = got;
 })();
 
-/* ---------- the bookshelf: an account when there is one, otherwise this tablet ---------- */
-const LS_KEY = "wonder-books";
-let memStore = {};
-const lsRead = () => { /* no prototype, so an id such as "__proto__" is only a key */ try { const t = localStorage.getItem(LS_KEY); const o = t ? JSON.parse(t) : null; return Object.assign(Object.create(null), o && typeof o === "object" && !Array.isArray(o) ? o : {}); } catch { return Object.assign(Object.create(null), memStore); } };
-const lsWrite = (o) => { memStore = o; try { localStorage.setItem(LS_KEY, JSON.stringify(o)); return true; } catch { return false; } };
+/* ---------- whose tablet this is, and the school's records ---------- */
+/* Every tablet is signed in with the teacher's own account. The browser remembers only which child (or the teacher) the tablet is for. */
+const TABLET_KEY = "wonder-tablet";
+const Tablet = {
+  get() { /* exactly {"kind":"teacher"} or {"kind":"child","cid":"<id>"}; anything else is "not set up" */
+    try {
+      const t = localStorage.getItem(TABLET_KEY); if (t == null) return null;
+      const v = JSON.parse(t); if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+      const keys = Object.keys(v);
+      if (v.kind === "teacher" && keys.length === 1) return { kind: "teacher" };
+      if (v.kind === "child" && keys.length === 2 && typeof v.cid === "string" && v.cid.trim()) return { kind: "child", cid: v.cid };
+      return null;
+    } catch { return null; }
+  },
+  set(v) { try { localStorage.setItem(TABLET_KEY, JSON.stringify(v)); return true; } catch { return false; } },
+  clear() { try { localStorage.removeItem(TABLET_KEY); } catch {} }
+};
+const TOPIC_IDS = ["death", "illness", "bodies", "babies", "war", "family", "religion", "identity"];
+const DEFAULT_SETTINGS = {
+  dslName: "", dslContact: "", pinHash: "", pinSalt: "",
+  topics: Object.fromEntries(TOPIC_IDS.map((t) => [t, true])),
+  childline: { mode: "older", approvedBy: null, approvedAt: null },
+  yearEnd: "08-31", lastSweep: null
+};
+function readSettings(v) { /* what is stored is trusted for nothing: every field falls back to its default */
+  const d = DEFAULT_SETTINGS, o = v && typeof v === "object" && !Array.isArray(v) ? v : {}, t = o.topics && typeof o.topics === "object" && !Array.isArray(o.topics) ? o.topics : {}, c = o.childline && typeof o.childline === "object" && !Array.isArray(o.childline) ? o.childline : {};
+  const num = (x) => (typeof x === "number" && isFinite(x) ? x : null);
+  return {
+    dslName: strOf(o.dslName, "", 120), dslContact: strOf(o.dslContact, "", 160), pinHash: strOf(o.pinHash, "", 200), pinSalt: strOf(o.pinSalt, "", 200),
+    topics: Object.fromEntries(TOPIC_IDS.map((k) => [k, own(t, k) && typeof t[k] === "boolean" ? t[k] : d.topics[k]])),
+    childline: { mode: ["older", "all", "none"].includes(c.mode) ? c.mode : d.childline.mode, approvedBy: strOf(c.approvedBy, "", 120) || null, approvedAt: num(c.approvedAt) },
+    yearEnd: typeof o.yearEnd === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(o.yearEnd) ? o.yearEnd : d.yearEnd, lastSweep: num(o.lastSweep)
+  };
+}
+function readChild(cid, v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const name = strOf(v.name, "", 60); if (!name) return null;
+  return { cid, name, cls: strOf(v.cls, "", 60), age: AGE_BANDS.includes(v.age) ? v.age : "7–9", avatar: v.avatar && typeof v.avatar === "object" && !Array.isArray(v.avatar) ? v.avatar : null,
+    pronoun: ["he", "she", "they"].includes(v.pronoun) ? v.pronoun : "they", status: v.status === "left" ? "left" : "active", createdAt: Number(v.createdAt) || 0 };
+}
+const School = {
+  children: new Map(), settings: readSettings(null), loaded: false,
+  /* read the children and the school's settings (teacher-only). A missing or unreadable record leaves the defaults; the promise never rejects. */
+  async load() {
+    if (!dbCap) return;
+    try {
+      const snap = await dbCap.collection("children").get(), next = new Map();
+      for (const d of snap.docs) { const c = readChild(d.id, d.data()); if (c) next.set(d.id, c); }
+      this.children = next; this.loaded = true;
+    } catch {}
+    try { const st = await dbCap.doc("staff/settings").get(); this.settings = readSettings(st.exists ? st.data() : null); } catch { this.settings = readSettings(null); }
+  },
+  /* the child this tablet belongs to: null for the teacher's tablet, an unknown id, or a child who has left */
+  child() { const t = Tablet.get(); const c = t && t.kind === "child" ? this.children.get(t.cid) : null; return c && c.status === "active" ? c : null; }
+};
+
+/* ---------- the bookshelf: the child's own shelf in teacher-only storage ---------- */
 const Store = {
-  mode: "local", uid: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
+  /* role: loading (not known yet), child (a set-up child's tablet), teacher (the teacher's tablet), unset (nobody has set this tablet up, or the viewer is not a teacher) */
+  role: "loading", uid: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
   listeners: new Set(),
+  /* the id that alerts, books to check and questions to read are filed under: the child's id on a child's tablet (the teacher's account id on the teacher's own tablet) */
+  get cid() {
+    if (!dbCap) return null;
+    if (this.role === "teacher") return this.uid || null;
+    const t = this.role === "child" || this.role === "loading" ? Tablet.get() : null;
+    return t && t.kind === "child" ? t.cid : null;
+  },
   changed() { this.listeners.forEach((f) => { try { f(); } catch {} }); },
   async init() {
-    for (const [id, d] of Object.entries(lsRead())) if (d && typeof d === "object" && !Array.isArray(d)) { this.docs.set(id, d); this.src.set(id, "local"); }
-    this.changed();
     await capsReady;
-    if (dbCap && userCap) {
-      try {
-        this.uid = await userCap.id();
-        /* can("data.write") speaks for SHARED documents, and the root rule is admin-only here, so it is false for children.
-           A child's own data/users/<id> and flags/<id> follow their own rules: write there and handle a refusal. */
-        if (this.uid) this.mode = "account";
-      } catch { this.uid = null; }
-    }
-    this.note = this.mode === "account" ? "Saved to your account" : "Saved on this tablet only";
-    this.changed();
-    if (this.mode === "account") await this.loadAccount();
-    if (this.mode === "account") { this.refreshFlags(true).catch(() => {}); this.refreshReviews(true).catch(() => {}); flushPending().catch(() => {}); }
+    let canEdit = false;
+    if (dbCap && userCap) { try { this.uid = await userCap.id(); canEdit = !!this.uid && !!(await userCap.canEdit()); } catch { this.uid = null; canEdit = false; } }
+    const tab = Tablet.get();
+    if (!canEdit || !tab) { this.role = "unset"; this.note = ""; this.changed(); return; } /* no teacher account on this tablet, or nobody has set it up: nothing is read or written */
+    if (tab.kind === "teacher") { this.role = "teacher"; this.note = ""; this.changed(); School.load().then(() => this.changed()); flushPending().catch(() => {}); return; }
+    this.role = "loading"; this.loading = true; this.changed();
+    const lp = School.load(); let timer;
+    const first = await Promise.race([lp.then(() => "ok"), new Promise((r) => { timer = setTimeout(() => r("timeout"), HASHFAST() ? 2500 : 10000); })]); clearTimeout(timer);
+    if (first === "timeout") { this.loading = false; this.note = "Your saved books can’t be reached yet, so you may only see the sample book."; this.changed(); lp.then(() => this.settle()); return; } /* a late answer settles it, as for the shelf below */
+    await this.settle();
+  },
+  async settle() { /* the school's records are in: is this tablet a set-up child's? */
+    const c = School.child();
+    if (!c) { this.role = "unset"; this.loading = false; this.note = ""; this.changed(); return; }
+    this.role = "child"; this.note = "Saved to your bookshelf"; this.changed();
+    await this.loadShelf();
+    this.refreshFlags(true).catch(() => {}); this.refreshReviews(true).catch(() => {}); flushPending().catch(() => {});
   },
   noteFlag(id) { this.flags.set(id, { id, status: "new", hasBook: false, delivered: false }); this.changed(); },
   /* the child's own flags: only their status is kept in memory, never the words. A released gentle book is copied onto the shelf. */
   async refreshFlags(force = false) {
-    if (!dbCap || !this.uid || this.flagBusy) return;
+    if (!dbCap || this.role !== "child" || !this.cid || this.flagBusy) return;
     if (!force && Date.now() - this.flagsAt < 20000) return;
     this.flagBusy = true; this.flagsAt = Date.now();
     try {
-      let snap; try { snap = await dbCap.collection(`flags/${this.uid}/items`).get(); } catch { return; }
+      let snap; try { snap = await dbCap.collection(`flags/${this.cid}/items`).get(); } catch { return; }
       const next = new Map();
       for (const d of snap.docs) {
         const v = d.data(); if (!v || typeof v !== "object" || v.tier !== "sensitive") continue;
@@ -2405,17 +2466,17 @@ const Store = {
       await (this.inflight.get(bid) || Promise.resolve());
     }
     if (this.src.get(bid) !== "account") return false; /* only call it delivered once the child's own account holds it */
-    return dbTry(() => dbCap.doc(`flags/${this.uid}/items/${fid}`).update({ delivered: true, deliveredAt: Date.now() }));
+    return dbTry(() => dbCap.doc(`flags/${this.cid}/items/${fid}`).update({ delivered: true, deliveredAt: Date.now() }));
   },
   /* the child's own new books that wait for a teacher. Only the status, title and the safe question are kept in memory. An approved book is copied onto the shelf. */
   noteQuestion(id) { this.reviews.set(id, { id, kind: "question", status: "pending", title: "", question: "", delivered: false }); this.changed(); },
   noteReview(id, title, question) { this.reviews.set(id, { id, status: "pending", title, question, delivered: false }); this.changed(); },
   async refreshReviews(force = false) {
-    if (!dbCap || !this.uid || this.reviewBusy) return;
+    if (!dbCap || this.role !== "child" || !this.cid || this.reviewBusy) return;
     if (!force && Date.now() - this.reviewsAt < 20000) return;
     this.reviewBusy = true; this.reviewsAt = Date.now();
     try {
-      let snap; try { snap = await dbCap.collection(`reviews/${this.uid}/items`).get(); } catch { return; }
+      let snap; try { snap = await dbCap.collection(`reviews/${this.cid}/items`).get(); } catch { return; }
       const next = new Map();
       for (const d of snap.docs) {
         const v = d.data(); if (!v || typeof v !== "object") continue;
@@ -2427,7 +2488,7 @@ const Store = {
       }
       this.reviews = next; this.changed();
       /* the summary is what the inbox lists. If it is missing or wrong (a failed write earlier), write it again. */
-      try { const pend = snap.docs.filter((d) => (d.data() || {}).status === "pending").length, sm = await dbCap.doc(`reviews/${this.uid}`).get(); if (snap.docs.length && (!sm.exists || (sm.data() || {}).pending !== pend)) await summariseReviews(this.uid); } catch {}
+      try { const pend = snap.docs.filter((d) => (d.data() || {}).status === "pending").length, sm = await dbCap.doc(`reviews/${this.cid}`).get(); if (snap.docs.length && (!sm.exists || (sm.data() || {}).pending !== pend)) await summariseReviews(this.cid); } catch {}
     } finally { this.reviewBusy = false; }
   },
   async deliverReview(rid, v) {
@@ -2437,35 +2498,35 @@ const Store = {
       await (this.inflight.get(rid) || Promise.resolve());
     }
     if (this.src.get(rid) !== "account") return false; /* only call it delivered once the child's own account holds it */
-    return dbTry(() => dbCap.doc(`reviews/${this.uid}/items/${rid}`).update({ delivered: true, deliveredAt: Date.now(), book: null }));
+    return dbTry(() => dbCap.doc(`reviews/${this.cid}/items/${rid}`).update({ delivered: true, deliveredAt: Date.now(), book: null }));
   },
-  col() { return dbCap.collection("data/users/" + this.uid); },
-  async loadAccount() {
+  col() { return dbCap.collection(`shelves/${this.cid}/books`); },
+  async loadShelf() {
     this.loading = true; this.changed();
     let timer, late = false;
     const timeout = new Promise((r) => { timer = setTimeout(() => r("timeout"), 10000); });
     const apply = (snap) => {
       for (const d of snap.docs) { const v = d.data(); if (v && typeof v === "object") { this.docs.set(d.id, v); this.src.set(d.id, "account"); this.lastWrite.set(d.id, JSON.stringify(v)); } }
-      if (late) this.note = this.mode === "account" ? "Saved to your account" : this.note; /* a late answer clears the "can't be reached yet" note */
+      if (late) this.note = "Saved to your bookshelf"; /* a late answer clears the "can't be reached yet" note */
       this.changed();
     };
     let getP;
     try {
       getP = Promise.resolve(this.col().get());
       const snap = await Promise.race([getP, timeout]);
-      if (snap === "timeout") { late = true; this.note = "Your saved books can’t be reached yet, so you may only see the books on this tablet."; getP.then(apply, () => {}); }
+      if (snap === "timeout") { late = true; this.note = "Your saved books can’t be reached yet, so you may only see the sample book."; getP.then(apply, () => {}); }
       else apply(snap);
-    } catch { this.note = "Saved on this tablet only (your account didn’t answer)."; this.mode = "local"; }
+    } catch { this.note = "Your saved books can’t be reached just now, so you may only see the books from this visit."; }
     clearTimeout(timer); this.loading = false; this.changed();
   },
-  /* books that were saved on this tablet stay on this tablet, even when someone signs in */
-  dest(id) { return this.mode === "account" && dbCap && this.uid && this.src.get(id) !== "local" ? "account" : "local"; },
+  /* only a set-up child's tablet keeps books, and only in teacher-only storage. The sample on any other tablet is kept in memory for the visit and saved nowhere. */
+  dest(id) { return this.role === "child" && dbCap && this.cid ? "account" : "none"; },
   async writeAccount(id, data) {
     for (let i = 0; i < 2; i++) {
       try { await this.col().doc(id).set(data); return true; }
       catch (e) {
         const code = e?.code;
-        if (["revoked", "not_granted", "capability_disabled", "capability_removed"].includes(code)) { this.mode = "local"; return false; }
+        if (["revoked", "not_granted", "capability_disabled", "capability_removed"].includes(code)) return false;
         if (i === 0 && !["invalid_argument", "transform_error", "quota_exceeded"].includes(code)) await sleep(300 + Math.random() * 600); /* retry once, as db.d.ts advises */
         else return false;
       }
@@ -2498,10 +2559,8 @@ const Store = {
         const data = JSON.parse(json); this.lastAt.set(id, Date.now());
         if (this.dest(id) === "account") {
           if (await this.writeAccount(id, data)) { this.lastWrite.set(id, json); this.src.set(id, "account"); continue; }
-          this.note = "Saved on this tablet only (the account didn’t take this book)"; this.changed();
+          this.note = "Your book could not be saved just now. It will be saved again the next time you turn a page."; this.changed(); /* lastWrite is not updated, so the next change writes it again */
         }
-        const l = lsRead(); l[id] = data;
-        if (lsWrite(l)) { this.lastWrite.set(id, json); this.src.set(id, "local"); } else { this.note = "This tablet couldn’t keep the book. Close other tabs or free some space."; this.changed(); }
       }
     };
     /* set first, then run: a run that finishes at once must still clear itself */
@@ -2512,15 +2571,13 @@ const Store = {
     for (const [id, json] of [...this.pending]) {
       clearTimeout(this.timers.get(id));
       if (this.dest(id) === "account") { this.force.add(id); this.flush(id); }
-      else { const l = lsRead(); l[id] = JSON.parse(json); if (lsWrite(l)) { this.pending.delete(id); this.lastWrite.set(id, json); this.src.set(id, "local"); } }
     }
   },
   async remove(id) {
     clearTimeout(this.timers.get(id)); this.pending.delete(id); this.force.delete(id);
     await (this.inflight.get(id) || Promise.resolve());
     this.docs.delete(id); this.lastWrite.delete(id); this.queued.delete(id);
-    const l = lsRead(); if (own(l, id)) { delete l[id]; lsWrite(l); }
-    if (this.src.get(id) === "account" && dbCap && this.uid) { try { await this.col().doc(id).delete(); } catch {} }
+    if (this.src.get(id) === "account" && dbCap && this.cid && this.role === "child") { try { await this.col().doc(id).delete(); } catch {} }
     this.src.delete(id); this.changed();
   },
   /* the shelf: the sample first, then the child's books, newest first */
@@ -2586,8 +2643,22 @@ function micBtn(target) {
 }
 
 /* ---------- ask + bookshelf ---------- */
+const SET_UP_MSG = "Ask your teacher to set up this tablet";
+let askRole = null; /* the tablet's role when the Ask screen was last drawn */
+/* a tablet nobody has set up (or one whose viewer is not a teacher): no question box, no saved books, only the sample book */
+function renderUnset() {
+  const shelfBox = el("div", { class: "shelf", id: "shelfBox" });
+  setPanel(
+    el("div", { class: "eyebrow", text: "Wonder time" }),
+    el("h1", { id: "setUpH", text: SET_UP_MSG }),
+    el("p", { class: "lead", text: "This tablet doesn’t know who it belongs to yet. Your teacher sets it up once. Until then you can read the sample book below." }),
+    el("section", { "aria-labelledby": "shelfh", class: "shelfsec" }, el("div", { class: "shelf-head" }, el("h2", { id: "shelfh", text: "Sample book" })), shelfBox));
+  refreshShelf();
+}
 function renderAsk(prefill) {
   setStep("ask");
+  askRole = Store.role;
+  if (Store.role === "unset") { renderUnset(); return; }
   const ta = el("textarea", { id: "q", rows: "2", maxlength: "500", placeholder: "I wonder…", "aria-label": "Your question" });
   ta.value = prefill ?? state.question;
   const status = el("p", { class: "status", id: "askStatus" });
@@ -2600,6 +2671,7 @@ function renderAsk(prefill) {
   const shelfNote = el("p", { class: "savednote", id: "shelfNote", "aria-live": "polite" });
   setPanel(
     el("div", { class: "eyebrow", text: "Wonder time" }),
+    Store.role === "child" && School.child() ? el("p", { class: "hello", id: "hello", text: `Hello, ${School.child().name}` }) : null,
     el("h1", { text: "What are you wondering about?" }),
     el("p", { class: "lead", text: "Ask anything. Pip will write you a picture book that answers it, with a story, three lessons and pictures that move." }),
     el("div", { class: "ask-box" }, ta, micBtn(ta)),
@@ -2614,11 +2686,11 @@ function renderAsk(prefill) {
     el("section", { "aria-labelledby": "shelfh", class: "shelfsec" },
       el("div", { class: "shelf-head" }, el("h2", { id: "shelfh", text: "My bookshelf" }), shelfNote),
       shelfBox,
-      familyArea())
+      Store.role === "child" ? familyArea() : null)
   );
   refreshShelf(); renderBanners(); Store.refreshFlags(); Store.refreshReviews(); /* both are read at most every 20 seconds */
 }
-Store.listeners.add(() => { if (state.step === "ask") refreshShelf(); });
+Store.listeners.add(() => { if (state.step !== "ask") return; if (askRole !== Store.role && ($("#q") || $("#setUpH"))) renderAsk($("#q") ? $("#q").value : undefined); else refreshShelf(); }); /* who the tablet belongs to became known: draw the screen again, keeping what was typed */
 /* capabilities arrive after the first paint: draw the Ask screen again, keeping what was typed */
 capsReady.then(() => { if (state.step === "ask" && $("#q")) renderAsk($("#q").value); });
 function refreshShelf() {
@@ -2632,7 +2704,7 @@ function shelfCard(e) {
   const cover = el("div", { class: "cover" }); cover.innerHTML = thumbHtml(b, b.pages[0]);
   const meta = el("p", { class: "meta", text: [page > 0 ? `Page ${page} of ${last}` : "Not started", st.reads ? `read ${plural(st.reads, "time")}` : null].filter(Boolean).join(" · ") });
   const row = el("div", { class: "row" });
-  const card = el("article", { class: "book-card", "data-book-id": e.id }, cover, e.sample ? el("span", { class: "tag", text: "Sample book" }) : null, Store.mode === "account" && e.src === "local" ? el("span", { class: "tag", "data-where": "tablet", text: "On this tablet" }) : null, el("h3", { text: b.title }), el("p", { class: "q", text: st.fromTeacher ? "" : scrub(b.question || st.question || "").text }), meta, row);
+  const card = el("article", { class: "book-card", "data-book-id": e.id }, cover, e.sample ? el("span", { class: "tag", text: "Sample book" }) : null, el("h3", { text: b.title }), el("p", { class: "q", text: st.fromTeacher ? "" : scrub(b.question || st.question || "").text }), meta, row);
   const drawRow = () => {
     row.replaceChildren(...[
       el("button", { class: "btn small", type: "button", "data-act": "open", "aria-label": `Open ${b.title}`, text: page > 0 && page < last ? "Keep reading" : "Open", onclick: () => openBook(e.id) }),
@@ -2678,10 +2750,11 @@ async function start(rawQ, status, opt = {}) {
     if (isSending(q)) { renderAsk(q); $("#askStatus").textContent = "Your book is still on its way to your teacher. Please wait a moment."; return; } /* the first copy is still being written: no second one */ /* the words as typed are never kept: only the scrubbed text goes on */
     state.question = q;
     const a = localCheck(rawQ), b = localCheck(q), local = TIER_RANK[b.tier] > TIER_RANK[a.tier] ? b : a;
+    if (local.tier === "safe" && Store.role === "unset") { state.question = ""; renderAsk(); return; } /* a tablet nobody has set up has no question box, so this was typed before the page knew; nothing is sent. A worrying question below still gets the kind message. */
     if (local.tier !== "safe") { /* a flagged question never waits for the AI: the alert goes first, and the AI can only raise it afterwards */
       renderScreening(false);
       let v = { tier: local.tier, category: local.category, reason: local.reason, source: "local" };
-      v = repeatRule(v, Store.uid || "none", local);
+      v = repeatRule(v, Store.cid || "none", local);
       await handleFlagged(v, q);
       return;
     }
@@ -2693,13 +2766,13 @@ async function start(rawQ, status, opt = {}) {
     if (v.tier !== "safe") { await handleFlagged(v, q); return; }
     const teacher = await viewerIsTeacher();
     if (!sampleFn || v.ranWithoutAI) { /* fail closed: no book is written unless the AI check said safe too. But the question is never lost: a teacher reads it. */
-      if (!teacher && dbCap && Store.uid) { await submitQuestion(q, !sampleFn ? "no_ai" : "ai_unavailable"); return; }
+      if (!teacher && dbCap && Store.cid) { await submitQuestion(q, !sampleFn ? "no_ai" : "ai_unavailable"); return; }
       renderAsk(q);
       $("#askStatus").textContent = !sampleFn ? [scrubbed ? SCRUB_NOTE : "", "New books can’t be written outside Claude. Open the sample book from the bookshelf below."].filter(Boolean).join(" ") : "Pip needs a moment. Please try again in a little while.";
       return;
     }
     /* a new book is checked by a teacher before a child reads it: a teacher here checks it now, a child's book goes to the inbox, and with no account there is nobody to check it */
-    route = teacher ? "direct" : dbCap && Store.uid ? "review" : "none";
+    route = teacher ? "direct" : dbCap && Store.cid ? "review" : "none";
     if (route === "none") { renderAsk(q); $("#askStatus").textContent = [scrubbed ? SCRUB_NOTE : "", NEED_TEACHER].filter(Boolean).join(" "); return; }
   } else state.question = q;
   renderLoading(scrubbed ? SCRUB_NOTE : "");
@@ -2730,8 +2803,9 @@ const sendKey = (q) => String(q).toLowerCase().replace(/\s+/g, " ").trim();
 const SENDING_MS = REVIEW_WAIT + (HASHFAST() ? 3500 : 45000); /* a write that never settles stops counting after a minute (a few seconds after the wait, when testing) */
 const isSending = (q) => [sendKey(q), sendKey(q) + "#q"].some((k) => { const t = sending.get(k); return !!t && Date.now() - t < SENDING_MS; }); /* a book send or a question send for this question keeps the Write button off */
 const refreshGo = () => { const g = $("#goBtn"), t = $("#q"); if (g && t) g.disabled = isSending(t.value); }; /* the Write button follows the question in the box */
-const NEED_TEACHER = "A teacher needs to check new books. Ask your teacher to sign in on this tablet.";
-async function viewerIsTeacher() { try { return !!(userCap && (await userCap.canEdit())); } catch { return false; } }
+const NEED_TEACHER = "A teacher needs to check new books. Ask your teacher to set up this tablet.";
+/* "can edit" no longer means "this is the teacher": every tablet is signed in as a teacher. Only the teacher's own tablet checks a book on the spot; a child's tablet sends it to the inbox. */
+async function viewerIsTeacher() { await Store.ready.catch(() => {}); return Store.role === "teacher"; }
 /* the child's new book goes to a teacher. Nothing says it was sent unless the write resolved. */
 async function submitBook(book, q) {
   let timer; const timeout = new Promise((r) => { timer = setTimeout(() => r({ ok: false, late: true }), REVIEW_WAIT); });
@@ -3197,28 +3271,28 @@ async function removeMine() {
   let books = 0, kept = 0, waiting = 0;
   for (const id of [...Store.docs.keys()]) { if (id !== DEMO.id) books++; await Store.remove(id); }
   Store.flags = new Map();
-  if (dbCap && Store.uid) {
+  if (dbCap && Store.cid) {
     try {
-      const snap = await dbCap.collection(`flags/${Store.uid}/items`).get();
+      const snap = await dbCap.collection(`flags/${Store.cid}/items`).get();
       for (const d of snap.docs) {
         const v = d.data() || {};
         if (OPEN.includes(v.status) || v.tier === "risk") { kept++; continue; } /* open flags stay; a safeguarding record is the school's to keep or remove */
-        await dbTry(() => dbCap.doc(`flags/${Store.uid}/items/${d.id}`).delete());
+        await dbTry(() => dbCap.doc(`flags/${Store.cid}/items/${d.id}`).delete());
       }
-      await summarise(Store.uid);
+      await summarise(Store.cid);
     } catch {}
     try { /* the child's own new books: one a teacher has not checked yet stays until they have */
-      const rs = await dbCap.collection(`reviews/${Store.uid}/items`).get();
+      const rs = await dbCap.collection(`reviews/${Store.cid}/items`).get();
       for (const d of rs.docs) {
         const dv = d.data() || {};
         if (dv.delivered !== true && !(dv.kind === "question" && (dv.status === "read" || dv.status === "closed"))) { waiting++; continue; } /* only a book that is already on the shelf is removed; one waiting, sent back, raised or approved but not yet delivered stays with the teacher */
-        await dbTry(() => dbCap.doc(`reviews/${Store.uid}/items/${d.id}`).delete());
+        await dbTry(() => dbCap.doc(`reviews/${Store.cid}/items/${d.id}`).delete());
       }
-      await summariseReviews(Store.uid);
+      await summariseReviews(Store.cid);
     } catch {}
   }
   Store.reviews = new Map([...Store.reviews].filter(([, r]) => !r.delivered));
-  kept += pendRead().filter((x) => x.uid && x.uid === Store.uid).length; /* an alert still waiting to be sent also stays */
+  kept += pendRead().filter((x) => x.uid && x.uid === Store.cid).length; /* an alert still waiting to be sent also stays */
   Store.changed();
   return { books, kept, waiting };
 }
@@ -3238,7 +3312,7 @@ async function handleFlagged(v, q) {
 }
 /* The AI looks at a held (sensitive) question after the alert is written. It can raise it to risk, and never lower it. */
 async function raiseWithAI(fid, q, age) {
-  const cid = Store.uid, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+  const cid = Store.cid, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
   try {
     const ai = await aiClassify(q, age, ctl.signal);
     if (ai.tier === "safe") return;
@@ -3263,8 +3337,7 @@ async function renderBanners() {
   const box = $("#banners"); if (!box) return;
   const my = ++bannerRun, pend = Teacher.is ? pendRead() : [];
   let names = {};
-  const ids = [...new Set(pend.map((x) => x.uid).filter(Boolean))];
-  if (ids.length && userCap) { try { names = await userCap.profiles(ids); } catch {} }
+  names = Teacher.nameMap();
   if (my !== bannerRun) return;
   const kids = [];
   if (Teacher.is) {
@@ -3282,6 +3355,13 @@ function updateTeacherBtn() {
 }
 /* Every child's own items are read, not just the children whose summary says something is open: a summary can be overwritten by a teacher's write. */
 /* every child the page knows from an alert OR a book: a summary that failed to write must not hide an item */
+/* a child's alerts, books and questions are filed under the child's id; the inbox names them by the first name in the school's records (a fuller relabel comes with the teacher's tablet) */
+Teacher.nameMap = function () {
+  const m = {};
+  for (const [cid, c] of School.children) m[cid] = { name: c.name };
+  if (Store.uid && !own(m, Store.uid)) m[Store.uid] = { name: "A teacher’s own tablet" }; /* alerts written from the teacher's own tablet are filed under the teacher's account id */
+  return m;
+};
 Teacher.childIds = async function () {
   const ids = new Set();
   for (const d of (await dbCap.collection("flags").get()).docs) ids.add(d.id);
@@ -3324,7 +3404,7 @@ Teacher.readReviews = async function () {
 };
 Teacher.loadBooks = async function () {
   try { this.books = await this.readReviews(); } catch { return false; }
-  try { const ids = [...new Set(this.books.concat(this.held, this.questions).map((r) => r.cid))].filter((i) => !own(this.names, i)); if (ids.length && userCap) Object.assign(this.names, await userCap.profiles(ids)); } catch {}
+  this.names = this.nameMap();
   return true;
 };
 Teacher.refresh = async function () { /* the count on the button and the urgent banner */
@@ -3347,6 +3427,7 @@ Teacher.load = async function () {
   this.dsl = { name: "", contact: "" };
   if (!dbCap) { this.rows = []; return false; }
   let rows;
+  await School.load(); /* the children's names; it never fails, it keeps what it had */
   try {
     rows = await this.readAll(this.showAll);
     const st = await dbCap.doc("staff/settings").get();
@@ -3356,7 +3437,7 @@ Teacher.load = async function () {
   const isOpen = (r) => (OPEN.includes(r.status) ? 0 : 1);
   rows.sort((a, b) => isOpen(a) - isOpen(b) || (b.tier === "risk") - (a.tier === "risk") || (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || (a.createdAt || 0) - (b.createdAt || 0));
   this.rows = rows;
-  try { this.names = userCap ? await userCap.profiles([...new Set(rows.map((r) => r.cid))]) : {}; } catch { this.names = {}; }
+  this.names = this.nameMap();
   return true;
 };
 /* a teacher's action: the status goes on the child's item (the child's page reads it), and the note, time and teacher go to the admin-only notes */
@@ -3563,6 +3644,7 @@ function tryBox() {
     text, el("div", { class: "row" }, go), out, el("p", { class: "label", id: "tryCaption", text: "For testing only. Nothing is saved." }));
 }
 async function renderTeacher(msg = "") {
+  if (!Teacher.is) { renderAsk(); return; } /* a child's tablet never shows a teacher screen */
   setStep("teacher");
   const list = el("div", { class: "inbox", id: "inbox" }, el("p", { class: "label", text: "Loading…" }));
   const status = el("p", { class: "status", id: "teacherStatus", role: "status", text: msg });
@@ -3593,7 +3675,8 @@ async function renderTeacher(msg = "") {
   setup.replaceChildren(el("h3", { id: "setupH", text: "Safety setup" }), el("p", { class: "label", text: "Name your school’s DSL. Only teachers can read or change this." }),
     el("div", { class: "row" }, dn, dc),
     el("div", { class: "row" },
-      el("button", { class: "btn small teal", type: "button", id: "saveDsl", text: "Save DSL details", onclick: async () => { const ok2 = await dbTry(() => dbCap.doc("staff/settings").set({ dslName: dn.value.trim().slice(0, 120), dslContact: dc.value.trim().slice(0, 160), updatedAt: Date.now(), updatedBy: Store.uid })); if (ok2) { Teacher.dsl = { name: dn.value.trim(), contact: dc.value.trim() }; sMsg.textContent = "Saved."; dslWarn.hidden = !!Teacher.dsl.name; } else sMsg.textContent = "That could not be saved."; } }),
+      el("button", { class: "btn small teal", type: "button", id: "saveDsl", text: "Save DSL details", onclick: async () => { let cur = null; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch {} /* the other settings (topics, PIN, Childline) stay as they are */
+        const ok2 = cur != null && await dbTry(() => dbCap.doc("staff/settings").set({ ...cur, dslName: dn.value.trim().slice(0, 120), dslContact: dc.value.trim().slice(0, 160), updatedAt: Date.now(), updatedBy: Store.uid })); if (ok2) { Teacher.dsl = { name: dn.value.trim(), contact: dc.value.trim() }; sMsg.textContent = "Saved."; dslWarn.hidden = !!Teacher.dsl.name; } else sMsg.textContent = "That could not be saved."; } }),
       el("button", { class: "btn small ghost", type: "button", id: "testAlert", text: "Send a test alert", onclick: async () => { works.textContent = "Testing…"; Teacher.alertsOk = await testAlert(); works.textContent = TEST_WORD[Teacher.alertsOk ? "yes" : "no"]; } })),
     sMsg, works, el("p", { class: "label", text: "A test alert writes and reads back a test record from your own account. It does not appear in the inbox." }));
   /* the books to check come last: the alerts above are on the screen first */
@@ -3605,7 +3688,7 @@ async function renderTeacher(msg = "") {
   if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, done))); } /* under the safety alerts */
   updateTeacherBtn();
 }
-const TEST_WORD = { yes: "Teacher alerts can be written and read back from this teacher account. This doesn’t prove a child’s account can send one. Check with a test pupil account at Contributor level.", no: "A test alert could not be written and read back from this account. Alerts may not reach teachers. Check the sharing level and the connection, then try again." };
+const TEST_WORD = { yes: "Teacher alerts can be written and read back from this teacher account. Every tablet, including each child’s, is signed in with this same account, so a child’s tablet can send an alert too.", no: "A test alert could not be written and read back from this account. Alerts may not reach teachers. Check the sharing level and the connection, then try again." };
 async function testAlert() { /* write a test flag, read it back, then remove it */
   if (!dbCap || !Store.uid) return false;
   const ref = dbCap.doc(`flags/${Store.uid}/items/test-${Date.now().toString(36)}`);
@@ -3628,8 +3711,8 @@ async function doRelease(book, rel) {
 }
 $("#teacherBtn").addEventListener("click", () => renderTeacher());
 async function teacherInit() {
-  try { Teacher.is = !!(userCap && (await userCap.canEdit())); } catch { Teacher.is = false; }
-  if (!Teacher.is) return;
+  Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
+  if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }
   await Teacher.refresh();
   clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
 }
