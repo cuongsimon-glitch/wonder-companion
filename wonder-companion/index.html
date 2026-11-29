@@ -138,7 +138,7 @@
   The teacher PIN is a gate in the page (press and hold the child's name for 3 seconds, then the PIN): it keeps set-up and tablet assignment away from children, but the account behind the page is the teacher's. The PIN is never stored; only its salted hash is, and 5 wrong tries lock the box for 5 minutes (counter in localStorage "wonder-pin-tries").
   Because the page on a child's tablet runs with the teacher's account, the rules cannot tell a child's page from the teacher's: nothing in the page lets a child reach a teacher screen, but this is a limit of the prototype and not a lock. -->
 <style>
-/* An animated storybook. Ask -> Teacher check -> Read the book -> Reflect -> Family note.
+/* An animated storybook. Home -> Library -> Teacher check -> Read the book -> What did you find out? -> Family note.
    UI colours are tokens (light and dark). The painted pictures use their own literal colours. */
 :root {
   --paper: #f4f6f1;
@@ -192,10 +192,6 @@ body {
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .brand { font-family: var(--display); font-weight: 700; font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
 .brand small { font-family: var(--body); font-weight: 400; font-size: .8rem; color: var(--ink-soft); }
-.steps { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
-.steps li { font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 99px; color: var(--ink-soft); border: 1px solid var(--line); }
-.steps li.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.steps li.done { color: var(--teal-text); border-color: var(--teal); }
 
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: clamp(16px, 3.5vw, 30px); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; line-height: 1.2; text-wrap: balance; }
@@ -221,7 +217,7 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .icon-btn { flex: none; width: 56px; border-radius: 16px; background: var(--teal-soft); color: var(--teal-text); display: grid; place-items: center; }
 .icon-btn.live { background: var(--rose); color: #fff; animation: pulse 1.2s infinite; }
 .icon-btn svg { width: 24px; height: 24px; }
-.link { background: none; color: var(--teal-text); text-decoration: underline; text-underline-offset: 3px; padding: 6px 2px; font-size: .95rem; }
+.link { background: none; color: var(--teal-text); text-decoration: underline; text-underline-offset: 3px; padding: 6px 2px; font-size: .95rem; min-height: 44px; display: inline-flex; align-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { background: var(--paper); border: 1px solid var(--line); color: var(--ink); border-radius: 99px; padding: 8px 14px; font-size: .92rem; text-align: left; }
 .chip[aria-pressed="true"] { background: var(--teal-soft); border-color: var(--teal); }
@@ -397,6 +393,131 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .picks { display: flex; flex-direction: column; gap: 8px; }
 .picks h3 { font-size: 1rem; }
 
+/* Home: the child's first screen. Only the greeting, the avatar, the question box, "Make my book", "My library" and a quiet "Tell a grown-up". */
+.panel.homepanel { background: none; border: 0; padding: 0; gap: 0; }
+body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up" */
+.home { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.homehead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 24px; }
+.who { display: flex; align-items: center; gap: clamp(12px, 2.4vw, 22px); min-width: 0; }
+.avatarfig { width: clamp(76px, 12vw, 104px); aspect-ratio: 1; border-radius: 30px; background: var(--leaf); box-shadow: inset 0 0 0 2px var(--line); overflow: hidden; flex: none; }
+.avatarfig svg { display: block; width: 100%; height: 100%; }
+.whotext { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.homepanel .hello { font-size: clamp(1.9rem, 5.4vw, 3rem); line-height: 1.05; color: var(--ink); }
+.homepanel .hello[data-hold] { min-height: 44px; display: flex; align-items: center; }
+.ic { display: inline-grid; place-items: center; flex: none; }
+.ghostbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 18px; border-radius: 99px; background: transparent; box-shadow: inset 0 0 0 2px var(--ink-soft); color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 1.02rem; }
+.ghostbtn.big { min-height: 52px; padding: 8px 24px 8px 14px; font-size: 1.25rem; box-shadow: inset 0 0 0 2px var(--teal-btn); color: var(--teal-text); background: var(--card); }
+.quiet { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; background: none; color: var(--ink-soft); font-size: 1.05rem; border-radius: 12px; }
+.quiet span:last-child { text-decoration: underline; text-underline-offset: 4px; }
+.homestage { overflow: hidden; padding: 154px 0 16px; margin: -8px 0 -16px; }
+.peekzone { position: relative; width: min(820px, 100%); margin: 0 auto; }
+.homebox { position: relative; z-index: 2; background: var(--card); border: 4px solid var(--line); border-radius: 30px; box-shadow: 0 18px 40px -26px rgba(20,30,60,.45); padding: 14px 112px 14px 26px; display: flex; flex-direction: column; gap: 2px; min-height: 160px; transition: border-color .15s, box-shadow .15s; }
+.homebox:focus-within { border-color: var(--teal-btn); box-shadow: 0 0 0 7px var(--teal-soft), 0 18px 40px -24px rgba(20,30,60,.5); }
+.homebox label { font-family: var(--display); font-weight: 600; font-size: clamp(1.2rem, 3.2vw, 1.85rem); color: var(--teal-text); line-height: 1.2; }
+.homebox textarea { flex: 1; width: 100%; min-height: 76px; resize: none; border: 0; outline: none; background: transparent; padding: 4px 0; border-radius: 0; font-family: var(--read); font-size: clamp(1.15rem, 2.8vw, 1.85rem); line-height: 1.4; }
+.homebox textarea:focus { border: 0; }
+.homebox textarea::placeholder, #think::placeholder { color: var(--ink-soft); opacity: 1; }
+.homebox .icon-btn { position: absolute; right: 20px; bottom: 18px; width: 68px; height: 68px; border-radius: 50%; background: var(--teal-btn); color: var(--on-teal); box-shadow: 0 4px 0 var(--teal-btn-deep); }
+.homebox .icon-btn svg { width: 34px; height: 34px; }
+.homebox .icon-btn.live { background: var(--rose); color: #fff; }
+.homego { display: flex; flex-direction: column; align-items: center; gap: 22px; margin-top: 4px; }
+.bigbtn { display: inline-flex; align-items: center; gap: 12px; min-height: 76px; padding: 12px 54px; font-size: clamp(1.4rem, 3.6vw, 2.1rem); box-shadow: 0 6px 0 var(--saffron-deep); }
+.libbtn { display: inline-flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 28px 8px 24px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 3px var(--teal-btn); color: var(--teal-text); font-family: var(--display); font-weight: 600; font-size: clamp(1.3rem, 3vw, 1.7rem); }
+.newbadge { display: inline-block; padding: 3px 12px; border-radius: 99px; background: var(--saffron); color: #2a1d05; font-family: var(--body); font-weight: 700; font-size: 1.05rem; }
+.homego .status { text-align: center; max-width: 52ch; }
+@media (max-width: 700px) {
+  .homestage { padding-top: 112px; }
+  .homebox { padding: 12px 14px 84px 16px; min-height: 190px; }
+  .homebox .icon-btn { right: 14px; bottom: 12px; width: 60px; height: 60px; }
+  .bigbtn { padding: 12px 36px; min-height: 68px; }
+  .libbtn { padding: 8px 20px 8px 18px; }
+  .peeklayer .clipT { transform: scale(.62); transform-origin: 101px 100%; }
+}
+/* the peeking characters (decoration only) */
+.peeklayer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.peeklayer .clipT, .peeklayer .clipL, .peeklayer .clipR { position: absolute; overflow: hidden; z-index: 1; pointer-events: none; }
+.peeklayer .clipT { top: -149px; width: 266px; height: 157px; }
+.peeklayer .clipL { left: -296px; top: -110px; width: 300px; height: 330px; }
+.peeklayer .clipR { left: calc(100% - 4px); top: -110px; width: 300px; height: 330px; }
+.peeklayer .pk { position: absolute; width: 266px; height: 204px; pointer-events: none; }
+.peeklayer .pk svg { display: block; overflow: visible; }
+.peeklayer .slide { width: 100%; height: 100%; transform: translateY(112%); }
+.peeklayer .pkT { left: 0; top: 0; }
+.peeklayer .pkL { transform: rotate(-48deg); transform-origin: 101px 148px; }
+.peeklayer .pkR { transform: rotate(48deg); transform-origin: 101px 148px; }
+.peeklayer .pk-gone { visibility: hidden; }
+.peeklayer .ew, .peeklayer .mo-o, .peeklayer .qm, .peeklayer .ring { opacity: 0; }
+.peeklayer .sp { transform: scale(0); }
+.peeklayer .ll { transform: rotate(-10deg); }
+.peeklayer .lr { transform: rotate(10deg); }
+.peeklayer .ab { opacity: .3; }
+.peeklayer .pk-pip .ph{transform-origin:0 -70px} .peeklayer .pk-pip .bl{transform-origin:0 -99px} .peeklayer .pk-pip .ll{transform-origin:-1px -127px} .peeklayer .pk-pip .lr{transform-origin:3px -127px} .peeklayer .pk-pip .ab{transform-origin:0 0} .peeklayer .pk-pip .qm{transform-origin:-46px -145px}
+.peeklayer .pk-teacup .ph{transform-origin:0 -70px} .peeklayer .pk-teacup .ey{transform-origin:0 -95px} .peeklayer .pk-teacup .bl{transform-origin:0 -95px} .peeklayer .pk-teacup .st{transform-origin:0 -126px} .peeklayer .pk-teacup .qm{transform-origin:-50px -145px}
+.peeklayer .pk-fox .ph{transform-origin:0 -72px} .peeklayer .pk-fox .bl{transform-origin:0 -102px} .peeklayer .pk-fox .er{transform-origin:22px -112px} .peeklayer .pk-fox .nz{transform-origin:0 -90px}
+.peeklayer .pk-pencil .ph{transform-origin:0 -70px} .peeklayer .pk-pencil .ey{transform-origin:0 -98px} .peeklayer .pk-pencil .bl{transform-origin:0 -98px}
+.peeklayer .pk-robot .ph{transform-origin:0 -74px} .peeklayer .pk-robot .bl{transform-origin:0 -94px} .peeklayer .pk-robot .ab{transform-origin:0 -132px} .peeklayer .pk-robot .qm{transform-origin:-46px -145px}
+.peeklayer .pk-clock .ph{transform-origin:0 -70px} .peeklayer .pk-clock .ey{transform-origin:0 -106px} .peeklayer .pk-clock .bl{transform-origin:0 -106px} .peeklayer .pk-clock .bells{transform-origin:0 -130px} .peeklayer .pk-clock .qm{transform-origin:-52px -141px}
+.peeklayer .pk-owl .ph{transform-origin:0 -72px} .peeklayer .pk-owl .bl{transform-origin:0 -101px}
+.peeklayer .pk-acorn .ph{transform-origin:0 -68px} .peeklayer .pk-acorn .ey{transform-origin:0 -88px} .peeklayer .pk-acorn .bl{transform-origin:0 -88px}
+.peeklayer .pk-hero .ph{transform-origin:0 -70px} .peeklayer .pk-hero .bl{transform-origin:0 -99px} .peeklayer .pk-hero .qm{transform-origin:-46px -145px}
+.peeklayer .pk-hedgehog .ph{transform-origin:0 -70px} .peeklayer .pk-hedgehog .bl{transform-origin:0 -93px} .peeklayer .pk-hedgehog .nz{transform-origin:0 -79px}
+.peeklayer .pk-cloud .ph{transform-origin:0 -70px} .peeklayer .pk-cloud .ey{transform-origin:0 -96px} .peeklayer .pk-cloud .bl{transform-origin:0 -96px}
+.peeklayer .pk-squirrel .ph{transform-origin:0 -72px} .peeklayer .pk-squirrel .bl{transform-origin:0 -102px} .peeklayer .pk-squirrel .er{transform-origin:18px -120px} .peeklayer .pk-squirrel .nz{transform-origin:0 -88px} .peeklayer .pk-squirrel .tl{transform-origin:16px -74px}
+.peeklayer .pk-boot .ph{transform-origin:0 -68px} .peeklayer .pk-boot .ey{transform-origin:0 -124px} .peeklayer .pk-boot .bl{transform-origin:0 -124px} .peeklayer .pk-boot .qm{transform-origin:-50px -151px}
+.peeklayer .pk-focus .slide { transform: translateY(-9%); animation: bob 3.4s ease-in-out infinite; }
+.peeklayer .pk-focus .ph { transform: rotate(9deg); }
+.peeklayer .pk-focus .ll { animation: leafPerkL 2.6s ease-in-out infinite alternate; }
+.peeklayer .pk-focus .lr { animation: leafPerkR 2.6s ease-in-out infinite alternate; }
+.peeklayer .pk-focus .bl { animation: blinkSlow 4.2s linear infinite; }
+.peeklayer .pk-focus .lk { transform: translate(2px, 4px); }
+.peeklayer .pk-focus .lg { animation: glowSlow 2.4s ease-in-out infinite; }
+.peeklayer .pk-focus .sp { animation: sparkleSlow 3.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-14%); } }
+@keyframes leafPerkL { from { transform: rotate(8deg); } to { transform: rotate(18deg); } }
+@keyframes leafPerkR { from { transform: rotate(-8deg); } to { transform: rotate(-18deg); } }
+@keyframes blinkSlow { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes glowSlow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes sparkleSlow { 0%, 60%, 100% { transform: scale(0); } 70% { transform: scale(2); } 80% { transform: scale(1); } 90% { transform: scale(1.6); } }
+/* reduced motion: only Pip, still, beside the box */
+.peeklayer.still .pk-pip .slide { transform: none; }
+.peeklayer.still .pk-pip .ph { transform: rotate(-6deg); }
+.peeklayer.still .pk-pip .ll { transform: rotate(12deg); }
+.peeklayer.still .pk-pip .lr { transform: rotate(-12deg); }
+.peeklayer.still .pk-pip .lg { opacity: 1; }
+.peeklayer.still .pk-pip .lk { transform: translate(2px, 4px); }
+
+/* the library: one shelf for each subject, all the same size, three to a row */
+.libhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.libhead h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.libbody { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.sechead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.mytopics { display: flex; flex-direction: column; gap: 10px; }
+.mytopics h2, .shelfhead h3 { font-family: var(--display); font-weight: 600; }
+.mytopics .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; }
+.shelfgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 18px; }
+.subshelf { min-width: 0; min-height: 300px; border-radius: 22px; background: var(--leaf); box-shadow: inset 0 0 0 1px var(--line); padding: 12px 16px 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.shelfhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.shelfhead h3 { font-size: 1.3rem; }
+.count { padding: 2px 12px; border-radius: 99px; background: var(--teal-soft); color: var(--teal-text); font-size: .95rem; font-weight: 700; }
+.shelfbooks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; align-content: start; flex: 1; min-width: 0; }
+.plank { height: 10px; margin: auto -16px 0; border-radius: 0 0 22px 22px; background: linear-gradient(#d7bd94, #c4a57a); flex: none; }
+.shelfbooks .book-card { background: var(--card); padding: 8px; gap: 6px; border-radius: 14px; box-shadow: 0 10px 20px -18px rgba(20,30,60,.55); }
+.shelfbooks .book-card h3 { font-size: .98rem; line-height: 1.25; }
+.shelfbooks .book-card .btn.small { min-height: 44px; padding: 8px 14px; }
+.shelfbooks .book-card .link { min-height: 44px; }
+.cover { position: relative; }
+.newtag { position: absolute; left: 6px; top: 6px; padding: 2px 10px; border-radius: 99px; background: var(--saffron); color: #2a1d05; font-weight: 700; font-size: .85rem; line-height: 1.4; }
+.libfoot { border-top: 1px dashed var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 900px) { .shelfgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .shelfgrid { grid-template-columns: minmax(0, 1fr); } .subshelf { min-height: 0; } }
+
+/* the reading bar: one mode control, and the rest behind "More" */
+.rbar { position: relative; }
+.more { position: relative; }
+@media (max-width: 560px) { .more { position: static; } }
+.moremenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; max-width: calc(100vw - 28px); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 16px 34px -18px rgba(20,30,60,.6); }
+.moremenu .tbtn { text-align: left; min-height: 48px; border-radius: 14px; }
+
 /* picture life: gentle loops. They stop under reduced motion. */
 svg.scene .amb { transform-box: fill-box; }
 .a-sway { animation: sway 4.2s ease-in-out infinite; transform-origin: 50% 100%; }
@@ -433,7 +554,6 @@ svg.scene .amb { transform-box: fill-box; }
   .pic { align-self: center; }
 }
 @media (max-width: 560px) {
-  body[data-step="read"] .steps { display: none; }
   svg.scene .lbl text { font-size: 30px; }
   .rbar .rtitle { flex-basis: 100%; order: 3; }
   .rnav { position: static; }
@@ -450,9 +570,6 @@ svg.scene .amb { transform-box: fill-box; }
 <div class="wrap">
   <header>
     <div class="brand">Wonder Companion <small>Prototype</small></div>
-    <ol class="steps" id="steps" aria-label="Progress">
-      <li data-s="ask">Ask</li><li data-s="check">Teacher check</li><li data-s="read">Read</li><li data-s="reflect">Reflect</li><li data-s="note">Family note</li>
-    </ol>
     <div class="hbtns">
       <button class="tell" id="tellBtn" type="button">Tell a grown-up</button>
       <button class="tbtn" id="teacherBtn" type="button" hidden>Teacher</button>
@@ -887,7 +1004,7 @@ const PROP_NAME = (id) => id.replace(/_/g, " ").replace("photo bw", "black-and-w
 
 /* ---------- cast: fantasy characters (may talk, wear things, pull faces) and real animals (never) ---------- */
 const FANTASY_IDS = ["pip", "villain", "robot"];
-const ANIMAL_IDS = ["fox", "cat", "owl", "bird", "bee", "fish", "mouse", "snail", "hedgehog", "dog"];
+const ANIMAL_IDS = ["fox", "cat", "owl", "bird", "bee", "fish", "mouse", "snail", "hedgehog", "dog", "squirrel"];
 const CAST_IDS = [...FANTASY_IDS, ...ANIMAL_IDS];
 const FANTASY_POSES = ["stand", "walk", "jump", "sit", "think", "cheer", "sad", "surprised", "sleep", "point", "hold"];
 const ANIMAL_POSES = ["stand", "walk", "run", "sit", "sleep", "sniff", "fly"];
@@ -1082,7 +1199,8 @@ const QUAD = {
   cat: { L: 40, H: 20, T: 19, sc: 1.1, coat: "#b3a28c", belly: "#e9dfcd", leg: "#a09078", ear: "#8d7c66", nose: "#d49a96", tail: "long", head: "cat", stripes: true },
   dog: { L: 58, H: 36, T: 29, sc: 1, coat: "#c7a272", belly: "#efe2c8", leg: "#b38f61", ear: "#8a6a45", nose: "#2f2a2a", tail: "up", head: "dog" },
   mouse: { L: 17, H: 4, T: 11, sc: 1.7, coat: "#b8ad9f", belly: "#e8dfd2", leg: "#d6b4ad", ear: "#d9b3ad", nose: "#d49a96", tail: "thin", head: "mouse" },
-  hedgehog: { L: 32, H: 4, T: 20, sc: 1.2, coat: "#86735c", belly: "#e8d6b8", leg: "#d9bf9c", ear: "#c9a98a", nose: "#2b2528", tail: "none", head: "hog", spines: true }
+  hedgehog: { L: 32, H: 4, T: 20, sc: 1.2, coat: "#86735c", belly: "#e8d6b8", leg: "#d9bf9c", ear: "#c9a98a", nose: "#2b2528", tail: "none", head: "hog", spines: true },
+  squirrel: { L: 27, H: 7, T: 16, sc: 1.45, coat: "#8f7c6b", belly: "#f1e8d8", leg: "#6f5e50", ear: "#6f5e50", nose: "#5b3b3b", tail: "bushy", head: "squirrel" }
 };
 function quadArt(kind, pose) {
   const Q = QUAD[kind]; let { L, H, T } = Q;
@@ -1161,6 +1279,10 @@ function tailFor(kind, at, pose, L, Q) {
       return [[tube([x, y + 4], [x - 22, y - 2], [x - 30, y - 30], 5, 6.5, 4.5, 10), c, 1]];
     }
     case "up": return [[tube([x, y + 2], [x - 10, y - 8], [x - 22, y - 22], 7, 8, 4, 10), c, 1]];
+    case "bushy": { /* a big bushy tail: up from the rump, then curled forward over the back */
+      const e = pose === "sit" ? [[x + 2, y + 12], [x - 38, y - 8], [x + 4, y - 46]] : [[x + 2, y + 2], [x - 36, y - 18], [x + 6, y - 44]], tip = e[2];
+      return [[tube(e[0], e[1], e[2], 8, 22, 16, 14), c, 1], [ell(tip[0] - 1, tip[1] + 1, 7, 6.5), tint(c, .4), 0, { op: .85 }], [`M${f1(x - 22)} ${f1(y - 14)}q-6 -8 -2 -18M${f1(x - 14)} ${f1(y - 34)}q-1 -6 5 -9`, null, 2, { sop: .5 }]];
+    }
     case "thin": return [[tube([x + 2, y + 10], [x - 22, y + 16], [x - 40, y + 10], 2.4, 2.6, 1.2, 10), "#d6b4ad", 1]];
     default: return [];
   }
@@ -1182,6 +1304,11 @@ function QUAD_HEAD(kind, at, asleep, low, shoulder, pose) {
       inner.push([ell(0, 0, 12, 10.5), c, 1], [poly([-11, -5], [-10, -19], [-2, -9]), Q.ear, 1], [poly([2, -9], [10, -19], [11, -5]), Q.ear, 1], [ell(8, 4, 5, 3.6), Q.belly, 0], [circ(11.2, 2.6, 1.7), Q.nose, 1],
         [`M12 4q8 -2 13 -5M12 6q9 1 14 3M12 5q8 4 11 9`, null, 2, { sop: .55 }]);
       inner.push(eye(5, -3));
+      break;
+    case "squirrel": /* a round head, a short blunt muzzle and tufted ears */
+      inner.push([ell(0, 0, 11, 10), c, 1], [poly([-8, -6], [-9, -16], [-1, -9]), Q.ear, 1], [ln(-9, -16, -10.5, -21), null, 1], [poly([0, -9], [4, -17], [8, -6]), c, 1], [ln(4, -17, 5, -22), null, 1],
+        [ell(7.5, 3.4, 4.6, 3.4), Q.belly, 0], [circ(11, 2, 1.5), Q.nose, 1]);
+      inner.push(eye(3.6, -2.4));
       break;
     case "dog":
       inner.push([ell(0, 0, 13, 11.5), c, 1], [`M6 -2Q22 -3 28 4Q28 12 14 11Q6 9 6 2Z`, Q.belly, 1], [circ(28, 4, 3.2), Q.nose, 1], [`M-6 -9Q-18 -4 -14 12Q-6 14 -3 2Z`, Q.ear, 1]);
@@ -1296,6 +1423,7 @@ function castArt(who, pose, o = {}) {
   }
   return animalArt(who, pose);
 }
+if (location.hash === "#test") window.__cast = { castArt }; /* for tests only: the art of one character */
 
 /* ---------- compose a page picture ---------- */
 const SLOT_X = { left: 170, centre: 400, right: 630 };
@@ -1668,6 +1796,9 @@ async function playAction(action) {
 
 /* ---------- the sample book (works without live AI): schema v3 ---------- */
 const AGE_BANDS = ["4–6", "7–9", "10–11"];
+/* the fixed list of subjects the library shelves books under. A book's shelf is book.subject if it is on this list, else "other" (Task 6 has the AI pick one). */
+const SUBJECTS = [{ id: "nature", name: "Animals and nature" }, { id: "space", name: "Space and sky" }, { id: "earth", name: "Earth and weather" }, { id: "how", name: "How things work" }, { id: "body", name: "The human body" }, { id: "people", name: "People and places" }, { id: "past", name: "Long ago" }, { id: "arts", name: "Art, music and stories" }, { id: "maths", name: "Numbers and shapes" }, { id: "other", name: "Other wonders" }];
+const subjectOf = (book) => (book && typeof book.subject === "string" && SUBJECTS.some((x) => x.id === book.subject) ? book.subject : "other");
 const BAND = {
   "4–6": { words: 30, note: "15 to 30 words a page, sentences of 5 to 8 words, one refrain that repeats on each try", ms: 560 },
   "7–9": { words: 60, note: "30 to 60 words a page, sentences of 8 to 12 words", ms: 380 },
@@ -1678,6 +1809,7 @@ const DEMO = {
   question: "Could a camera tell when a fox visits?",
   title: "Pip and the Copycat Camera",
   age_band: "7–9",
+  subject: "nature",
   learning_aim: "Notice how a wildlife camera knows something is there, and how it decides what it has seen.",
   answer: "Yes! A sensor can notice when a visitor comes, and a computer trained on many photos can guess which animal it is. It can make mistakes, so people check.",
   lessons: [
@@ -1781,7 +1913,7 @@ THE PICTURES. Every page has a "scene" that a painter draws exactly as written.
   cast "who": ${CAST_IDS.join(", ")} ("villain" is the book's villain; "pip" is Pip; "robot" is a friendly helper)
   cast "at" and props "at": left, centre, right, back, ground (props may also use sky)
   fantasy poses (pip, villain, robot): ${FANTASY_POSES.join(", ")}
-  animal poses (fox, cat, owl, bird, bee, fish, mouse, snail, hedgehog, dog): ${ANIMAL_POSES.join(", ")}
+  animal poses (${ANIMAL_IDS.join(", ")}): ${ANIMAL_POSES.join(", ")}
   cast "holding": a prop id or null
   props "what": ${PROP_IDS.join(", ")}  (a prop may add "text", up to 14 characters, shown on a laptop screen)
   action: ${[...PIP_VERBS, ...VIL_VERBS, "rain", "wind", "dark", "light", "rainbow", "confetti"].join(", ")}, ${WALK_LIST}, or null. Pip verbs need pip in the cast; villain verbs need the villain in the cast.
@@ -1804,7 +1936,7 @@ function splitWords(text) { return String(text).split(/\s+/).filter(Boolean); }
 const endsSentence = (w) => /[.!?…]["”’')\]]*$/.test(w);
 const wordClean = (w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
 const wordCount = (t) => splitWords(t).length;
-const CAST_WORDS = { fox: ["fox", "foxes"], cat: ["cat", "cats", "kitten"], owl: ["owl", "owls"], bird: ["bird", "birds", "robin"], bee: ["bee", "bees"], fish: ["fish", "trout"], mouse: ["mouse", "mice"], snail: ["snail", "snails"], hedgehog: ["hedgehog", "hedgehogs"], dog: ["dog", "dogs", "puppy"], robot: ["robot"] };
+const CAST_WORDS = { fox: ["fox", "foxes"], cat: ["cat", "cats", "kitten"], owl: ["owl", "owls"], bird: ["bird", "birds", "robin"], bee: ["bee", "bees"], fish: ["fish", "trout"], mouse: ["mouse", "mice"], snail: ["snail", "snails"], hedgehog: ["hedgehog", "hedgehogs"], dog: ["dog", "dogs", "puppy"], squirrel: ["squirrel", "squirrels"], robot: ["robot"] };
 function pageSceneIds(sc) {
   const ids = new Set();
   for (const c of sc.cast || []) { ids.add(c.who); if (c.holding) ids.add(c.holding); if (c.who === "pip") ids.add("lantern"); }
@@ -1948,6 +2080,7 @@ function validBook(raw, age) {
     needs_teacher: !!raw.needs_teacher, teacher_note: strOf(raw.teacher_note, "", 400),
     pages, at_home: strOf(raw.at_home, "", 400), wonder_prompt: strOf(raw.wonder_prompt, "What do you think the answer is now?", 300)
   };
+  if (typeof raw.subject === "string" && SUBJECTS.some((x) => x.id === raw.subject)) book.subject = raw.subject; /* a subject that is not on the list is left out, and the library shelves the book under "Other wonders" */
   if (!book.villain && book.pages.some((p) => p.scene.cast.some((c) => c.who === "villain"))) book.villain = { name: "The Muddle", type: "gremlin", color: "#7b62b8" };
   book.flags = [...fillNotes, ...bookFlags(book)];
   return book;
@@ -2454,7 +2587,7 @@ const School = {
 /* ---------- the bookshelf: the child's own shelf in teacher-only storage ---------- */
 const Store = {
   /* role: loading (not known yet), child (a set-up child's tablet), teacher (the teacher's tablet), unreachable (a child's tablet whose records could not be read: that says nothing about the child), unset (nobody has set this tablet up, the child is not in the school, or the viewer is not a teacher) */
-  role: "loading", uid: null, canEdit: null, gen: 0, retrying: false, retryTimer: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
+  touched: new Set(), role: "loading", uid: null, canEdit: null, gen: 0, retrying: false, retryTimer: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
   listeners: new Set(),
   /* the id that alerts, books to check and questions to read are filed under: the child's id on a child's tablet (the teacher's account id on the teacher's own tablet) */
   get cid() {
@@ -2488,7 +2621,7 @@ const Store = {
       this.role = "unset"; this.changed(); return;
     }
     clearTimeout(this.retryTimer);
-    this.role = "child"; this.note = "Saved to your bookshelf"; this.changed();
+    this.role = "child"; this.note = "Saved to your library"; this.changed();
     await this.loadShelf();
     this.refreshFlags(true).catch(() => {}); this.refreshReviews(true).catch(() => {}); flushPending().catch(() => {});
   },
@@ -2541,7 +2674,7 @@ const Store = {
   },
   /* the child's own new books that wait for a teacher. Only the status, title and the safe question are kept in memory. An approved book is copied onto the shelf. */
   noteQuestion(id) { this.reviews.set(id, { id, kind: "question", status: "pending", title: "", question: "", delivered: false }); this.changed(); },
-  noteReview(id, title, question) { this.reviews.set(id, { id, status: "pending", title, question, delivered: false }); this.changed(); },
+  noteReview(id, title, question, subject = "other") { this.reviews.set(id, { id, status: "pending", title, question, subject, delivered: false }); this.changed(); },
   async refreshReviews(force = false) {
     if (!dbCap || this.role !== "child" || !this.cid || this.reviewBusy) return;
     if (!force && Date.now() - this.reviewsAt < 20000) return;
@@ -2552,7 +2685,7 @@ const Store = {
       for (const d of snap.docs) {
         const v = d.data(); if (!v || typeof v !== "object") continue;
         const isQ = v.kind === "question"; /* a question to read has no book and nothing of the question is shown to the child */
-        const r = { id: d.id, kind: isQ ? "question" : "book", status: String(v.status), title: isQ ? "" : strOf(v.title, "Your book", 120), question: isQ ? "" : scrub(strOf(v.question, "", 500)).text, delivered: !!v.delivered };
+        const r = { id: d.id, kind: isQ ? "question" : "book", status: String(v.status), title: isQ ? "" : strOf(v.title, "Your book", 120), question: isQ ? "" : scrub(strOf(v.question, "", 500)).text, subject: isQ ? "" : subjectOf(v.book), delivered: !!v.delivered };
         if (isQ && (r.status === "read" || r.status === "closed")) continue;
         if (!isQ && r.status === "approved" && !r.delivered && await this.deliverReview(d.id, v)) r.delivered = true;
         if (!r.delivered) next.set(d.id, r); /* a delivered book is on the shelf already */
@@ -2577,8 +2710,17 @@ const Store = {
     let timer, late = false;
     const timeout = new Promise((r) => { timer = setTimeout(() => r("timeout"), 10000); });
     const apply = (snap) => {
-      for (const d of snap.docs) { const v = d.data(); if (v && typeof v === "object") { this.docs.set(d.id, v); this.src.set(d.id, "account"); this.lastWrite.set(d.id, JSON.stringify(v)); } }
-      if (late) this.note = "Saved to your bookshelf"; /* a late answer clears the "can't be reached yet" note */
+      for (const d of snap.docs) {
+        const v = d.data(); if (!v || typeof v !== "object") continue;
+        const mem = this.touched.has(d.id) ? this.docs.get(d.id) : null; /* the child read the sample while the school's records were still loading: that progress is newer than what was saved, so it is kept and written below */
+        this.docs.set(d.id, mem ? { ...v, ...mem, createdAt: v.createdAt || mem.createdAt, reads: (v.reads || 0) + (mem.reads || 0) } : v); this.src.set(d.id, "account"); this.lastWrite.set(d.id, JSON.stringify(v));
+        if (mem) { this.touched.delete(d.id); this.queued.delete(d.id); this.put(d.id, {}, { now: true }); }
+      }
+      for (const id of [...this.touched]) { /* nothing was saved for it before: write what the child did while the role was loading */
+        this.touched.delete(id);
+        if (this.docs.has(id) && this.src.get(id) !== "account" && this.role === "child") { this.queued.delete(id); this.lastWrite.delete(id); this.put(id, {}, { now: true }); }
+      }
+      if (late) this.note = "Saved to your library"; /* a late answer clears the "can't be reached yet" note */
       this.changed();
     };
     let getP;
@@ -2609,6 +2751,7 @@ const Store = {
   put(id, patch, { now = false } = {}) {
     const cur = this.docs.get(id) || { createdAt: Date.now(), lastPage: 0, reads: 0 };
     const next = { ...cur, ...patch }; this.docs.set(id, next);
+    if (this.role === "loading") this.touched.add(id); /* kept in memory only for now; written once the role is known */
     const json = JSON.stringify(next);
     if (json === (this.queued.get(id) ?? this.lastWrite.get(id))) return; /* nothing changed */
     this.queued.set(id, json); this.pending.set(id, json);
@@ -2672,19 +2815,13 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const state = { step: "ask", age: "7–9", question: "", book: null, bookId: null, reflection: "", interest: "", teacherObs: "", ctl: null, askText: "" };
 const panel = $("#panel"), reader = $("#reader");
 const setPanel = (...kids) => panel.replaceChildren(...kids.flat().filter((k) => k != null));
-const STEPS = ["ask", "check", "read", "reflect", "note"];
 let msgTimer = null;
-function setStep(s) {
-  clearTimeout(msgTimer);
+function setStep(s) { /* ask (Home and the messages), library, check, read, reflect, note, teacher */
+  clearTimeout(msgTimer); peekStop(); closeMore();
   if (state.step === "read" && s !== "read") { narStop(); stopPlayer(); R.run++; }
-  state.step = s; document.body.dataset.step = s;
+  state.step = s; document.body.dataset.step = s; delete document.body.dataset.home; panel.classList.remove("homepanel");
   panel.hidden = s === "read"; reader.hidden = s !== "read";
   if (s === "read") panel.replaceChildren();
-  $$("#steps li").forEach((li) => {
-    const k = STEPS.indexOf(li.dataset.s), cur = STEPS.indexOf(s);
-    li.className = k === cur ? "on" : k < cur ? "done" : "";
-    if (k === cur) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
-  });
   if (s !== "read") window.scrollTo(0, 0);
 }
 const joinList = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
@@ -2747,62 +2884,212 @@ function renderUnreachable() {
     el("section", { "aria-labelledby": "shelfh", class: "shelfsec" }, el("div", { class: "shelf-head" }, el("h2", { id: "shelfh", text: "Sample book" })), shelfBox));
   refreshShelf();
 }
-function renderAsk(prefill) {
+/* ---------- Home: the child's first screen ---------- */
+const ageNow = () => (Store.role === "child" && School.child() ? School.child().age : "7–9"); /* the child's own age band from their profile; the teacher's tablet, trying Home out, uses 7–9 */
+const isNew = (e) => !e.sample && !!e.state && e.state.approved === true && !(e.state.reads > 0) && !(e.state.lastPage > 0); /* approved by a teacher and not opened yet */
+const newCount = () => Store.shelf().filter(isNew).length;
+/* Task 5 fills these two in: the avatar maker, and asking "What's your topic?" (Task 6). Until then they do nothing. */
+function openAvatarMaker() { /* Task 5: the avatar maker opens here */ }
+function startTopicUI() { /* Task 6: "What's your topic?" opens here */ }
+const AVATAR_SVG = `<svg viewBox="-48 -154 96 96" width="104" height="104" role="img" aria-label="Your avatar" style="display:block"><ellipse cx="0" cy="3" rx="38" ry="7" fill="#2a2540" opacity="0.2"/><g class="amb a-breathe"><g transform="translate(0 0) rotate(0 0 -50)"><g filter="url(#inkw)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-15.5 -26L-15.4 -22L-15.4 -18L-15.4 -14L-15.4 -10L-15.1 -6L-14.7 -2L-5.2 -2L-4.9 -6L-4.6 -10L-4.6 -14L-4.6 -18L-4.6 -22L-4.5 -26Z" fill="#516281" opacity=".92"/><path d="M-15 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="#2e3755" opacity=".92"/><path d="M-23.1 -64.4L-25.8 -59L-28.1 -53.4L-29.8 -47.7L-30.9 -41.8L-31.2 -35.8L-30.7 -29.8L-23.2 -30.2L-22.8 -35.5L-22 -40.5L-21 -45.5L-19.6 -50.3L-17.6 -55L-14.9 -59.6Z" fill="#3c8f8e" opacity=".92"/><path d="M-32.4 -30a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#b97c52" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-15.5 -26L-15.4 -22L-15.4 -18L-15.4 -14L-15.4 -10L-15.1 -6L-14.7 -2L-5.2 -2L-4.9 -6L-4.6 -10L-4.6 -14L-4.6 -18L-4.6 -22L-4.5 -26Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-15 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-23.1 -64.4L-25.8 -59L-28.1 -53.4L-29.8 -47.7L-30.9 -41.8L-31.2 -35.8L-30.7 -29.8L-23.2 -30.2L-22.8 -35.5L-22 -40.5L-21 -45.5L-19.6 -50.3L-17.6 -55L-14.9 -59.6Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-32.4 -30a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="#3b8789" opacity=".92"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="#3f9d99" opacity=".92"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="#3b8789" opacity=".92"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="#54382e" opacity=".92"/><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="#b97c52" opacity=".92"/><path d="M-25.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/><path d="M12.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/></g><g filter="url(#inkw)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -66V-18" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -34q6 5 12 0" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-24 -121q4 -4 8 -1M-6 -128q4 -4 9 0M12 -124q5 -3 8 1" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.3 -100Q0 -102.4 2.3 -100" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20.8 -100L-30 -102M20.8 -100L30 -102" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.8 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-11.7 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/><path d="M8.2 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M11.3 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-6 -87Q0 -79 6 -87" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M4.5 -26L4.6 -22L4.6 -18L4.6 -14L4.6 -10L4.9 -6L5.3 -2L14.8 -2L15.2 -6L15.4 -10L15.4 -14L15.4 -18L15.4 -22L15.5 -26Z" fill="#566a8a" opacity=".92"/><path d="M5 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="#2f3a58" opacity=".92"/><path d="M14.8 -59.7L17.3 -55.1L19.1 -50.3L20.4 -45.4L21.3 -40.5L21.8 -35.3L22.1 -30L29.6 -29.4L30.3 -35.4L30.2 -41.4L29.3 -47.3L27.8 -53.1L25.7 -58.7L23.2 -64.3Z" fill="#3f9d99" opacity=".92"/><path d="M20.5 -29.7a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#b97c52" opacity=".92"/></g><g filter="url(#inkw)"><path d="M4.5 -26L4.6 -22L4.6 -18L4.6 -14L4.6 -10L4.9 -6L5.3 -2L14.8 -2L15.2 -6L15.4 -10L15.4 -14L15.4 -18L15.4 -22L15.5 -26Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.8 -59.7L17.3 -55.1L19.1 -50.3L20.4 -45.4L21.3 -40.5L21.8 -35.3L22.1 -30L29.6 -29.4L30.3 -35.4L30.2 -41.4L29.3 -47.3L27.8 -53.1L25.7 -58.7L23.2 -64.3Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.5 -29.7a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>`; /* until Task 5, a simple default child in the same pen-and-wash style, named "Your avatar" */
+const ICON = {
+  book: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5c3-1.5 6-1.5 8 .5 2-2 5-2 8-.5V19c-3-1.5-6-1.5-8 .5-2-2-5-2-8-.5z"/><path d="M12 6v13.5"/></svg>',
+  shelf: '<svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="20" width="24" height="7" rx="1.5"/><rect x="7" y="13" width="19" height="7" rx="1.5"/><rect x="5" y="6" width="21" height="7" rx="1.5"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'
+};
+const icon = (name) => { const s = el("span", { class: "ic", "aria-hidden": "true" }); s.innerHTML = ICON[name]; return s; };
+
+/* The characters that peek around the question box. They are decoration: aria-hidden, never focusable, never take a tap. Real animals only sniff, twitch an ear, tilt their heads and blink (the owl turns its head); only Pip, the robot and the hero show a question mark, a sparkle or lantern light; everyday objects with eyes may show wonder. */
+const PEEKERS = ["pip", "teacup", "fox", "pencil", "robot", "clock", "owl", "acorn", "hero", "hedgehog", "cloud", "squirrel", "boot"]; /* the mockup's order: the same kind never comes twice in a row */
+const PEEK_GAP = 196; /* between two turns, so the whole round is about 45.6 seconds */
+const PEEK_NARROW_X = { pip: .36, teacup: .5, fox: .2, pencil: .7, robot: .86, clock: .3, owl: .62, acorn: .46, hero: .56, hedgehog: .12, cloud: .78, squirrel: .24, boot: .68 }; /* on a narrow screen every one peeks over the top edge */
+const PEEK_ART = {
+ pip: { side: "T", x: 229, len: 4150,
+  slide: [[0,"translateY(112%)"],[350,"translateY(-6%)"],[500,"translateY(0)"],[3550,"translateY(0)"],[3700,"translateY(-4%)"],[4150,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[2430,"scaleY(.1)",null],[2550,"scale(1)",null],[3270,"scaleY(.1)",null],[3400,"scale(1)",null],[4150,"scale(1)",null]],"eo":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ew":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"lg":[[0,null,"0.25"],[2450,null,"1"],[2950,null,"0.55"],[3300,null,"1"],[3750,null,"0.3"],[4150,null,"0.3"]],"lk":[[0,"translate(0,0)",null],[3000,"translate(2px,4px)",null],[3950,"translate(0,0)",null],[4150,"translate(0,0)",null]],"ll":[[0,"rotate(-10deg)",null],[850,"rotate(16deg)",null],[1100,"rotate(6deg)",null],[1350,"rotate(16deg)",null],[2750,"rotate(-10deg)",null],[4150,"rotate(-10deg)",null]],"lr":[[0,"rotate(10deg)",null],[850,"rotate(-16deg)",null],[1100,"rotate(-6deg)",null],[1350,"rotate(-16deg)",null],[2750,"rotate(10deg)",null],[4150,"rotate(10deg)",null]],"lt":[[0,"translateY(72px)",null],[1850,"translateY(-4px)",null],[2000,"translateY(0)",null],[3950,"translateY(72px)",null],[4150,"translateY(72px)",null]],"mo-o":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"mo-s":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ph":[[0,"rotate(0deg)",null],[800,"rotate(-14deg)",null],[1800,"rotate(9deg)",null],[2700,"rotate(0deg)",null],[4150,"rotate(0deg)",null]],"qm":[[0,"scale(0)","0"],[1150,"scale(1.25)","1"],[1300,"scale(1)","1"],[2200,"scale(0)","0"],[4150,"scale(0)","0"]],"sp":[[0,"scale(0)",null],[3000,"scale(2.2)",null],[3150,"scale(1)",null],[3300,"scale(1.7)",null],[3550,"scale(0)",null],[4150,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="pip-body"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="#d98b25" opacity=".92"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="#f2b049" opacity=".92"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="#d98b25" opacity=".92"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#9a5a10" opacity=".92"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#9a5a10" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -66V-18" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -34q6 5 12 0" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/></g></g><g class="lt"><g class="lg"><circle cx="58" cy="-96" r="46" fill="url(#m-lampg)"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M30.4 -56.3L33.5 -64.4L37.2 -72.2L41.2 -79.7L45.6 -87.1L50.2 -94.4L55 -101.7L49 -106.3L43.2 -99.3L38 -91.9L33.3 -84.2L29.1 -76.2L25.2 -68L21.6 -59.7Z" fill="#e0a041" opacity=".92"/><path d="M46.6 -104a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#f6dfbc" opacity=".92"/></g><g filter="url(#inkw)"><path d="M30.4 -56.3L33.5 -64.4L37.2 -72.2L41.2 -79.7L45.6 -87.1L50.2 -94.4L55 -101.7L49 -106.3L43.2 -99.3L38 -91.9L33.3 -84.2L29.1 -76.2L25.2 -68L21.6 -59.7Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M46.6 -104a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(58 -70)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-7 -36h14a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-1a2 2 0 0 1 2 -2Z" fill="#8c939f" opacity=".92"/><path d="M-10 -31h20l3 24h-26Z" fill="#fff0a8" opacity=".92"/><path d="M-10 -7h20a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-20a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2Z" fill="#8c939f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-7 -36q7 -14 14 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-7 -36h14a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-1a2 2 0 0 1 2 -2Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10 -31h20l3 24h-26Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10 -7h20a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-20a2 2 0 0 1 -2 -2v-3a2 2 0 0 1 2 -2Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -31L0 -7" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-5 -31L-6 -7" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 -31L6 -7" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></g><g class="amb a-glow" style="animation-duration:1.7s"><path d="M0 -9q-6 -8 0 -18q6 10 0 18Z" fill="#ffcf5c" opacity="0.95"/></g></g></g><g class="ph"><g class="ll"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-1 -127Q-24 -140 -30 -164Q-4 -160 -1 -127Z" fill="#79b98a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-1 -127Q-24 -140 -30 -164Q-4 -160 -1 -127Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-1 -127Q-12 -146 -26 -158" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="lr"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M3 -127Q8 -152 34 -158Q29 -133 3 -127Z" fill="#a0d08f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M3 -127Q8 -152 34 -158Q29 -133 3 -127Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 -127Q10 -144 28 -154" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="#c3e4d2" opacity=".92"/><path d="M-25.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#f1a3a6" opacity="0.6"/><path d="M12.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#f1a3a6" opacity="0.6"/></g><g filter="url(#inkw)"><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-27 -108Q-24 -126 0 -128" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"/></g><g class="lk"><g class="bl"><g class="eo"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.8 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-11.7 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/><path d="M8.2 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M11.3 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g><g class="ew"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17.1 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="#ffffff" opacity=".92"/><path d="M-13.8 -99a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M5.9 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="#ffffff" opacity=".92"/><path d="M9.2 -99a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="#3f3c4f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17.1 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.9 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g><g class="mo-s"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-6 -87Q0 -79 6 -87" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="mo-o"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-3.2 -85a3.2 4 0 1 0 6.4 0a3.2 4 0 1 0 -6.4 0Z" fill="#c9626c" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-3.2 -85a3.2 4 0 1 0 6.4 0a3.2 4 0 1 0 -6.4 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g transform="translate(-50 -150)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g><g class="qm"><text x="-58" y="-132" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g></svg>` },
+ teacup: { side: "T", x: 299, len: 3400,
+  slide: [[0,"translateY(112%)"],[400,"translateY(-6%)"],[550,"translateY(0)"],[2800,"translateY(0)"],[2950,"translateY(-4%)"],[3400,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"ph":[[0,"rotate(0deg)",null],[1300,"rotate(5deg)",null],[1500,"rotate(-5deg)",null],[1700,"rotate(5deg)",null],[1900,"rotate(-3deg)",null],[2100,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"qm":[[0,"scale(0)","0"],[1100,"scale(1.25)","1"],[1250,"scale(1)","1"],[2150,"scale(0)","0"],[3400,"scale(0)","0"]],"st":[[0,"translateX(0)",null],[1100,"translateX(3px)",null],[1700,"translateX(-3px)",null],[2300,"translateX(3px)",null],[2900,"translateX(0)",null],[3400,"translateX(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g class="st"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-7 -126q-7 -8 0 -15q7 -8 0 -16M7 -128q-6 -7 0 -13q6 -7 0 -14" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M29 -108Q53 -110 51 -90Q49 -74 27 -78L28 -85Q41 -86 42 -92Q42 -100 29 -101Z" fill="#f4efe6" opacity=".92"/><path d="M-31 -112L-26 -80Q-23 -70 -14 -70L14 -70Q23 -70 26 -80L31 -112Z" fill="#f4efe6" opacity=".92"/><path d="M-31 -112a31 7 0 1 0 62 0a31 7 0 1 0 -62 0Z" fill="#e9e0d0" opacity=".92"/><path d="M-26 -112a26 4.6 0 1 0 52 0a26 4.6 0 1 0 -52 0Z" fill="#b9784a" opacity="0.9"/><path d="M-42 -68a42 6 0 1 0 84 0a42 6 0 1 0 -84 0Z" fill="#d7ccb6" opacity=".92"/></g><g filter="url(#inkw)"><path d="M29 -108Q53 -110 51 -90Q49 -74 27 -78L28 -85Q41 -86 42 -92Q42 -100 29 -101Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-31 -112L-26 -80Q-23 -70 -14 -70L14 -70Q23 -70 26 -80L31 -112Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -102Q0 -94 29 -102" fill="none" stroke="#7fa7d6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-31 -112a31 7 0 1 0 62 0a31 7 0 1 0 -62 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-42 -68a42 6 0 1 0 84 0a42 6 0 1 0 -84 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-19.5 -95a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" fill="#ffffff" opacity=".92"/><path d="M2.5 -95a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-19.5 -95a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 -95a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.4 -93.8a4.4 4.4 0 1 0 8.8 0a4.4 4.4 0 1 0 -8.8 0Z" fill="#3f3c4f" opacity=".92"/><path d="M7.6 -93.8a4.4 4.4 0 1 0 8.8 0a4.4 4.4 0 1 0 -8.8 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-10.1 -95.6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z" fill="#fff" opacity=".92"/><path d="M11.9 -95.6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-19.5 -105.5Q-11 -111.5 -2.5 -106.5" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 -106.5Q11 -111.5 19.5 -105.5" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-20 -84a5 3.4 0 1 0 10 0a5 3.4 0 1 0 -10 0Z" fill="#f1a3a6" opacity="0.55"/><path d="M10 -84a5 3.4 0 1 0 10 0a5 3.4 0 1 0 -10 0Z" fill="#f1a3a6" opacity="0.55"/></g><g filter="url(#inkw)"></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-5 -82q5 4.5 10 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="qm"><text x="-62" y="-132" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g></svg>` },
+ fox: { side: "L", x: 181, y: 67, len: 2550,
+  slide: [[0,"translateY(112%)"],[500,"translateY(-4%)"],[650,"translateY(0)"],[2100,"translateY(0)"],[2250,"translateY(-2%)"],[2550,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[1890,"scaleY(.1)",null],[2000,"scale(1)",null],[2550,"scale(1)",null]],"er":[[0,"rotate(0deg)",null],[1480,"rotate(-14deg)",null],[1600,"rotate(0deg)",null],[1700,"rotate(-10deg)",null],[1800,"rotate(0deg)",null],[2550,"rotate(0deg)",null]],"nz":[[0,"scale(1)",null],[720,"scale(1.12)",null],[790,"scale(1)",null],[920,"scale(1.12)",null],[990,"scale(1)",null],[1120,"scale(1.12)",null],[1190,"scale(1)",null],[1320,"scale(1.12)",null],[1390,"scale(1)",null],[2550,"scale(1)",null]],"ph":[[0,"rotate(0deg)",null],[1100,"rotate(-9deg)",null],[1900,"rotate(5deg)",null],[2150,"rotate(0deg)",null],[2550,"rotate(0deg)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M14 -50Q54 -52 70 -84Q80 -106 66 -120Q54 -112 46 -96Q36 -72 14 -66Z" fill="#d58b4e" opacity="0.92"/><path d="M66 -120Q78 -122 80 -136Q66 -136 56 -122Q54 -112 62 -112Z" fill="#fffaf0" opacity="1"/></g><g filter="url(#inkw)"><path d="M14 -50Q54 -52 70 -84Q80 -106 66 -120Q54 -112 46 -96Q36 -72 14 -66Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M66 -120Q78 -122 80 -136Q66 -136 56 -122Q54 -112 62 -112Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M40 -84q-4 6 -2 12M52 -92q-3 5 -1 10" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-22 -78Q-30 -60 -26 -44L26 -44Q30 -60 22 -78Q0 -66 -22 -78Z" fill="#d58b4e" opacity=".92"/><path d="M-12 -72Q0 -64 12 -72Q10 -52 0 -46Q-10 -52 -12 -72Z" fill="#f4e7d0" opacity="0.9"/></g><g filter="url(#inkw)"><path d="M-22 -78Q-30 -60 -26 -44L26 -44Q30 -60 22 -78Q0 -66 -22 -78Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-30 -108L-34 -148L-8 -121Z" fill="#d58b4e" opacity=".92"/><path d="M-27 -113L-30 -140L-13 -121Z" fill="#3b2d27" opacity="0.8"/></g><g filter="url(#inkw)"><path d="M-30 -108L-34 -148L-8 -121Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="er"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M30 -108L34 -148L8 -121Z" fill="#d58b4e" opacity=".92"/><path d="M27 -113L30 -140L13 -121Z" fill="#3b2d27" opacity="0.8"/></g><g filter="url(#inkw)"><path d="M30 -108L34 -148L8 -121Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M0 -124Q-30 -122 -35 -100Q-33 -88 -18 -80Q-8 -70 0 -70Q8 -70 18 -80Q33 -88 35 -100Q30 -122 0 -124Z" fill="#d58b4e" opacity=".92"/><path d="M-35 -100Q-32 -86 -16 -80Q-8 -72 0 -72L0 -90Q-8 -96 -20 -92Q-30 -92 -35 -100Z" fill="#f4e7d0" opacity="0.95"/><path d="M35 -100Q32 -86 16 -80Q8 -72 0 -72L0 -90Q8 -96 20 -92Q30 -92 35 -100Z" fill="#f4e7d0" opacity="0.95"/></g><g filter="url(#inkw)"><path d="M0 -124Q-30 -122 -35 -100Q-33 -88 -18 -80Q-8 -70 0 -70Q8 -70 18 -80Q33 -88 35 -100Q30 -122 0 -124Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -122Q0 -112 8 -122" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/></g><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-16.4 -102a3.4 4 0 1 0 6.8 0a3.4 4 0 1 0 -6.8 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-13.3 -103.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/><path d="M9.6 -102a3.4 4 0 1 0 6.8 0a3.4 4 0 1 0 -6.8 0Z" fill="#3f3c4f" opacity=".92"/><path d="M12.7 -103.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-19 -106Q-13 -109 -7 -106M7 -106Q13 -109 19 -106" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/></g></g><g class="nz"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-12 -92Q0 -98 12 -92Q8 -76 0 -74Q-8 -76 -12 -92Z" fill="#f4e7d0" opacity=".92"/><path d="M-4.8 -92a4.8 3.4 0 1 0 9.6 0a4.8 3.4 0 1 0 -9.6 0Z" fill="#2b2528" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-12 -92Q0 -98 12 -92Q8 -76 0 -74Q-8 -76 -12 -92Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.8 -92a4.8 3.4 0 1 0 9.6 0a4.8 3.4 0 1 0 -9.6 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -89V-84M0 -84Q-4 -80 -8 -82M0 -84Q4 -80 8 -82" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12 -88l-17 -3M-12 -85l-17 2M12 -88l17 -3M12 -85l17 2" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></g></g></g></svg>` },
+ pencil: { side: "L", x: 181, y: 37, len: 3400,
+  slide: [[0,"translateY(112%)"],[400,"translateY(-6%)"],[550,"translateY(0)"],[2800,"translateY(0)"],[2950,"translateY(-4%)"],[3400,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"ph":[[0,"rotate(0deg)",null],[1150,"rotate(-12deg)",null],[2200,"rotate(8deg)",null],[3100,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"sp":[[0,"scale(0)",null],[2250,"scale(2.2)",null],[2400,"scale(1)",null],[2550,"scale(1.7)",null],[2800,"scale(0)",null],[3400,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-19 -118L0 -166L19 -118Z" fill="#ecc99d" opacity=".92"/><path d="M-5.5 -152L0 -166L5.5 -152Z" fill="#4a4458" opacity=".92"/><path d="M-16 -118h32a3 3 0 0 1 3 3v44a3 3 0 0 1 -3 3h-32a3 3 0 0 1 -3 -3v-44a3 3 0 0 1 3 -3Z" fill="#f2c94c" opacity=".92"/><path d="M-17 -122h34a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-34a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2Z" fill="#c3c8d0" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-19 -118L0 -166L19 -118Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-5.5 -152L0 -166L5.5 -152Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-16 -118h32a3 3 0 0 1 3 3v44a3 3 0 0 1 -3 3h-32a3 3 0 0 1 -3 -3v-44a3 3 0 0 1 3 -3Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-9 -118V-68M9 -118V-68" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/><path d="M-17 -122h34a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-34a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-16.1 -98a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/><path d="M0.9 -98a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-16.1 -98a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.9 -98a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-11.5 -96.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M5.5 -96.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-7.4 -98.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/><path d="M9.6 -98.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-16.1 -107.6Q-8.5 -113.6 -0.9000000000000004 -108.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0.9000000000000004 -108.6Q8.5 -113.6 16.1 -107.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-4.5 -84q4.5 4.05 9 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g transform="translate(34 -150)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+ robot: { side: "R", x: -83, y: 22, len: 4150,
+  slide: [[0,"translateY(112%)"],[350,"translateY(-6%)"],[500,"translateY(0)"],[3550,"translateY(0)"],[3700,"translateY(-4%)"],[4150,"translateY(112%)"]],
+  parts: {"ab":[[0,"scale(1)",".3"],[850,"scale(1.4)","1"],[1250,"scale(1)",".4"],[1650,"scale(1.4)","1"],[2050,"scale(1)",".4"],[2450,"scale(1.5)","1"],[3350,"scale(1.2)","1"],[3850,"scale(1)",".3"],[4150,"scale(1)",".3"]],"bl":[[0,"scale(1)",null],[2430,"scaleY(.1)",null],[2550,"scale(1)",null],[3270,"scaleY(.1)",null],[3400,"scale(1)",null],[4150,"scale(1)",null]],"eo":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ew":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"lk":[[0,"translate(0,0)",null],[2150,"translate(-4px,0)",null],[2550,"translate(4px,0)",null],[2850,"translate(-3px,0)",null],[3100,"translate(2px,4px)",null],[4050,"translate(0,0)",null],[4150,"translate(0,0)",null]],"mo-o":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"mo-s":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ph":[[0,"rotate(0deg)",null],[800,"rotate(-10deg)",null],[1800,"rotate(8deg)",null],[2700,"rotate(0deg)",null],[4150,"rotate(0deg)",null]],"qm":[[0,"scale(0)","0"],[1150,"scale(1.25)","1"],[1300,"scale(1)","1"],[2200,"scale(0)","0"],[4150,"scale(0)","0"]],"sp":[[0,"scale(0)",null],[3000,"scale(2.2)",null],[3150,"scale(1)",null],[3300,"scale(1.7)",null],[3550,"scale(0)",null],[4150,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g transform="translate(0 -8)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17 -66h34a9 9 0 0 1 9 9v28a9 9 0 0 1 -9 9h-34a9 9 0 0 1 -9 -9v-28a9 9 0 0 1 9 -9Z" fill="#a9c4d4" opacity=".92"/><path d="M-10 -56h20a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-20a4 4 0 0 1 -4 -4v-6a4 4 0 0 1 4 -4Z" fill="#e9d28a" opacity=".92"/><path d="M-8.4 -49a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z" fill="#d96a5e" opacity=".92"/><path d="M3.6 -49a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z" fill="#6fbf9a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17 -66h34a9 9 0 0 1 9 9v28a9 9 0 0 1 -9 9h-34a9 9 0 0 1 -9 -9v-28a9 9 0 0 1 9 -9Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-10 -56h20a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-20a4 4 0 0 1 -4 -4v-6a4 4 0 0 1 4 -4Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8.4 -49a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.6 -49a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-16 -32h32" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M0 -121L0 -108" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="ab"><circle cx="0" cy="-124" r="12" fill="#e86e63" opacity=".4"/><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-5 -124a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z" fill="#e86e63" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-5 -124a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-15 -112h30a11 11 0 0 1 11 11v20a11 11 0 0 1 -11 11h-30a11 11 0 0 1 -11 -11v-20a11 11 0 0 1 11 -11Z" fill="#b7cfdc" opacity=".92"/><path d="M-11 -102h22a7 7 0 0 1 7 7v10a7 7 0 0 1 -7 7h-22a7 7 0 0 1 -7 -7v-10a7 7 0 0 1 7 -7Z" fill="#26364a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-15 -112h30a11 11 0 0 1 11 11v20a11 11 0 0 1 -11 11h-30a11 11 0 0 1 -11 -11v-20a11 11 0 0 1 11 -11Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-11 -102h22a7 7 0 0 1 7 7v10a7 7 0 0 1 -7 7h-22a7 7 0 0 1 -7 -7v-10a7 7 0 0 1 7 -7Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="lk"><g class="bl"><g class="eo"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.8 -86a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z" fill="#7ff0d0" opacity=".92"/><path d="M7.2 -86a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z" fill="#7ff0d0" opacity=".92"/></g><g filter="url(#inkw)"></g></g><g class="ew"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-16.3 -86a5.3 5.3 0 1 0 10.6 0a5.3 5.3 0 1 0 -10.6 0Z" fill="#7ff0d0" opacity=".92"/><path d="M5.7 -86a5.3 5.3 0 1 0 10.6 0a5.3 5.3 0 1 0 -10.6 0Z" fill="#7ff0d0" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="mo-s"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-6.6499999999999995 -74q6.6499999999999995 7.6 13.299999999999999 0" fill="none" stroke="#7ff0d0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="mo-o"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-2.8 -72a2.8 3.8 0 1 0 5.7 0a2.8 3.8 0 1 0 -5.7 0Z" fill="#7ff0d0" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="qm"><text x="-58" y="-138" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g><g transform="translate(34 -150)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+ clock: { side: "R", x: -83, y: 47, len: 3400,
+  slide: [[0,"translateY(112%)"],[400,"translateY(-6%)"],[550,"translateY(0)"],[2800,"translateY(0)"],[2950,"translateY(-4%)"],[3400,"translateY(112%)"]],
+  parts: {"bells":[[0,"rotate(0deg)",null],[1000,"rotate(-9deg)",null],[1100,"rotate(9deg)",null],[1200,"rotate(-9deg)",null],[1300,"rotate(9deg)",null],[1400,"rotate(-9deg)",null],[1500,"rotate(9deg)",null],[1600,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"hp":[[0,"translate(0,0)",null],[2250,"translate(0,-9px)",null],[2400,"translate(0,0)",null],[2520,"translate(0,-5px)",null],[2640,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ph":[[0,"rotate(0deg)",null],[1300,"rotate(4deg)",null],[1500,"rotate(-4deg)",null],[1700,"rotate(4deg)",null],[1900,"rotate(-2.4deg)",null],[2100,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"qm":[[0,"scale(0)","0"],[1100,"scale(1.25)","1"],[1250,"scale(1)","1"],[2150,"scale(0)","0"],[3400,"scale(0)","0"]],"ring":[[0,null,"0"],[1000,null,"1"],[1700,null,"0"],[3400,null,"0"]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g class="bells"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-27 -123Q-30 -140 -16 -138Q-8 -137 -8 -128Z" fill="#c3c8d0" opacity=".92"/><path d="M27 -123Q30 -140 16 -138Q8 -137 8 -128Z" fill="#c3c8d0" opacity=".92"/><path d="M-4 -130L4 -130L0 -138Z" fill="#8c939f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-27 -123Q-30 -140 -16 -138Q-8 -137 -8 -128Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 -123Q30 -140 16 -138Q8 -137 8 -128Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4 -130L4 -130L0 -138Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-31 -98a31 31 0 1 0 62 0a31 31 0 1 0 -62 0Z" fill="#d9705f" opacity=".92"/><path d="M-24 -98a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z" fill="#fbf1de" opacity=".92"/><path d="M-2.2 -90a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" fill="#3f3c4f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-22 -72L-30 -64M22 -72L30 -64" fill="none" stroke="#3f3c4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-31 -98a31 31 0 1 0 62 0a31 31 0 1 0 -62 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-24 -98a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -120v4M0 -76v4M-22 -98h4M18 -98h4" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -90L-8 -97" fill="none" stroke="#3f3c4f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -90L9 -96" fill="none" stroke="#3f3c4f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-18 -106a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="#ffffff" opacity=".92"/><path d="M2 -106a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-18 -106a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 -106a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-13.2 -104.8a4.2 4.2 0 1 0 8.3 0a4.2 4.2 0 1 0 -8.3 0Z" fill="#3f3c4f" opacity=".92"/><path d="M6.8 -104.8a4.2 4.2 0 1 0 8.3 0a4.2 4.2 0 1 0 -8.3 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-9 -106.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z" fill="#fff" opacity=".92"/><path d="M11 -106.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-18 -116Q-10 -122 -2 -117" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 -117Q10 -122 18 -116" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g><g class="ring"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-40 -130l-8 -6M-44 -118l-9 -2M40 -130l8 -6M44 -118l9 -2" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></g></g><g class="qm"><text x="-64" y="-128" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g></svg>` },
+ owl: { side: "T", x: 589, len: 2550,
+  slide: [[0,"translateY(112%)"],[500,"translateY(-4%)"],[650,"translateY(0)"],[2100,"translateY(0)"],[2250,"translateY(-2%)"],[2550,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[650,"scaleY(.1)",null],[800,"scale(1)",null],[1700,"scaleY(.1)",null],[1850,"scale(1)",null],[2550,"scale(1)",null]],"fc":[[0,"translate(0,0)",null],[1000,"translate(-5px,0)",null],[1800,"translate(5px,0)",null],[2300,"translate(0,0)",null],[2550,"translate(0,0)",null]],"ph":[[0,"rotate(0deg)",null],[1000,"rotate(-6deg)",null],[1800,"rotate(6deg)",null],[2300,"rotate(0deg)",null],[2550,"rotate(0deg)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-34 -40Q-38 -66 -22 -78Q0 -70 22 -78Q38 -66 34 -40Z" fill="#9a7a58" opacity=".92"/><path d="M-18 -72Q0 -64 18 -72Q20 -52 0 -44Q-20 -52 -18 -72Z" fill="#eadcc2" opacity="0.9"/></g><g filter="url(#inkw)"><path d="M-34 -40Q-38 -66 -22 -78Q0 -70 22 -78Q38 -66 34 -40Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12 -60q4 4 8 0q4 4 8 0q4 4 8 0M-9 -52q4 4 8 0q4 4 8 0" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/><path d="M-26 -78Q-34 -62 -30 -48M26 -78Q34 -62 30 -48" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/></g><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -120L-33 -148L-10 -126Z" fill="#6f5740" opacity=".92"/><path d="M24 -120L33 -148L10 -126Z" fill="#6f5740" opacity=".92"/><path d="M-35 -100a35 30 0 1 0 70 0a35 30 0 1 0 -70 0Z" fill="#9a7a58" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-24 -120L-33 -148L-10 -126Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 -120L33 -148L10 -126Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-35 -100a35 30 0 1 0 70 0a35 30 0 1 0 -70 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="fc"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-30 -100a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z" fill="#e6d4b4" opacity=".92"/><path d="M-2 -100a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z" fill="#e6d4b4" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-30 -100a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-2 -100a16 16 0 1 0 32 0a16 16 0 1 0 -32 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-26 -112Q-14 -118 -2 -108M26 -112Q14 -118 2 -108" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/></g><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-23 -101a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#e9a93a" opacity=".92"/><path d="M5 -101a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#e9a93a" opacity=".92"/><path d="M-18.8 -101a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0Z" fill="#2b2118" opacity=".92"/><path d="M9.2 -101a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0Z" fill="#2b2118" opacity=".92"/><path d="M-17.1 -102.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/><path d="M10.9 -102.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-23 -101a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 -101a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-4.6 -96L4.6 -96L0 -83Z" fill="#c8a04a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-4.6 -96L4.6 -96L0 -83Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>` },
+ acorn: { side: "T", x: 509, len: 3400,
+  slide: [[0,"translateY(112%)"],[400,"translateY(-6%)"],[550,"translateY(0)"],[2800,"translateY(0)"],[2950,"translateY(-4%)"],[3400,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"hp":[[0,"translate(0,0)",null],[2250,"translate(0,-9px)",null],[2400,"translate(0,0)",null],[2520,"translate(0,-5px)",null],[2640,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ph":[[0,"rotate(0deg)",null],[1300,"rotate(8deg)",null],[1500,"rotate(-8deg)",null],[1700,"rotate(8deg)",null],[1900,"rotate(-4.8deg)",null],[2100,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"sp":[[0,"scale(0)",null],[1150,"scale(2.2)",null],[1300,"scale(1)",null],[1450,"scale(1.7)",null],[1700,"scale(0)",null],[3400,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M5 -146Q16 -156 24 -150Q16 -142 5 -146Z" fill="#79b98a" opacity=".92"/><path d="M-26 -106Q-26 -70 0 -66Q26 -70 26 -106Z" fill="#c9a266" opacity=".92"/><path d="M-31 -104Q-33 -134 0 -134Q33 -134 31 -104Q0 -96 -31 -104Z" fill="#8a6a4b" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-2 -132Q-2 -142 5 -148" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 -146Q16 -156 24 -150Q16 -142 5 -146Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-26 -106Q-26 -70 0 -66Q26 -70 26 -106Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-31 -104Q-33 -134 0 -134Q33 -134 31 -104Q0 -96 -31 -104Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-22 -112l3 5M-12 -120l2 6M0 -124l0 6M12 -120l-2 6M22 -112l-3 5M-6 -108l2 5M8 -108l-2 5" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-18 -88a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="#ffffff" opacity=".92"/><path d="M2 -88a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-18 -88a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 -88a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-13.2 -86.8a4.2 4.2 0 1 0 8.3 0a4.2 4.2 0 1 0 -8.3 0Z" fill="#3f3c4f" opacity=".92"/><path d="M6.8 -86.8a4.2 4.2 0 1 0 8.3 0a4.2 4.2 0 1 0 -8.3 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-9 -88.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z" fill="#fff" opacity=".92"/><path d="M11 -88.6a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-18 -98Q-10 -104 -2 -99" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 -99Q10 -104 18 -98" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-19 -77a5 3.4 0 1 0 10 0a5 3.4 0 1 0 -10 0Z" fill="#f1a3a6" opacity="0.55"/><path d="M9 -77a5 3.4 0 1 0 10 0a5 3.4 0 1 0 -10 0Z" fill="#f1a3a6" opacity="0.55"/></g><g filter="url(#inkw)"></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-4.5 -76q4.5 4.05 9 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g transform="translate(-46 -146)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+ hero: { side: "T", x: 419, len: 4150,
+  slide: [[0,"translateY(112%)"],[350,"translateY(-6%)"],[500,"translateY(0)"],[3550,"translateY(0)"],[3700,"translateY(-4%)"],[4150,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[2430,"scaleY(.1)",null],[2550,"scale(1)",null],[3270,"scaleY(.1)",null],[3400,"scale(1)",null],[4150,"scale(1)",null]],"eo":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ew":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"lk":[[0,"translate(0,0)",null],[3000,"translate(2px,4px)",null],[3950,"translate(0,0)",null],[4150,"translate(0,0)",null]],"lt":[[0,"translateY(80)",null],[1950,"translateY(-4px)",null],[2100,"translateY(0)",null],[3950,"translateY(80)",null],[4150,"translateY(80)",null]],"mo-o":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"mo-s":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ph":[[0,"rotate(0deg)",null],[800,"rotate(-12deg)",null],[1800,"rotate(8deg)",null],[2700,"rotate(0deg)",null],[4150,"rotate(0deg)",null]],"qm":[[0,"scale(0)","0"],[1150,"scale(1.25)","1"],[1300,"scale(1)","1"],[2200,"scale(0)","0"],[4150,"scale(0)","0"]],"sp":[[0,"scale(0)",null],[2700,"scale(2.2)",null],[2850,"scale(1)",null],[3000,"scale(1.7)",null],[3250,"scale(0)",null],[4150,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="#3b8789" opacity=".92"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="#3f9d99" opacity=".92"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="#3b8789" opacity=".92"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -66V-18" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -34q6 5 12 0" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/></g><g class="lt"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M29.6 -54.9L35.2 -61.4L41.3 -67.4L47.7 -73.1L54.2 -78.5L61 -83.7L68 -88.8L64 -95.2L56.2 -90.7L48.8 -85.6L41.8 -80L35.1 -74L28.7 -67.7L22.4 -61.1Z" fill="#3f9d99" opacity=".92"/><path d="M60.6 -92a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#b97c52" opacity=".92"/></g><g filter="url(#inkw)"><path d="M29.6 -54.9L35.2 -61.4L41.3 -67.4L47.7 -73.1L54.2 -78.5L61 -83.7L68 -88.8L64 -95.2L56.2 -90.7L48.8 -85.6L41.8 -80L35.1 -74L28.7 -67.7L22.4 -61.1Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M60.6 -92a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(45 -82.5) scale(.95)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17 -44a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z" fill="#dcedf3" opacity="0.8"/></g><g filter="url(#inkw)"><path d="M-17 -44a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-9 -50q4 -8 11 -8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 -32L22 -10" fill="none" stroke="#3f3c4f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 -32L22 -10" fill="none" stroke="#7a5a3c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="#54382e" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="#b97c52" opacity=".92"/><path d="M-25.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/><path d="M12.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/></g><g filter="url(#inkw)"><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="#5a3b2b" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-24 -121q4 -4 8 -1M-6 -128q4 -4 9 0M12 -124q5 -3 8 1" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/></g><g filter="url(#inkw)"><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.3 -100Q0 -102.4 2.3 -100" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20.8 -100L-30 -102M20.8 -100L30 -102" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="lk"><g class="bl"><g class="eo"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.8 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-11.7 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/><path d="M8.2 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M11.3 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g><g class="ew"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17.1 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="#ffffff" opacity=".92"/><path d="M-13.8 -99a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M5.9 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="#ffffff" opacity=".92"/><path d="M9.2 -99a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="#3f3c4f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17.1 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.9 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g><g class="mo-s"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-6 -87Q0 -79 6 -87" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="mo-o"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-3.2 -85a3.2 4 0 1 0 6.4 0a3.2 4 0 1 0 -6.4 0Z" fill="#c9626c" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-3.2 -85a3.2 4 0 1 0 6.4 0a3.2 4 0 1 0 -6.4 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="qm"><text x="-62" y="-134" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g><g transform="translate(46 -128)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+ hedgehog: { side: "R", x: -69, y: 82, len: 2550,
+  slide: [[0,"translateY(112%)"],[500,"translateY(-4%)"],[650,"translateY(0)"],[2100,"translateY(0)"],[2250,"translateY(-2%)"],[2550,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[1990,"scaleY(.1)",null],[2100,"scale(1)",null],[2550,"scale(1)",null]],"nz":[[0,"scale(1)",null],[770,"scale(1.18)",null],[840,"scale(1)",null],[950,"scale(1.18)",null],[1020,"scale(1)",null],[1130,"scale(1.18)",null],[1200,"scale(1)",null],[1310,"scale(1.18)",null],[1380,"scale(1)",null],[1490,"scale(1.18)",null],[1560,"scale(1)",null],[2550,"scale(1)",null]],"ph":[[0,"rotate(0deg)",null],[1200,"rotate(8deg)",null],[1700,"rotate(-6deg)",null],[2100,"rotate(0deg)",null],[2550,"rotate(0deg)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g transform="translate(0 -67) scale(1.3) translate(0 67)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-38 -66Q-48 -118 0 -130Q48 -118 38 -66Z" fill="#86735c" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-38 -66Q-48 -118 0 -130Q48 -118 38 -66Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-28.8 -95.4L-42.3 -98.7M-27.6 -99.3L-40.5 -104.0M-26.0 -103.0L-38.1 -109.0M-24.0 -106.5L-35.1 -113.7M-21.6 -109.6L-31.7 -118.0M-18.9 -112.4L-27.7 -121.7M-15.9 -114.8L-23.3 -125.0M-12.7 -116.8L-18.6 -127.7M-9.3 -118.3L-13.6 -129.7M-5.7 -119.4L-8.4 -131.2M-2.1 -119.9L-3.1 -131.9M1.6 -120.0L2.3 -131.9M5.2 -119.5L7.6 -131.3M8.8 -118.5L12.9 -130.0M12.2 -117.1L17.9 -128.0M15.5 -115.1L22.7 -125.4M18.5 -112.8L27.1 -122.2M21.2 -110.0L31.1 -118.5M23.6 -106.9L34.7 -114.3M25.7 -103.5L37.7 -109.7M27.4 -99.8L40.2 -104.7M28.7 -95.9L42.1 -99.4" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/><path d="M-30 -100Q-24 -118 0 -122" fill="none" stroke="#c4b496" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/></g><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-26.4 -99a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0Z" fill="#c9a98a" opacity=".92"/><path d="M13.6 -99a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0Z" fill="#c9a98a" opacity=".92"/><path d="M-21 -77Q-23 -100 -8 -105Q0 -107 8 -105Q23 -100 21 -77Q10 -67 0 -67Q-10 -67 -21 -77Z" fill="#e8d6b8" opacity=".92"/><path d="M-20 -97Q0 -106 20 -97Q10 -104 0 -105Q-10 -104 -20 -97Z" fill="#86735c" opacity="0.5"/></g><g filter="url(#inkw)"><path d="M-26.4 -99a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 -99a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -77Q-23 -100 -8 -105Q0 -107 8 -105Q23 -100 21 -77Q10 -67 0 -67Q-10 -67 -21 -77Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-11.4 -93a2.9 3.1 0 1 0 5.8 0a2.9 3.1 0 1 0 -5.8 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-8.7 -94a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="#fff" opacity=".92"/><path d="M5.6 -93a2.9 3.1 0 1 0 5.8 0a2.9 3.1 0 1 0 -5.8 0Z" fill="#3f3c4f" opacity=".92"/><path d="M8.3 -94a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g><g class="nz"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-9.5 -81a9.5 7 0 1 0 19 0a9.5 7 0 1 0 -19 0Z" fill="#f3e6cc" opacity=".92"/><path d="M-4.6 -78a4.6 3.6 0 1 0 9.2 0a4.6 3.6 0 1 0 -9.2 0Z" fill="#2b2528" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-9.5 -81a9.5 7 0 1 0 19 0a9.5 7 0 1 0 -19 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.6 -78a4.6 3.6 0 1 0 9.2 0a4.6 3.6 0 1 0 -9.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -75V-72M0 -72Q-3 -70 -6 -71M0 -72Q3 -70 6 -71" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-9 -82l-14 -3M-9 -79l-14 2M9 -82l14 -3M9 -79l14 2" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></g></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-21 -67a7 4.4 0 1 0 14 0a7 4.4 0 1 0 -14 0Z" fill="#d9bf9c" opacity=".92"/><path d="M7 -67a7 4.4 0 1 0 14 0a7 4.4 0 1 0 -14 0Z" fill="#d9bf9c" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-21 -67a7 4.4 0 1 0 14 0a7 4.4 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 -67a7 4.4 0 1 0 14 0a7 4.4 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg>` },
+ cloud: { side: "R", x: -60, y: -8, len: 3400,
+  slide: [[0,"translateY(112%)"],[400,"translateY(-6%)"],[550,"translateY(0)"],[2800,"translateY(0)"],[2950,"translateY(-4%)"],[3400,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"ph":[[0,"translate(0,0)",null],[1200,"translate(-7px,0)",null],[2200,"translate(7px,0)",null],[2900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"sp":[[0,"scale(0)",null],[2350,"scale(2.2)",null],[2500,"scale(1)",null],[2650,"scale(1.7)",null],[2900,"scale(0)",null],[3400,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-40 -92a18 18 0 1 0 36 0a18 18 0 1 0 -36 0Z" fill="#eaf3fa" opacity=".92"/><path d="M-25 -106a25 25 0 1 0 50 0a25 25 0 1 0 -50 0Z" fill="#f3f8fc" opacity=".92"/><path d="M4 -94a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z" fill="#eaf3fa" opacity=".92"/><path d="M-42 -86a42 17 0 1 0 84 0a42 17 0 1 0 -84 0Z" fill="#e2edf6" opacity=".92"/><path d="M-18 -80a26 8 0 1 0 52 0a26 8 0 1 0 -52 0Z" fill="#c9dcec" opacity="0.6"/></g><g filter="url(#inkw)"><path d="M-40 -92a18 18 0 1 0 36 0a18 18 0 1 0 -36 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-25 -106a25 25 0 1 0 50 0a25 25 0 1 0 -50 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 -94a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-42 -86a42 17 0 1 0 84 0a42 17 0 1 0 -84 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-21 -96a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#ffffff" opacity=".92"/><path d="M3 -96a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-21 -96a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 -96a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-15.7 -94.8a4.7 4.7 0 1 0 9.4 0a4.7 4.7 0 1 0 -9.4 0Z" fill="#3f3c4f" opacity=".92"/><path d="M8.3 -94.8a4.7 4.7 0 1 0 9.4 0a4.7 4.7 0 1 0 -9.4 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-11.2 -96.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z" fill="#fff" opacity=".92"/><path d="M12.8 -96.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-21 -107Q-12 -113 -3 -108" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 -108Q12 -113 21 -107" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-21 -85a5 3.4 0 1 0 10 0a5 3.4 0 1 0 -10 0Z" fill="#f1a3a6" opacity="0.55"/><path d="M11 -85a5 3.4 0 1 0 10 0a5 3.4 0 1 0 -10 0Z" fill="#f1a3a6" opacity="0.55"/></g><g filter="url(#inkw)"></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-3.4 -82a3.4 4 0 1 0 6.8 0a3.4 4 0 1 0 -6.8 0Z" fill="#c9626c" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-3.4 -82a3.4 4 0 1 0 6.8 0a3.4 4 0 1 0 -6.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g transform="translate(-44 -140)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+ squirrel: { side: "L", x: 181, y: 10, len: 2550,
+  slide: [[0,"translateY(112%)"],[500,"translateY(-4%)"],[650,"translateY(0)"],[2100,"translateY(0)"],[2250,"translateY(-2%)"],[2550,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[1090,"scaleY(.1)",null],[1200,"scale(1)",null],[2090,"scaleY(.1)",null],[2200,"scale(1)",null],[2550,"scale(1)",null]],"er":[[0,"rotate(0deg)",null],[1280,"rotate(12deg)",null],[1400,"rotate(0deg)",null],[2550,"rotate(0deg)",null]],"nz":[[0,"scale(1)",null],[770,"scale(1.14)",null],[840,"scale(1)",null],[920,"scale(1.14)",null],[990,"scale(1)",null],[1070,"scale(1.14)",null],[1140,"scale(1)",null],[2550,"scale(1)",null]],"ph":[[0,"rotate(0deg)",null],[1600,"rotate(8deg)",null],[2000,"rotate(0deg)",null],[2550,"rotate(0deg)",null]],"tl":[[0,"rotate(0deg)",null],[1100,"rotate(10deg)",null],[1400,"rotate(-8deg)",null],[1700,"rotate(6deg)",null],[2000,"rotate(0deg)",null],[2550,"rotate(0deg)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="tl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M16 -58Q44 -62 56 -84Q70 -110 56 -134Q46 -152 26 -150Q8 -148 12 -134Q16 -126 28 -126Q40 -120 36 -104Q32 -88 12 -80Z" fill="#a39080" opacity="0.92"/><path d="M26 -150Q38 -148 46 -138Q40 -136 36 -126Q28 -126 22 -132Q12 -134 14 -140Q18 -148 26 -150Z" fill="#ddd0bc" opacity="0.9"/></g><g filter="url(#inkw)"><path d="M16 -58Q44 -62 56 -84Q70 -110 56 -134Q46 -152 26 -150Q8 -148 12 -134Q16 -126 28 -126Q40 -120 36 -104Q32 -88 12 -80Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M52 -130q-9 4 -7 14M57 -108q-12 4 -9 16M48 -86q-9 3 -9 12M30 -142q-6 2 -6 8M44 -146q-5 5 -2 10" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/><path d="M58 -96q6 2 8 -6M60 -118q7 0 6 -9M46 -150q8 -2 12 6" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -44Q-30 -68 -14 -80Q0 -72 14 -80Q30 -68 24 -44Z" fill="#8f7c6b" opacity="0.92"/><path d="M-11 -62a11 16 0 1 0 22 0a11 16 0 1 0 -22 0Z" fill="#f1e8d8" opacity="0.92"/></g><g filter="url(#inkw)"><path d="M-24 -44Q-30 -68 -14 -80Q0 -72 14 -80Q30 -68 24 -44Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-7.5 -60a7.5 9.5 0 1 0 15.0 0a7.5 9.5 0 1 0 -15.0 0Z" fill="#caa062" opacity="0.98"/><path d="M-9.5 -64Q-9 -72 0 -73Q9 -72 9.5 -64Q0 -61 -9.5 -64Z" fill="#7a5a3a" opacity="0.98"/><path d="M3 -54Q6 -52 8 -56Q5 -57 3 -54Z" fill="#e5cfa0" opacity="0.9"/></g><g filter="url(#inkw)"><path d="M-7.5 -60a7.5 9.5 0 1 0 15.0 0a7.5 9.5 0 1 0 -15.0 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-9.5 -64Q-9 -72 0 -73Q9 -72 9.5 -64Q0 -61 -9.5 -64Z" fill="none" stroke="#3f3c4f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-3 -69l1 2M2 -70l1 2M5 -67l1 2" fill="none" stroke="#3f3c4f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/></g><g class="ph"><g class="er0"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-20 -112Q-26 -124 -20 -132L-19 -143L-12 -131Q-6 -124 -8 -114Z" fill="#6f5e50" opacity="0.92"/><path d="M-17 -116Q-19 -124 -16 -129Q-12 -124 -12 -116Z" fill="#e8b890" opacity="0.8"/></g><g filter="url(#inkw)"><path d="M-20 -112Q-26 -124 -20 -132L-19 -143L-12 -131Q-6 -124 -8 -114Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-19 -143Q-17 -137 -16 -132" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/></g></g><g class="er"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M20 -112Q26 -124 20 -132L19 -143L12 -131Q6 -124 8 -114Z" fill="#6f5e50" opacity="0.92"/><path d="M17 -116Q19 -124 16 -129Q12 -124 12 -116Z" fill="#e8b890" opacity="0.8"/></g><g filter="url(#inkw)"><path d="M20 -112Q26 -124 20 -132L19 -143L12 -131Q6 -124 8 -114Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M19 -143Q17 -137 16 -132" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-25 -98a25 22 0 1 0 50 0a25 22 0 1 0 -50 0Z" fill="#8f7c6b" opacity="0.92"/><path d="M-22 -92Q-12 -78 0 -82Q12 -78 22 -92Q18 -80 0 -76Q-18 -80 -22 -92Z" fill="#f1e8d8" opacity="0.95"/><path d="M-9.5 -88a9.5 7 0 1 0 19.0 0a9.5 7 0 1 0 -19.0 0Z" fill="#f1e8d8" opacity="0.95"/></g><g filter="url(#inkw)"><path d="M-25 -98a25 22 0 1 0 50 0a25 22 0 1 0 -50 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-9.5 -88a9.5 7 0 1 0 19.0 0a9.5 7 0 1 0 -19.0 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1"/></g><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.6 -102a4.6 5.2 0 1 0 9.2 0a4.6 5.2 0 1 0 -9.2 0Z" fill="#3f3c4f" opacity="0.95"/><path d="M-10.1 -104a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0Z" fill="#fff" opacity="0.95"/><path d="M5.4 -102a4.6 5.2 0 1 0 9.2 0a4.6 5.2 0 1 0 -9.2 0Z" fill="#3f3c4f" opacity="0.95"/><path d="M9.9 -104a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0Z" fill="#fff" opacity="0.95"/></g><g filter="url(#inkw)"><path d="M-18 -110Q-11 -114 -5 -110M5 -110Q11 -114 18 -110" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/></g></g><g class="nz"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-3.4 -91a3.4 2.6 0 1 0 6.8 0a3.4 2.6 0 1 0 -6.8 0Z" fill="#5b3b3b" opacity="0.95"/><path d="M-2.4 -85L-2.4 -80.5L0 -80.5L0 -85Z" fill="#fffaf0" opacity="0.98"/><path d="M0 -85L0 -80.5L2.4 -80.5L2.4 -85Z" fill="#fffaf0" opacity="0.98"/></g><g filter="url(#inkw)"><path d="M-3.4 -91a3.4 2.6 0 1 0 6.8 0a3.4 2.6 0 1 0 -6.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M0 -88.5V-85M0 -85Q-3 -82.5 -6 -84M0 -85Q3 -82.5 6 -84" fill="none" stroke="#3f3c4f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/><path d="M-2.4 -85L-2.4 -80.5L0 -80.5L0 -85Z" fill="none" stroke="#3f3c4f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M0 -85L0 -80.5L2.4 -80.5L2.4 -85Z" fill="none" stroke="#3f3c4f" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M-9 -91l-17 -3M-9 -88l-17 2M9 -91l17 -3M9 -88l17 2" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/></g></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-15.8 -61a5.8 4.4 0 1 0 11.6 0a5.8 4.4 0 1 0 -11.6 0Z" fill="#6f5e50" opacity="0.92"/><path d="M4.2 -61a5.8 4.4 0 1 0 11.6 0a5.8 4.4 0 1 0 -11.6 0Z" fill="#6f5e50" opacity="0.92"/></g><g filter="url(#inkw)"><path d="M-15.8 -61a5.8 4.4 0 1 0 11.6 0a5.8 4.4 0 1 0 -11.6 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/><path d="M4.2 -61a5.8 4.4 0 1 0 11.6 0a5.8 4.4 0 1 0 -11.6 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/></g></svg>` },
+ boot: { side: "L", x: 181, y: 92, len: 3400,
+  slide: [[0,"translateY(112%)"],[400,"translateY(-6%)"],[550,"translateY(0)"],[2800,"translateY(0)"],[2950,"translateY(-4%)"],[3400,"translateY(112%)"]],
+  parts: {"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"hp":[[0,"translate(0,0)",null],[2250,"translate(0,-9px)",null],[2400,"translate(0,0)",null],[2520,"translate(0,-5px)",null],[2640,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ph":[[0,"rotate(0deg)",null],[1300,"rotate(6deg)",null],[1500,"rotate(-6deg)",null],[1700,"rotate(6deg)",null],[1900,"rotate(-3.5999999999999996deg)",null],[2100,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"qm":[[0,"scale(0)","0"],[1100,"scale(1.25)","1"],[1250,"scale(1)","1"],[2150,"scale(0)","0"],[3400,"scale(0)","0"]],"sp":[[0,"scale(0)",null],[2650,"scale(2.2)",null],[2800,"scale(1)",null],[2950,"scale(1.7)",null],[3200,"scale(0)",null],[3400,"scale(0)",null]]},
+  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17 -150L17 -150L19 -102Q42 -98 44 -82Q46 -68 22 -68L-19 -68Q-24 -104 -17 -150Z" fill="#6fae5c" opacity=".92"/><path d="M-21 -150h42v9h-42z" fill="#5a9a4a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17 -150L17 -150L19 -102Q42 -98 44 -82Q46 -68 22 -68L-19 -68Q-24 -104 -17 -150Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -150h42v9h-42z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-19 -74L22 -74" fill="none" stroke="#e8d6b8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12 -140Q-14 -120 -12 -100" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-16.6 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/><path d="M1.4 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-16.6 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-12 -122.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M6 -122.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-7.9 -124.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/><path d="M10.1 -124.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-16.6 -133.6Q-9 -139.6 -1.4000000000000004 -134.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4000000000000004 -134.6Q9 -139.6 16.6 -133.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-4.5 -110q4.5 4.05 9 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="qm"><text x="-62" y="-138" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g><g transform="translate(36 -160)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+};
+const PK = { zone: null, layer: null, t: null, rz: null, idx: 0, focus: false, anims: [] };
+if (location.hash === "#test") window.__peek = { order: PEEKERS.slice(), log: [] }; /* for tests only */
+const peekK = () => (location.hash === "#test" ? 0.04 : 1); /* the test runs a whole round in two seconds */
+const peekWide = () => window.innerWidth >= 1060; /* room at the sides of the box for the characters that peek from there */
+const peekMode = () => (NOMOTION() ? "still" : peekWide() ? "sides" : "top");
+function peekBuild(layer, mode) {
+  layer.replaceChildren(); layer.dataset.mode = mode; layer.classList.toggle("still", mode === "still");
+  for (const kind of mode === "still" ? ["pip"] : PEEKERS) {
+    const a = PEEK_ART[kind], side = mode === "sides" ? a.side : "T";
+    const clip = el("div", { class: "clip" + side });
+    if (side === "T") clip.style.left = mode === "sides" ? `${a.x}px` : `calc(${PEEK_NARROW_X[kind] * 100}% - 101px)`;
+    const pk = el("div", { class: `pk pk${side} pk-${kind}`, "data-peeker": kind });
+    if (side !== "T") pk.style.cssText = `left:${a.x}px;top:${a.y}px`;
+    const slide = el("div", { class: "slide" }); slide.innerHTML = a.svg;
+    pk.append(slide); clip.append(pk); layer.append(clip);
+  }
+}
+function peekCancel() { for (const a of PK.anims) { try { a.cancel(); } catch {} } PK.anims = []; }
+function peekStop() { clearTimeout(PK.t); clearTimeout(PK.rz); peekCancel(); PK.zone = null; PK.layer = null; }
+function peekPlay(kind) {
+  const node = $(`[data-peeker="${kind}"]`, PK.layer), d = PEEK_ART[kind]; if (!node || !d) return;
+  peekCancel(); if (window.__peek) window.__peek.log.push(kind);
+  const ms = d.len * peekK();
+  const run = (n, rows) => { if (!n || rows.length < 2) return; const frames = rows.map(([t, tr, op]) => { const f = { offset: Math.min(1, t / d.len), easing: "ease-in-out" }; if (tr != null) f.transform = tr; if (op != null) f.opacity = op; return f; }); try { PK.anims.push(n.animate(frames, { duration: ms, fill: "forwards" })); } catch {} };
+  run($(".slide", node), d.slide.map(([t, tr]) => [t, tr, null]));
+  for (const [part, rows] of Object.entries(d.parts)) for (const n of $$("." + part, node)) run(n, rows);
+}
+function peekNext() {
+  if (!PK.layer || !PK.layer.isConnected || PK.focus) return;
+  const kind = PEEKERS[PK.idx % PEEKERS.length]; PK.idx++;
+  peekPlay(kind);
+  PK.t = setTimeout(peekNext, (PEEK_ART[kind].len + PEEK_GAP) * peekK());
+}
+function peekStart(zone, resume = false) { /* the box is on the screen: the characters begin taking turns (a still Pip with reduced motion). Drawn again for the same visit: they go on from where they were, so no kind comes twice in a row. */
+  peekStop();
+  const layer = $("#peekLayer", zone); if (!layer) return;
+  PK.zone = zone; PK.layer = layer; PK.idx = resume ? PK.idx : 0; PK.focus = false;
+  const mode = peekMode(); peekBuild(layer, mode);
+  if (mode !== "still") PK.t = setTimeout(peekNext, 300 * peekK());
+}
+function peekFocus(on) { /* the cursor is in the box: only Pip leans in, and stays */
+  if (!PK.layer || PK.layer.dataset.mode === "still" || PK.focus === on) return;
+  PK.focus = on; clearTimeout(PK.t); peekCancel();
+  for (const n of $$(".pk", PK.layer)) n.classList.toggle("pk-gone", on && !n.classList.contains("pk-pip"));
+  $(".pk-pip", PK.layer)?.classList.toggle("pk-focus", on);
+  if (!on) { PK.idx = 1; PK.t = setTimeout(peekNext, 700 * peekK()); } /* the next turn is never Pip's again at once */
+}
+const peekResize = () => { if (!PK.zone || !PK.zone.isConnected) return; clearTimeout(PK.rz); PK.rz = setTimeout(() => { if (PK.layer && PK.layer.dataset.mode !== peekMode()) peekStart(PK.zone); }, 150); };
+window.addEventListener("resize", peekResize);
+try { REDUCED.addEventListener("change", peekResize); } catch {}
+
+function homeSnapshot() { /* what the child had typed or was told, kept when Home is drawn again because something became known */
+  const q = $("#q"); if (!q || !$("#home")) return null;
+  return { focus: document.activeElement === q, a: q.selectionStart, b: q.selectionEnd, status: $("#askStatus")?.textContent || "" };
+}
+function renderAsk(prefill, opt = {}) {
+  const keep = opt.keep ? homeSnapshot() : null;
   setStep("ask");
   askRole = Store.role;
   if (!Tablet.get() || Store.role === "unset") { renderUnset(); return; } /* a missing or invalid wonder-tablet is known at once: never a question box, not even in the first moments */
   if (Store.role === "unreachable") { renderUnreachable(); return; }
-  const ta = el("textarea", { id: "q", rows: "2", maxlength: "500", placeholder: "I wonder…", "aria-label": "Your question" });
+  renderHome(prefill, keep);
+}
+function renderHome(prefill, keep) {
+  const child = Store.role === "child" ? School.child() : null, teacher = Store.role === "teacher";
+  document.body.dataset.home = "1"; panel.classList.add("homepanel");
+  const ta = el("textarea", { id: "q", rows: "2", maxlength: "500", placeholder: "Type here, or tap the microphone" });
   ta.value = prefill ?? state.question;
   const status = el("p", { class: "status", id: "askStatus" });
-  const go = el("button", { class: "btn", type: "button", id: "goBtn", text: "Write my book", disabled: isSending(ta.value), onclick: () => start(ta.value.trim(), status) }); /* off while this question is still on its way to a teacher */
+  const go = el("button", { class: "btn bigbtn", type: "button", id: "goBtn", text: "Make my book", disabled: isSending(ta.value), onclick: () => start(ta.value.trim(), status) }); /* off while this question is still on its way to a teacher */
   ta.addEventListener("input", () => { go.disabled = isSending(ta.value); });
-  const ageSeg = el("div", { class: "seg", role: "group", "aria-label": "Age" }, AGE_BANDS.map((a) =>
-    el("button", { type: "button", "aria-pressed": String(state.age === a), text: a, onclick: (e) => { state.age = a; ageSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } })));
-  const ideas = ["Why do cats purr?", "Where does the wind come from?", "Why is the sea salty?", "How do bees know where flowers are?"];
-  const shelfBox = el("div", { class: "shelf", id: "shelfBox" });
-  const shelfNote = el("p", { class: "savednote", id: "shelfNote", "aria-live": "polite" });
-  setPanel(
-    el("div", { class: "eyebrow", text: "Wonder time" }),
-    Store.role === "child" && School.child() ? helloLine(School.child().name) : null,
-    el("h1", { text: "What are you wondering about?" }),
-    el("p", { class: "lead", text: "Ask anything. Pip will write you a picture book that answers it, with a story, three lessons and pictures that move." }),
-    el("div", { class: "ask-box" }, ta, micBtn(ta)),
-    el("div", { class: "row" }, el("span", { class: "label", text: "Age" }), ageSeg),
-    el("div", { class: "chips" },
-      el("button", { class: "chip home", type: "button", text: "Why do onions make you cry?", onclick: (e) => { ta.value = e.currentTarget.textContent; ta.focus(); } }),
-      ideas.map((q) => el("button", { class: "chip", type: "button", text: q, onclick: () => { ta.value = q; ta.focus(); } }))),
-    el("div", { class: "row" }, go),
-    status,
-    el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "noticeLink", text: "How Wonder Companion looks after your child’s words", onclick: renderNotice })),
-    sampleFn ? null : el("p", { class: "label", text: "Writing a new book needs this page open in Claude. You can still read the sample book below." }),
-    el("section", { "aria-labelledby": "shelfh", class: "shelfsec" },
-      el("div", { class: "shelf-head" }, el("h2", { id: "shelfh", text: "My bookshelf" }), shelfNote),
-      shelfBox,
-      Store.role === "child" ? familyArea() : null)
-  );
-  refreshShelf(); renderBanners(); Store.refreshFlags(); Store.refreshReviews(); /* both are read at most every 20 seconds */
+  ta.addEventListener("focus", () => peekFocus(true)); ta.addEventListener("blur", () => peekFocus(false));
+  const fig = el("div", { class: "avatarfig", id: "avatarFig" }); fig.innerHTML = AVATAR_SVG;
+  const lib = el("button", { class: "libbtn", type: "button", id: "libBtn", onclick: () => renderLibrary() }, icon("shelf"), el("span", { id: "libLabel", text: "My library" }));
+  const tell = el("button", { class: "quiet", type: "button", id: "tellHome", onclick: (e) => showTell(true, e.currentTarget) }, icon("heart"), el("span", { text: "Tell a grown-up" }));
+  const layer = el("div", { class: "peeklayer", id: "peekLayer", "aria-hidden": "true" });
+  const zone = el("div", { class: "peekzone", id: "peekZone" }, layer,
+    el("div", { class: "homebox", id: "homeBox" }, el("label", { for: "q", id: "qLabel", text: "What are you curious about today?" }), ta, micBtn(ta)));
+  setPanel(el("div", { class: "home", id: "home" }, el("h1", { class: "vh", text: "Wonder time" }),
+    el("div", { class: "homehead" },
+      el("div", { class: "who" }, fig, el("div", { class: "whotext" },
+        child ? helloLine(child.name) : el("p", { class: "hello", id: teacher ? "helloPlain" : "helloWait", text: "Hello" }),
+        el("button", { class: "ghostbtn", type: "button", id: "changeMe", onclick: () => openAvatarMaker() }, icon("pencil"), el("span", { text: "Change me" })))),
+      tell),
+    el("div", { class: "homestage" }, zone),
+    el("div", { class: "homego" }, go, lib, status),
+    teacher ? el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "toInbox", text: "Back to the inbox", onclick: () => renderTeacher() })) : null));
+  homeBadge();
+  refreshGo();
+  Store.refreshFlags(); Store.refreshReviews(); renderBanners(); /* both are read at most every 20 seconds */
+  peekStart(zone, !!keep);
+  if (keep) { /* the role became known: the child's words, where the cursor was and what they were told stay */
+    if (keep.status) status.textContent = keep.status;
+    if (keep.focus) { try { ta.focus({ preventScroll: true }); ta.setSelectionRange(keep.a, keep.b); } catch {} }
+  }
+}
+function homeBadge() { /* "2 new" on the library button when teachers have passed books the child has not opened */
+  const b = $("#libBtn"); if (!b) return;
+  const n = newCount(); let badge = $("#newBadge");
+  if (!n) { badge?.remove(); b.removeAttribute("aria-describedby"); return; }
+  if (!badge) { badge = el("span", { class: "newbadge", id: "newBadge" }); b.append(" ", badge); }
+  badge.textContent = `${n} new`; b.setAttribute("aria-describedby", "newBadge");
 }
 Store.listeners.add(() => {
+  if (state.step === "library") { refreshShelf(); return; }
   if (state.step !== "ask") return;
-  if (askRole !== Store.role && ($("#q") || $("#setUpH") || $("#offlineH"))) renderAsk($("#q") ? $("#q").value : undefined);
+  if (askRole !== Store.role && ($("#q") || $("#setUpH") || $("#offlineH"))) renderAsk($("#q") ? $("#q").value : undefined, { keep: true }); /* who the tablet belongs to became known: draw the screen again, keeping what was typed, where the cursor was and what the child was told */
   else if ($("#setUpH") && unsetSigNow !== unsetSig()) renderAsk(); /* the class list arrived (or could not be read) */
-  else refreshShelf();
-}); /* who the tablet belongs to became known: draw the screen again, keeping what was typed */
-/* capabilities arrive after the first paint: draw the Ask screen again, keeping what was typed */
-capsReady.then(() => { if (state.step === "ask" && $("#q")) renderAsk($("#q").value); });
+  else if ($("#shelfBox")) refreshShelf();
+  else if ($("#libBtn")) homeBadge();
+});
+/* capabilities arrive after the first paint: draw Home again, keeping what was typed */
+capsReady.then(() => { if (state.step === "ask" && $("#q")) renderAsk($("#q").value, { keep: true }); });
+/* ---------- the library: one shelf for each subject that has books, all the same size ---------- */
 function refreshShelf() {
-  const box = $("#shelfBox"), note = $("#shelfNote"); if (!box) return;
-  const entries = Store.shelf();
-  box.replaceChildren(...entries.map(shelfCard), ...[...Store.reviews.values()].map(reviewCard).filter(Boolean), ...[...Store.flags.values()].map(heldCard).filter(Boolean));
-  if (note) note.textContent = Store.loading ? "Loading your saved books…" : Store.note || "";
+  const note = $("#shelfNote"); if (note) note.textContent = Store.loading ? "Loading your saved books…" : Store.note || "";
+  const lib = $("#libBody");
+  if (lib) { drawLibrary(lib); return; }
+  const box = $("#shelfBox"); if (!box) return; /* a tablet nobody has set up: the sample book only */
+  box.replaceChildren(...Store.shelf().map(shelfCard));
 }
+let pendingCover = null;
+const pendingCoverHtml = () => (pendingCover ??= sceneSvg({ setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "centre", pose: "stand", holding: null }], props: [], labels: [], action: null }, { mood: "calm", lite: true, noLabels: true }).html);
 function shelfCard(e) {
   const b = e.book, st = e.state || {}, last = b.pages.length - 1, page = clamp(st.lastPage || 0, 0, last);
   const cover = el("div", { class: "cover" }); cover.innerHTML = thumbHtml(b, b.pages[0]);
+  if (isNew(e)) cover.append(el("span", { class: "newtag", text: "New!" }));
   const meta = el("p", { class: "meta", text: [page > 0 ? `Page ${page} of ${last}` : "Not started", st.reads ? `read ${plural(st.reads, "time")}` : null].filter(Boolean).join(" · ") });
   const row = el("div", { class: "row" });
-  const card = el("article", { class: "book-card", "data-book-id": e.id }, cover, e.sample ? el("span", { class: "tag", text: "Sample book" }) : null, el("h3", { text: b.title }), el("p", { class: "q", text: st.fromTeacher ? "" : scrub(b.question || st.question || "").text }), meta, row);
+  const card = el("article", { class: "book-card", "data-book-id": e.id }, cover, e.sample ? el("span", { class: "tag", text: "Sample book" }) : null, el("h3", { text: b.title }), meta, row);
   const drawRow = () => {
     row.replaceChildren(...[
       el("button", { class: "btn small", type: "button", "data-act": "open", "aria-label": `Open ${b.title}`, text: page > 0 && page < last ? "Keep reading" : "Open", onclick: () => openBook(e.id) }),
@@ -2818,6 +3105,34 @@ function shelfCard(e) {
   };
   drawRow();
   return card;
+}
+function drawLibrary(body) {
+  const by = new Map(), withTeacher = [];
+  const put = (subject, node) => { if (!by.has(subject)) by.set(subject, []); by.get(subject).push(node); };
+  for (const e of Store.shelf()) put(subjectOf(e.book), shelfCard(e));
+  for (const r of Store.reviews.values()) { const c = reviewCard(r); if (!c) continue; if (r.kind !== "question" && (r.status === "pending" || r.status === "approved")) put(r.subject || "other", c); else withTeacher.push(c); }
+  for (const f of Store.flags.values()) { const c = heldCard(f); if (c) withTeacher.push(c); }
+  const shelf = (id, name, nodes, isBooks) => el("section", { class: "subshelf", "data-subject": id, "aria-labelledby": "sh-" + id },
+    el("div", { class: "shelfhead" }, el("h3", { id: "sh-" + id, text: name }), isBooks ? el("span", { class: "count", text: plural(nodes.length, "book") }) : null),
+    el("div", { class: "shelfbooks" }, nodes), el("div", { class: "plank", "aria-hidden": "true" }));
+  const shelves = SUBJECTS.filter((x) => by.has(x.id)).map((x) => shelf(x.id, x.name, by.get(x.id), true));
+  if (withTeacher.length) shelves.push(shelf("teacher", "With your teacher", withTeacher, false));
+  body.replaceChildren(
+    el("section", { class: "mytopics", "aria-labelledby": "topicsH" },
+      el("div", { class: "sechead" }, el("h2", { id: "topicsH", text: "My topics" }), el("button", { class: "btn small", type: "button", id: "startTopic", onclick: () => startTopicUI() }, icon("plus"), el("span", { text: "Start a topic" }))),
+      el("p", { class: "label", text: "Topics you start will have a shelf here." })),
+    el("section", { class: "bysubject", "aria-label": "Books by subject" }, el("div", { class: "shelfgrid" }, shelves)));
+}
+function renderLibrary() {
+  setStep("library");
+  const note = el("p", { class: "savednote", id: "shelfNote", "aria-live": "polite" });
+  const body = el("div", { class: "libbody", id: "libBody" });
+  const kid = Store.role === "child";
+  setPanel(
+    el("div", { class: "libhead" }, el("button", { class: "ghostbtn big", type: "button", id: "libBack", onclick: () => renderAsk("") }, icon("back"), el("span", { text: "Back" })), el("h1", { id: "libH", text: "My library" }), note),
+    body,
+    el("div", { class: "libfoot" }, el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "noticeLink", text: "How Wonder Companion looks after your child’s words", onclick: renderNotice })), kid ? familyArea() : null));
+  refreshShelf(); renderBanners(); Store.refreshFlags(); Store.refreshReviews(); /* both are read at most every 20 seconds */
 }
 function bookQuestion(e) { if (e.state?.fromTeacher) return ""; return scrub(e.book.question || e.state?.question || "").text; } /* older books saved before the scrub are cleaned when shown */
 function openBook(id, { fresh = false } = {}) {
@@ -2842,6 +3157,7 @@ async function start(rawQ, status, opt = {}) {
   if (!rawQ) { status.textContent = "Type or say your question first."; $("#q")?.focus(); return; }
   try { if (dict?.active()) dict.stop().catch(() => {}); } catch {} /* the microphone stops once a question is sent */
   await capsReady; await Store.ready.catch(() => {});
+  state.age = ageNow(); /* the child's own age band, from their profile (7-9 on the teacher's tablet) */
   let q = rawQ, scrubbed = false;
   if (!rel) {
     const sc = scrub(rawQ); q = sc.text; scrubbed = sc.changed;
@@ -2866,7 +3182,7 @@ async function start(rawQ, status, opt = {}) {
     if (!sampleFn || v.ranWithoutAI) { /* fail closed: no book is written unless the AI check said safe too. But the question is never lost: a teacher reads it. */
       if (!teacher && dbCap && Store.cid) { await submitQuestion(q, !sampleFn ? "no_ai" : "ai_unavailable"); return; }
       renderAsk(q);
-      $("#askStatus").textContent = !sampleFn ? [scrubbed ? SCRUB_NOTE : "", "New books can’t be written outside Claude. Open the sample book from the bookshelf below."].filter(Boolean).join(" ") : "Pip needs a moment. Please try again in a little while.";
+      $("#askStatus").textContent = !sampleFn ? [scrubbed ? SCRUB_NOTE : "", "New books can’t be written outside Claude. You can read the sample book in My library."].filter(Boolean).join(" ") : "Pip needs a moment. Please try again in a little while.";
       return;
     }
     /* a new book is checked by a teacher before a child reads it: a teacher here checks it now, a child's book goes to the inbox, and with no account there is nobody to check it */
@@ -2912,12 +3228,12 @@ async function submitBook(book, q) {
   attempt.then(() => { sending.delete(key); refreshGo(); }); setTimeout(refreshGo, SENDING_MS + 100);
   const res = await Promise.race([attempt, timeout]); clearTimeout(timer);
   if (!res.ok) {
-    if (res.late) attempt.then((r) => { if (r.ok) { Store.noteReview(r.id, r.title, q); const st = $("#askStatus"); if (st) st.textContent = "Your book did reach your teacher after all. It is waiting on your bookshelf."; } }); /* it landed late: say so, and show it on the shelf */
+    if (res.late) attempt.then((r) => { if (r.ok) { Store.noteReview(r.id, r.title, q, subjectOf(book)); const st = $("#askStatus"); if (st) st.textContent = "Your book did reach your teacher after all. It is waiting in your library."; } }); /* it landed late: say so, and show it on the shelf */
     await submitQuestion(q, "book_not_sent"); /* the book could not be sent: the question still reaches a teacher */
     return;
   }
   state.book = null; state.bookId = null; state.question = "";
-  Store.noteReview(res.id, res.title, q); renderWaiting(res.title);
+  Store.noteReview(res.id, res.title, q, subjectOf(book)); renderWaiting(res.title);
 }
 /* A question the AI could not check (or no AI at all) still goes to a teacher to read. No book is written. */
 async function submitQuestion(q, reason) {
@@ -2939,8 +3255,8 @@ function renderWaiting(title) {
   setStep("check");
   setPanel(el("div", { class: "eyebrow", text: "Teacher check" }), el("h2", { id: "waitH", text: "Waiting for your teacher to check" }),
     el("div", { class: "waitbox", id: "waitBox" }, calmPip(),
-      el("p", { class: "msgtext", id: "waitText", text: `${title ? `Pip wrote “${title}”. ` : ""}Your teacher reads every new book before you do. It will be on your bookshelf when they say it is ready.` }),
-      el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "waitBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))));
+      el("p", { class: "msgtext", id: "waitText", text: `${title ? `Pip wrote “${title}”. ` : ""}Your teacher reads every new book before you do. It will be in your library when they say it is ready.` }),
+      el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "waitBack", text: "Back to Home", onclick: () => renderAsk("") }))));
   window.scrollTo(0, 0);
 }
 function renderScreening(canCancel) { /* the words are not shown here: a flagged question must never appear on the screen */
@@ -2997,7 +3313,7 @@ function renderCheck(book, { id = null, saved = false, release = null } = {}) {
     el("div", { class: "row" },
       el("button", { class: "btn teal", type: "button", id: "approve", text: release ? "Approve and release to the child’s shelf" : "Approve and save to bookshelf", onclick: () => (release ? doRelease(book, release) : approve(book, id)) }),
       saved || book === DEMO ? null : el("button", { class: "btn ghost", type: "button", text: "Write a different version", onclick: () => start(state.question, el("p"), release ? { release } : {}) }),
-      release ? el("button", { class: "link", type: "button", id: "backInbox", text: "Back to the teacher inbox", onclick: () => { state.question = ""; renderTeacher(); } }) : el("button", { class: "link", type: "button", text: "Back to the bookshelf", onclick: () => renderAsk("") })),
+      release ? el("button", { class: "link", type: "button", id: "backInbox", text: "Back to the teacher inbox", onclick: () => { state.question = ""; renderTeacher(); } }) : el("button", { class: "link", type: "button", id: "checkBack", text: "Back to the library", onclick: () => renderLibrary() })),
     el("p", { class: "status", id: "releaseStatus", role: "status" }),
     el("p", { class: "label", text: "In school, a teacher reviews every book before the child begins. In this prototype you can approve it yourself." })
   );
@@ -3126,18 +3442,28 @@ function replayAction() {
   mountStage(svgEl, leaf._built);
   playAction(R.book.pages[R.idx].scene.action);
 }
+function closeMore(refocus = false) { /* the "More" menu on the reading bar */
+  const m = $("#moreMenu"), b = $("#moreBtn"); if (!m) return;
+  m.hidden = true; b?.setAttribute("aria-expanded", "false"); if (refocus) b?.focus();
+}
 function buildShell() {
   const book = R.book;
   R.seg = el("div", { class: "seg", id: "modeSeg", role: "group", "aria-label": "How to read", "data-mode": R.mode },
     Object.keys(MODE_LABEL).map((m) => el("button", { type: "button", "data-m": m, "aria-pressed": String(R.mode === m), text: MODE_LABEL[m], onclick: () => setMode(m) })));
   R.speedBtn = el("button", { class: "tbtn", type: "button", id: "speedBtn", "aria-pressed": String(slowVoice), text: "Slow voice", onclick: () => { slowVoice = !slowVoice; R.speedBtn.setAttribute("aria-pressed", String(slowVoice)); tts?.setRate?.(rate()).catch?.(() => {}); } });
-  R.againBtn = el("button", { class: "tbtn", type: "button", id: "againBtn", text: "Hear it again", onclick: () => { const si = clamp(Nar.sent || 0, 0, Math.max(0, (R.leaf?._sents.length || 1) - 1)); R.run++; narStop(); narrate(si, true); } });
+  R.againBtn = el("button", { class: "tbtn", type: "button", id: "againBtn", text: "Hear it again", onclick: () => { const si = clamp(Nar.sent || 0, 0, Math.max(0, (R.leaf?._sents.length || 1) - 1)); R.run++; narStop(); narrate(si, true); closeMore(true); } });
   R.talkBtn = el("button", { class: "tbtn", type: "button", id: "talkBtn", "aria-pressed": String(R.prompts), text: "Talk about it", onclick: () => { R.prompts = !R.prompts; R.talkBtn.setAttribute("aria-pressed", String(R.prompts)); $$(".talk", R.wrap).forEach((n) => { n.hidden = !R.prompts; }); } });
   const stopV = el("button", { class: "tbtn", type: "button", id: "stopVoice", text: "Stop voice", hidden: true, onclick: () => { R.run++; narStop(); } });
+  const more = el("div", { class: "more", id: "moreWrap" },
+    el("button", { class: "tbtn", type: "button", id: "moreBtn", "aria-haspopup": "true", "aria-expanded": "false", "aria-controls": "moreMenu", text: "More", onclick: () => { const m = $("#moreMenu"); if (m.hidden) { m.hidden = false; $("#moreBtn").setAttribute("aria-expanded", "true"); } else closeMore(); } }),
+    el("div", { class: "moremenu", id: "moreMenu", role: "group", "aria-label": "More ways to read", hidden: true }, R.againBtn, R.speedBtn, R.talkBtn));
+  more.addEventListener("focusout", (e) => { if (e.relatedTarget && !more.contains(e.relatedTarget)) closeMore(); });
+  const hasLib = ["child", "teacher", "loading"].includes(Store.role); /* a tablet nobody has set up has no library: only the sample book on its first screen */
+  const leave = () => (hasLib ? renderLibrary() : renderAsk(""));
   const bar = el("div", { class: "rbar" },
-    el("button", { class: "tbtn", type: "button", id: "toShelf", text: "← My bookshelf", onclick: () => renderAsk("") }),
+    el("button", { class: "tbtn", type: "button", id: "toShelf", text: hasLib ? "← My library" : "← Back", onclick: leave }),
     el("div", { class: "rtitle", text: book.title }),
-    el("div", { class: "rtools" }, R.seg, R.againBtn, R.speedBtn, R.talkBtn, stopV));
+    el("div", { class: "rtools" }, R.seg, stopV, more));
   R.wrap = el("div", { class: "leafwrap", id: "leafwrap" });
   R.prev = el("button", { class: "nb", type: "button", id: "prevBtn", text: "← Back", onclick: () => showPage(R.idx - 1, -1) });
   R.next = el("button", { class: "nb", type: "button", id: "nextBtn", text: "Next →", onclick: () => showPage(R.idx + 1, 1) });
@@ -3157,10 +3483,12 @@ function buildShell() {
   R.wrap.addEventListener("pointercancel", () => { down = false; });
 }
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#moreMenu") && !$("#moreMenu").hidden) { e.preventDefault(); closeMore(true); return; }
   if (state.step !== "read" || e.altKey || e.ctrlKey || e.metaKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); showPage(R.idx + 1, 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); showPage(R.idx - 1, -1); }
 });
+document.addEventListener("pointerdown", (e) => { if ($("#moreMenu") && !$("#moreMenu").hidden && !e.target.closest("#moreWrap")) closeMore(); });
 function startReading(book, id, idx, { fresh = false } = {}) {
   setStep("read");
   const st = Store.get(id) || {};
@@ -3218,26 +3546,19 @@ function showPage(idx, dir = 0) {
   pageFlow(my, actionP);
 }
 
-/* ---------- reflect and family note ---------- */
+/* ---------- after the last page: "What did you find out?", the family note, then Home ---------- */
 function renderReflect() {
   setStep("reflect");
   const b = state.book;
-  const ta = el("textarea", { id: "think", rows: "3", maxlength: "500", placeholder: "I found out…", "aria-label": "What you found out" });
+  const ta = el("textarea", { id: "think", rows: "3", maxlength: "500", placeholder: "I found out…", "aria-labelledby": "thinkH" });
   ta.value = state.reflection;
-  const pick = el("div", { class: "chips", role: "group", "aria-label": "Lesson you liked most", id: "likePick" });
-  [...b.lessons.map((l) => l.title), "Something else"].forEach((o) => pick.append(el("button", { class: "chip", type: "button", "aria-pressed": String(state.interest === o), text: o, onclick: (e) => {
-    state.interest = o; $$("button", pick).forEach((x) => x.setAttribute("aria-pressed", String(x === e.currentTarget)));
-  } })));
   setPanel(
     el("div", { class: "eyebrow", text: "Your turn" }),
-    el("h2", { text: "What did you find out?" }),
-    el("p", { class: "lead", text: state.question ? `You asked: “${state.question}”` : "You asked a big question." }),
-    b.wonder_prompt ? el("p", { class: "label", text: b.wonder_prompt }) : null,
+    el("h2", { id: "thinkH", text: "What did you find out?" }),
+    el("p", { class: "label", text: "Type it or say it. You can skip this too." }),
     el("div", { class: "ask-box" }, ta, micBtn(ta)),
-    el("h3", { text: "Which lesson did you like most?" }), pick,
     el("div", { class: "row" },
       el("button", { class: "btn", type: "button", id: "makeNote", text: "Make the family note", onclick: () => { state.reflection = scrub(ta.value).text; renderNote(); } }),
-      el("button", { class: "btn ghost", type: "button", text: "Actually, that’s not what I was curious about", onclick: () => renderAsk(state.question + " ") }),
       el("button", { class: "link", type: "button", text: "Back to the book", onclick: () => startReading(b, state.bookId, Store.get(state.bookId)?.lastPage || 0, {}) }))
   );
 }
@@ -3246,19 +3567,16 @@ function renderNote() {
   const b = state.book, st = Store.get(state.bookId) || {};
   const reads = st.reads || 0, mode = MODE_LABEL[st.mode || defaultMode(b)] || "I’ll read";
   const how = `Read in “${mode}” mode. ${reads ? `Read all the way through ${plural(reads, "time")}.` : "Not read all the way through yet."}`;
-  const obs = el("textarea", { id: "obs", rows: "2", placeholder: "What did you notice? e.g. read the lessons aloud, asked questions", "aria-label": "Teacher observation" });
-  obs.value = state.teacherObs;
   const lessonLines = b.lessons.map((l, i) => `${i + 1}. ${l.title}: ${l.fact}`);
   const noteText = () => [
     "Wonder note", `Question: ${state.question || "(asked at school with a teacher)"}`, `Book: ${b.title}`, `The answer: ${b.answer}`,
     "What the book taught:", ...lessonLines.map((l) => "  " + l),
-    `In their own words: ${state.reflection || "(not recorded)"}`, `Liked most: ${state.interest || "(not chosen)"}`,
-    `How they read it: ${how}`,
-    `Teacher noticed: ${scrub(obs.value).text || "(to add)"}`, `Optional next step at home: ${b.at_home}`
+    `In their own words: ${state.reflection || "(not recorded)"}`,
+    `How they read it: ${how}`, `Optional next step at home: ${b.at_home}`
   ].join("\n");
   const copyStatus = el("span", { class: "label", role: "status" });
   setPanel(
-    el("div", { class: "eyebrow", text: "Review together before sending" }),
+    el("div", { class: "eyebrow", text: "For your family" }),
     el("h2", { text: "Note for the family" }),
     el("div", { class: "note-card", id: "noteCard" },
       el("dl", {},
@@ -3267,17 +3585,13 @@ function renderNote() {
         el("dt", { text: "The answer" }), el("dd", { id: "noteAnswer", text: b.answer }),
         el("dt", { text: "What it taught" }), el("dd", {}, el("ol", { class: "pathlist", id: "noteLessons" }, lessonLines.map((l) => el("li", { text: l })))),
         el("dt", { text: "In their own words" }), el("dd", { text: state.reflection || "Not recorded yet" }),
-        el("dt", { text: "Liked most" }), el("dd", { text: state.interest || "Not chosen" }),
         el("dt", { text: "How they read it" }), el("dd", { id: "noteHow", text: how }),
-        el("dt", { text: "Teacher noticed" }), el("dd", {}, obs),
         el("dt", { text: "Next step at home" }), el("dd", { text: b.at_home + " (optional)" }))),
     el("div", { class: "row" },
-      el("button", { class: "btn teal", type: "button", text: "Copy note", onclick: async () => {
-        state.teacherObs = scrub(obs.value).text;
+      el("button", { class: "btn teal", type: "button", id: "copyNote", text: "Copy note", onclick: async () => {
         try { await navigator.clipboard.writeText(noteText()); copyStatus.textContent = "Copied."; } catch { copyStatus.textContent = "Copy didn’t work here. Select the note text instead."; }
       } }),
-      el("button", { class: "btn", type: "button", text: "Ask a new question", onclick: () => { state.question = ""; state.reflection = ""; state.interest = ""; state.teacherObs = ""; renderAsk(""); } }),
-      el("button", { class: "link", type: "button", text: "Change my answer", onclick: renderReflect }),
+      el("button", { class: "btn", type: "button", id: "homeBtn", text: "Back to Home", onclick: () => { state.question = ""; state.reflection = ""; state.interest = ""; state.teacherObs = ""; renderAsk(""); } }),
       copyStatus)
   );
 }
@@ -3321,13 +3635,14 @@ function renderMessage(tier, sent, age) {
   state.question = ""; window.scrollTo(0, 0);
   msgTimer = setTimeout(() => { if ($("#safetyMsg")) renderAsk(""); }, HASHFAST() ? 2500 : 60000);
 }
-let tellTimer = null;
-function showTell(on) {
+let tellTimer = null, tellFrom = null;
+function showTell(on, opener) { /* the "Tell a grown-up" box; the focus goes back to the button that opened it */
   const box = $("#tellBox"); box.hidden = !on; clearTimeout(tellTimer);
-  if (on) { tellTimer = setTimeout(() => { box.hidden = true; }, HASHFAST() ? 2500 : 60000); $("#tellOk").focus(); }
+  if (on) { tellFrom = opener || $("#tellBtn"); tellTimer = setTimeout(() => { box.hidden = true; }, HASHFAST() ? 2500 : 60000); $("#tellOk").focus(); }
+  else if (tellFrom) { try { (tellFrom.isConnected && tellFrom.offsetParent !== null ? tellFrom : $("#tellBtn")).focus(); } catch {} tellFrom = null; }
 }
-$("#tellBtn").addEventListener("click", () => showTell($("#tellBox").hidden));
-$("#tellOk").addEventListener("click", () => { showTell(false); $("#tellBtn").focus(); });
+$("#tellBtn").addEventListener("click", (e) => showTell($("#tellBox").hidden, e.currentTarget));
+$("#tellOk").addEventListener("click", () => showTell(false));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#tellBox").hidden) showTell(false); });
 /* a child's own held questions, on their own shelf: no words from the question, and nothing at all for a risk question */
 function heldCard(f) {
@@ -3337,10 +3652,13 @@ function heldCard(f) {
 }
 /* a new book that a teacher has not passed yet. The question was safe, so it can be shown on the child's own shelf. A book sent back shows only a kind line: never the note or the reason. */
 function reviewCard(r) {
-  if (r.kind === "question") return r.status === "declined" ? el("article", { class: "book-card review", "data-review": "talk" }, el("h3", { text: "Your teacher would like to talk about this one" })) : el("article", { class: "book-card review", "data-review": "question", "data-review-id": r.id }, el("p", { class: "reviewstate", text: "Your teacher will look at your question" }));
-  if (r.status === "sent_back" || r.status === "declined") return el("article", { class: "book-card review", "data-review": "talk" }, el("h3", { text: "Your teacher would like to talk about this one" }));
-  if (r.status === "approved") return el("article", { class: "book-card review", "data-review": "ready" }, el("p", { class: "reviewstate", text: "Your teacher has checked this book. It is on its way to your bookshelf." }), el("h3", { text: r.title }));
-  return el("article", { class: "book-card review", "data-review": "pending", "data-review-id": r.id }, el("p", { class: "reviewstate", text: "Waiting for your teacher to check" }), el("h3", { text: r.title }), r.question ? el("p", { class: "q", text: r.question }) : null);
+  const talk = () => el("article", { class: "book-card review", "data-review": "talk" }, el("h3", { text: "Your teacher would like to talk about this one" }));
+  if (r.kind === "question") return r.status === "declined" ? talk() : el("article", { class: "book-card review", "data-review": "question", "data-review-id": r.id }, el("p", { class: "reviewstate", text: "Your teacher will look at your question" }));
+  if (r.status === "sent_back" || r.status === "declined") return talk();
+  if (r.status === "approved") return el("article", { class: "book-card review", "data-review": "ready" }, el("p", { class: "reviewstate", text: "Your teacher has checked this book. It is on its way to your library." }), el("h3", { text: r.title }));
+  /* with the teacher: no title and no word of the question, only that it is being read */
+  const pic = el("div", { class: "cover" }); pic.innerHTML = pendingCoverHtml();
+  return el("article", { class: "book-card review", "data-review": "pending", "data-review-id": r.id }, pic, el("p", { class: "reviewstate", text: "With your teacher" }), el("p", { class: "meta", text: "Your teacher reads it first." }));
 }
 function renderNotice() {
   setStep("ask");
@@ -3349,21 +3667,21 @@ function renderNotice() {
     el("div", { class: "notice", id: "notice" },
       P("Wonder Companion helps your child ask questions and reads them a story that answers them."),
       P("We take out names, addresses, phone numbers and other personal details before the question goes to the AI. We never ask for your child’s name. Stories are checked by a teacher."),
-      P("Your child’s books are kept on their own bookshelf and are not shared with other families. If your child speaks a question, we keep the words and not the sound."),
+      P("Your child’s books are kept in their own library and are not shared with other families. If your child speaks a question, we keep the words and not the sound."),
       P("If a child asks something that suggests they, or someone else, might be at risk, a teacher and the school’s safeguarding lead will be told, as with anything a child says at school."),
       P("Some sensitive questions, like ones about death or growing up, are held so a teacher can talk with your child first. Your child sees a kind message and no story until then."),
-      P("You can ask to see or delete your child’s data by contacting the school. On the bookshelf, “Remove my books and questions” clears your child’s books and saved questions. Safety notes that a teacher has not dealt with yet stay until they have."),
-      P("A new story is written for your child but is not opened until a teacher has read and checked it. It waits on your child’s bookshelf, and shows only the title and the question your child asked."),
+      P("You can ask to see or delete your child’s data by contacting the school. In the library, “Remove my books and questions” clears your child’s books and saved questions. Safety notes that a teacher has not dealt with yet stay until they have."),
+      P("A new story is written for your child but is not opened until a teacher has read and checked it. It waits in your child’s library, and shows only that it is with the teacher."),
       P("The AI can make mistakes, which is why a teacher checks the stories. Automatic checks can also miss things, so please keep talking with your child."),
       P("This page has no adverts and no analytics, and it does not keep a recording of your child’s voice.")),
-    el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "noticeBack", text: "Back to the bookshelf", onclick: () => renderAsk("") })));
+    el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "noticeBack", text: "Back to the library", onclick: () => renderLibrary() })));
 }
 /* delete a child's own shelf data and their own handled flags. An open flag stays until a teacher has handled it. */
 function familyArea() {
   const out = el("p", { class: "status", id: "removeStatus", role: "status" });
   const box = el("div", { class: "row" });
   const ask = () => box.replaceChildren(el("div", { class: "confirm", id: "removeConfirm" },
-    el("span", { text: "This removes every book on this bookshelf, and the questions saved with them, for this child. It can’t be brought back. Safety notes that a teacher has not dealt with yet stay until they have been handled, and notes about a child’s safety are kept by the school under its own rules. A new book that a teacher has not finished with (waiting, sent back or not yet delivered) stays until they have." }),
+    el("span", { text: "This removes every book in this library, and the questions saved with them, for this child. It can’t be brought back. Safety notes that a teacher has not dealt with yet stay until they have been handled, and notes about a child’s safety are kept by the school under its own rules. A new book that a teacher has not finished with (waiting, sent back or not yet delivered) stays until they have." }),
     el("div", { class: "row" }, el("button", { class: "btn small", type: "button", id: "removeYes", text: "Yes, remove them", onclick: async () => { box.replaceChildren(); out.textContent = "Removing…"; const r = await removeMine(); out.textContent = `Removed ${plural(r.books, "book")} and the saved questions.${r.kept ? ` ${plural(r.kept, "safety note")} stay${r.kept === 1 ? "s" : ""} until a teacher has handled ${r.kept === 1 ? "it" : "them"}.` : ""}${r.waiting ? ` ${plural(r.waiting, "new book")} a teacher has not finished with stay${r.waiting === 1 ? "s" : ""} until they have.` : ""}`; draw(); } }),
       el("button", { class: "btn small ghost", type: "button", text: "Keep them", onclick: draw }))));
   const draw = () => box.replaceChildren(el("button", { class: "btn small ghost", type: "button", id: "removeMine", text: "Remove my books and questions", onclick: ask }));
