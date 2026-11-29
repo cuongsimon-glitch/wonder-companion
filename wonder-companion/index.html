@@ -3800,6 +3800,7 @@ const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padSta
 const pinHashOf = async (salt, pin) => toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + pin)));
 const randomHex = (bytes) => toHex(crypto.getRandomValues(new Uint8Array(bytes)));
 const PIN_RE = /^\d{4,6}$/;
+const PIN_READ_MS = HASHFAST() ? 2500 : 8000; /* the settings read for the PIN box must end: a read that never answers is "can't be opened right now" */
 
 /* wrong tries: localStorage "wonder-pin-tries" is {n, until}. If localStorage cannot be used the counter lives in memory, and memory is always consulted too, so clearing storage does not clear a lock. */
 const PIN_TRIES_KEY = "wonder-pin-tries", PIN_MAX_TRIES = 5, PIN_LOCK_MS = 5 * 60000;
@@ -3819,10 +3820,17 @@ async function pinStatus() {
   if (t.n >= PIN_MAX_TRIES && t.until <= Date.now()) { t = { n: 0, until: 0 }; pinTriesSave(t); } /* the lock has run out */
   if (t.until > Date.now()) return { state: "locked", mins: Math.max(1, Math.ceil((t.until - Date.now()) / 60000)) };
   if (!dbCap) return { state: "unreadable" };
-  let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = readSettings(sn.exists ? sn.data() : null); } catch { return { state: "unreadable" }; } /* settings that cannot be read keep set-up shut */
-  if (!cur.pinHash || !cur.pinSalt) return { state: "nopin" };
+  let raw; try { const sn = await withTimeout(dbCap.doc("staff/settings").get(), PIN_READ_MS); raw = sn.exists ? sn.data() : undefined; } catch { return { state: "unreadable" }; } /* settings that cannot be read (or do not answer) keep set-up shut */
+  if (raw !== undefined && (!raw || typeof raw !== "object" || Array.isArray(raw))) return { state: "unreadable" }; /* a document that is not an object is not "no PIN" */
+  const hasHash = raw !== undefined && own(raw, "pinHash"), hasSalt = raw !== undefined && own(raw, "pinSalt");
+  if (!hasHash && !hasSalt) { /* no PIN has ever been saved. The only way in without one is the very first set-up: nothing else in the school yet, and a way to make a PIN straight after. */
+    if (!School.ok) return { state: "unreadable" }; /* the children could not be read, so "no children yet" cannot be believed */
+    if (!hasCrypto()) return { state: "nocrypto" };
+    return { state: "nopin", bootstrap: School.children.size === 0 };
+  }
+  if (typeof raw.pinHash !== "string" || !/^[0-9a-f]{64}$/.test(raw.pinHash) || typeof raw.pinSalt !== "string" || !/^[0-9a-f]{32}$/.test(raw.pinSalt)) return { state: "unreadable" }; /* a PIN field that is there but unusable is never "no PIN" */
   if (!hasCrypto()) return { state: "nocrypto" };
-  return { state: "ok", cur, left: PIN_MAX_TRIES - t.n };
+  return { state: "ok", cur: { pinHash: raw.pinHash, pinSalt: raw.pinSalt }, left: PIN_MAX_TRIES - t.n };
 }
 /* {ok, why: locked | unreadable | nopin | nocrypto | wrong, left?, mins?}. A right PIN opens set-up for ten minutes. */
 async function pinCheck(pin) {
@@ -3886,7 +3894,11 @@ function openPinBox({ title = "Teacher PIN", why = "Enter the teacher PIN.", onO
     busy = true; go.disabled = true; msg.textContent = "Checking…";
     let r; try { r = await pinCheck(v); } catch { r = { ok: false, why: "unreadable" }; }
     busy = false; if (!$("#pinBox")) return;
-    if (r.ok) { closePinBox(); try { await onOk(); } catch {} return; }
+    if (r.ok) {
+      try { await onOk(); closePinBox(); } /* the box stays until what the PIN opened has been drawn; if that fails, say so rather than leave a half-drawn screen */
+      catch { go.disabled = false; msg.textContent = "That didn’t work. Please try again."; input.value = ""; input.focus(); }
+      return;
+    }
     input.value = ""; go.disabled = false;
     if (r.why === "wrong") { msg.textContent = `That PIN isn’t right. ${r.left} ${r.left === 1 ? "try" : "tries"} left.`; input.focus(); }
     else state({ state: r.why, mins: r.mins });
@@ -3940,13 +3952,15 @@ const newChildId = () => { /* "c_" and 10 random letters or digits */
   do { const a = new Uint8Array(10); if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.random() * 256; id = "c_" + [...a].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); } while (School.children.has(id));
   return id;
 };
+const cutChars = (t, n) => Array.from(t).slice(0, n).join(""); /* by whole characters: an emoji is never split in half */
+const cleanName = (line) => cutChars(String(line).replace(/[\u0000-\u001f]/g, "").trim(), 40).trim(); /* "" for a blank line */
 async function addChildren(text, age, cls = "") {
   if (!dbCap || !Setup.open() || !School.ok || !AGE_BANDS.includes(age)) return [];
   const taken = new Set([...School.children.values()].map((c) => c.name.toLowerCase())), made = [], className = String(cls || "").trim().slice(0, 60);
   for (const line of String(text).split(/\r?\n/)) {
-    const base = line.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40).trim(); if (!base) continue;
+    const base = cleanName(line); if (!base) continue;
     let name = base, n = 1;
-    while (taken.has(name.toLowerCase())) { n++; const suf = " " + n; name = base.slice(0, 40 - suf.length).trim() + suf; } /* a second "Sam" is "Sam 2"; the teacher can add an initial */
+    while (taken.has(name.toLowerCase())) { n++; const suf = " " + n; name = cutChars(base, 40 - suf.length).trim() + suf; } /* a second "Sam" is "Sam 2"; the teacher can add an initial */
     const cid = newChildId(), rec = { name, cls: className, age, avatar: null, pronoun: "they", status: "active", createdAt: Date.now() };
     if (!(await dbTry(() => dbCap.doc(`children/${cid}`).set(rec)))) break; /* stop at the first one that cannot be saved */
     taken.add(name.toLowerCase()); const c = readChild(cid, rec); School.children.set(cid, c); made.push(c);
@@ -3958,7 +3972,7 @@ async function setChildAge(cid, age) {
   if (!(await dbTry(() => dbCap.doc(`children/${cid}`).update({ age })))) return false;
   School.children.set(cid, { ...School.children.get(cid), age }); return true;
 }
-if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge }; /* for tests only */
+if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 
 /* the list of children to pick from, on a tablet nobody has set up (the PIN is asked after the pick) and in set-up (the PIN is already in) */
 function tabletPicker({ pinChecked = false } = {}) {
@@ -3977,9 +3991,17 @@ function tabletPicker({ pinChecked = false } = {}) {
   return box;
 }
 async function pickTablet(kind, cid, pinChecked, say) {
-  const go = async () => { say.textContent = "Setting up…"; const ok = await assignTablet(kind, cid); if (ok) renderTabletChecks(kind, cid); else say.textContent = "That tablet could not be set up. Try again."; };
+  const go = async () => {
+    say.textContent = "Setting up…"; const ok = await assignTablet(kind, cid);
+    if (ok) renderTabletChecks(kind, cid);
+    else { say.textContent = "That tablet could not be set up. Try again."; if (!pinChecked && !Teacher.is) Setup.lock(); } /* a failed set-up does not leave set-up open */
+  };
   if (pinChecked && Setup.open()) { await go(); return; }
-  if (kind === "teacher") { const g = await pinStatus(); if (g.state === "nopin") { Setup.grant(); await go(); return; } } /* the very first set-up: there is no PIN yet, and this is how one gets made */
+  if (kind === "teacher") { /* the very first set-up has no PIN yet and this is how one gets made: only with the settings readable and empty, the school's records readable and empty, and a way to make a PIN straight after */
+    await Promise.race([School.load(), sleep(PIN_READ_MS)]).catch(() => {});
+    const g = await pinStatus();
+    if (g.state === "nopin" && g.bootstrap) { Setup.grant(); await go(); return; }
+  }
   const who = kind === "teacher" ? "the teacher’s tablet" : `${School.children.get(cid)?.name || "this child"}’s tablet`;
   openPinBox({ why: `Enter the teacher PIN to set up ${who}.`, onOk: go });
 }
@@ -4010,7 +4032,11 @@ function renderTabletChecks(kind, cid) {
     el("p", { class: "lead", text: "Three quick checks on this tablet." }),
     el("section", { id: "tabletChecks", "aria-labelledby": "tabletDoneH" }, el("ul", { class: "checks" }, li("saving"), li("tts"), li("dictation"))),
     el("h3", { text: "Tips" }), el("ul", { id: "tabletTips" }, tips.map((t) => el("li", { text: t }))),
-    el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "checksDone", text: "Finish", onclick: () => { Setup.lock(); if (kind === "teacher" && Teacher.is) renderTeacher(); else renderAsk(""); } }), again));
+    el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "checksDone", text: "Finish", onclick: () => {
+      Setup.lock();
+      if (kind === "teacher" && Teacher.is) { if (School.settings.pinHash) renderTeacher(); else renderSetup("", { focusPin: true }); } /* no PIN yet: the next thing to do is to set one */
+      else renderAsk("");
+    } }), again));
   const run = async () => {
     show("tts", !!tts); show("dictation", !!dict);
     nodes.saving.li.dataset.ok = "pending"; nodes.saving.head.textContent = "Checking saving…"; nodes.saving.note.textContent = ""; nodes.saving.mark.className = "mark"; nodes.saving.mark.textContent = "…";
@@ -4024,7 +4050,7 @@ function renderTabletChecks(kind, cid) {
 /* the set-up screen: three short parts with the sensible answers already filled in */
 const TOPIC_LABEL = { death: "Death and grief", illness: "Illness and injury", bodies: "Bodies and growing up", babies: "Where babies come from", war: "War and violence", family: "Family changes", religion: "Religion and belief", identity: "Identity" };
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-async function renderSetup(msg = "") {
+async function renderSetup(msg = "", { focusPin = false } = {}) {
   if (!Setup.open()) { renderAsk(""); return; } /* never on a child's tablet without the PIN */
   setStep("setup");
   setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "setupTitle", text: "Set-up" }), el("p", { class: "label", text: "Loading what is saved…" }));
@@ -4050,10 +4076,10 @@ async function renderSetup(msg = "") {
   const add = el("button", { class: "btn small teal", type: "button", id: "addChildren", text: "Add these children", onclick: async () => {
     if (!names.value.trim()) { say("Type or paste some first names first."); names.focus(); return; }
     add.disabled = true; say("Adding…");
-    const lines = names.value.split(/\r?\n/).filter((l) => l.trim()), made = await addChildren(names.value, age, clsIn.value);
+    const lines = names.value.split(/\r?\n/).filter((l) => cleanName(l)), made = await addChildren(names.value, age, clsIn.value);
     add.disabled = false; drawList();
     if (made.length === lines.length) { names.value = ""; say(`Added ${made.length === 1 ? "1 child" : made.length + " children"}.`); }
-    else { const left = lines.filter((l) => !made.some((c) => c.name.toLowerCase() === l.trim().toLowerCase())); names.value = left.join("\n"); say(made.length ? `Added ${made.length} of ${lines.length}. The rest could not be saved; they are still in the box. Press the button again.` : "Nothing could be saved. Check the connection and try again."); }
+    else { names.value = lines.slice(made.length).join("\n"); /* one child is saved for each line, in order, and it stops at the first failure: what was saved may have been renamed ("Sam 2") or cut, so go by position, not by the text */ say(made.length ? `Added ${made.length} of ${lines.length}. The rest could not be saved; they are still in the box. Press the button again.` : "Nothing could be saved. Check the connection and try again."); }
   } });
   const part1 = el("section", { class: "part", "data-part": "class", "aria-labelledby": "partClassH" }, el("h3", { id: "partClassH", text: "Your class" }),
     el("p", { class: "label", text: "Type or paste the children’s first names, one on each line, and choose their age range. You can change any child’s range below." }),
@@ -4136,15 +4162,18 @@ async function renderSetup(msg = "") {
   const back = el("button", { class: "btn ghost", type: "button", id: "setupBack", text: Teacher.is ? "Back to the inbox" : "Done", onclick: () => { if (Teacher.is) renderTeacher(); else { Setup.lock(); renderAsk(""); } } });
   setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "setupTitle", text: "Set-up" }),
     el("p", { class: "lead", text: "Once a year, three short parts. Everything is filled in with a sensible answer: check it and press the buttons." }),
+    !S.pinHash ? el("div", { class: "banner info", id: "pinPrompt" }, el("b", { text: "Set a teacher PIN. " }), el("span", { text: "Until there is one, a tablet that nobody has set up can’t be locked to a child. Type it twice in the Teacher PIN part below." })) : null,
     unreadable ? el("div", { class: "banner info", id: "setupUnreadable" }, el("span", { text: "The school’s records can’t be read just now, so nothing can be saved. Try again in a moment." })) : null,
     status, part1, part2, part3, here, el("div", { class: "row" }, back));
   window.scrollTo(0, 0);
+  if (focusPin) { p1.focus(); p1.scrollIntoView({ block: "center" }); }
 }
 
 $("#teacherBtn").addEventListener("click", () => renderTeacher());
 async function teacherInit() {
   Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
   if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }
+  if (state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
   await Teacher.refresh();
   clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
 }
