@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- One file for the app: `wonder-companion/index.html`. Fonts stay built in; the page makes no outside requests (`scratchpad/fonts-check.js` must still print `FONTS PASS`).
+- One file for the app: `wonder-companion/index.html`. Fonts stay built in; the page makes no outside requests (`tests/tools/fonts-check.js wonder-companion/index.html` must still print `FONTS PASS`).
 - `node tests/smoke.js` must print `PASS` and exit 0 after every task (4–5 minutes; 10-minute timeout). Each task adds its own part, runnable with `SMOKE_ONLY=<part>`.
 - AI-written text and child-typed text are only ever set with `textContent` (or escaped before joining SVG strings).
 - The child's first name never appears in anything sent to `sample` (checked on the stand-in's recorded calls).
@@ -180,7 +180,7 @@
 **Files:**
 - Modify: `CLAUDE.md` (description and folder map), `docs/safety.md` (sections that name accounts, Contributors and the retry queue), `docs/decisions.md`, `docs/known-issues.md`, `docs/progress.md`.
 
-- [ ] **Step 1:** Full smoke `PASS` twice in a row; `fonts-check.js` `FONTS PASS`; reviewer pass on the whole branch diff against `docs/tablets-and-setup.md`.
+- [ ] **Step 1:** Full smoke `PASS` twice in a row; `node tests/tools/fonts-check.js wonder-companion/index.html` prints `FONTS PASS`; reviewer pass on the whole branch diff against `docs/tablets-and-setup.md`.
 - [ ] **Step 2:** Publish to the same file path with `capabilities: { sample: {}, tts: {}, dictation: {}, user: { scopes: ["profile"] }, db: { rules: [{ path: "", read: "admin", write: "admin" }] }, downloads: true }`.
 - [ ] **Step 3:** Live check: `ArtifactData list` of `children`, `shelves`, `flags`, `reviews` as the owner, and the same at `as_level: "interact"`, which must show nothing.
 - [ ] **Step 4:** Merge to `main`, push, update the docs, run the `reflect` skill.
