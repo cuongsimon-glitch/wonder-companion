@@ -2359,7 +2359,7 @@ let memStore = {};
 const lsRead = () => { /* no prototype, so an id such as "__proto__" is only a key */ try { const t = localStorage.getItem(LS_KEY); const o = t ? JSON.parse(t) : null; return Object.assign(Object.create(null), o && typeof o === "object" && !Array.isArray(o) ? o : {}); } catch { return Object.assign(Object.create(null), memStore); } };
 const lsWrite = (o) => { memStore = o; try { localStorage.setItem(LS_KEY, JSON.stringify(o)); return true; } catch { return false; } };
 const Store = {
-  mode: "local", uid: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(),
+  mode: "local", uid: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
   listeners: new Set(),
   changed() { this.listeners.forEach((f) => { try { f(); } catch {} }); },
   async init() {
@@ -2480,6 +2480,7 @@ const Store = {
     const json = JSON.stringify(next);
     if (json === (this.queued.get(id) ?? this.lastWrite.get(id))) return; /* nothing changed */
     this.queued.set(id, json); this.pending.set(id, json);
+    if (now) this.force.add(id);
     /* page positions are saved at most every 2 seconds */
     const wait = now ? 0 : Math.max(0, 2000 - (Date.now() - (this.lastAt.get(id) || 0)));
     clearTimeout(this.timers.get(id));
@@ -2489,6 +2490,10 @@ const Store = {
     if (this.inflight.has(id)) return; /* the running write will pick up the latest */
     const run = async () => {
       while (this.pending.has(id)) {
+        /* a change that arrived while a write was running waits out the 2 seconds too (unless it must go now) */
+        const hold = this.force.has(id) ? 0 : 2000 - (Date.now() - (this.lastAt.get(id) || 0));
+        if (hold > 100) { clearTimeout(this.timers.get(id)); this.timers.set(id, setTimeout(() => this.flush(id), hold)); return; }
+        this.force.delete(id);
         const json = this.pending.get(id); this.pending.delete(id);
         const data = JSON.parse(json); this.lastAt.set(id, Date.now());
         if (this.dest(id) === "account") {
@@ -2506,12 +2511,12 @@ const Store = {
   flushAll() {
     for (const [id, json] of [...this.pending]) {
       clearTimeout(this.timers.get(id));
-      if (this.dest(id) === "account") this.flush(id);
+      if (this.dest(id) === "account") { this.force.add(id); this.flush(id); }
       else { const l = lsRead(); l[id] = JSON.parse(json); if (lsWrite(l)) { this.pending.delete(id); this.lastWrite.set(id, json); this.src.set(id, "local"); } }
     }
   },
   async remove(id) {
-    clearTimeout(this.timers.get(id)); this.pending.delete(id);
+    clearTimeout(this.timers.get(id)); this.pending.delete(id); this.force.delete(id);
     await (this.inflight.get(id) || Promise.resolve());
     this.docs.delete(id); this.lastWrite.delete(id); this.queued.delete(id);
     const l = lsRead(); if (own(l, id)) { delete l[id]; lsWrite(l); }
