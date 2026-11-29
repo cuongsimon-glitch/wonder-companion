@@ -15,6 +15,7 @@ Check the diff against the brief:
 3. Bugs: wrong logic, broken flows, missing fallbacks when a capability is null, AI text set as
    HTML instead of textContent, colours that don't use the theme tokens.
 4. Does it break anything in `docs/decisions.md`?
+5. When a finding depends on what code returns, give the exact input and the result you expect, so the orchestrator can run it.
 
 List only real failures, most serious first. Don't list style preferences.
 

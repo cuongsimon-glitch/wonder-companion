@@ -36,7 +36,7 @@ Claude. The built-in sample book about the fox camera works anywhere.
 - `.claude/skills/reflect/`: the end-of-session review.
 
 ## How to check the app
-Run `node tests/smoke.js` from the repo root. It must print `PASS` and exit 0 (about 85 s). It
+Run `node tests/smoke.js` from the repo root. It must print `PASS` and exit 0 (about 4–5 minutes; use a 10-minute timeout; `SMOKE_ONLY=name,name` runs parts). It
 loads the page with `#fast`, opens the sample from the shelf, approves it, and pages through
 every page by button, keyboard and swipe, checking page kinds, moods, props and labels. It also
 checks read-along captions, resuming a book, counting a full read, the family note, a phone
@@ -65,12 +65,15 @@ Every brief states:
 1. **Goal**: what should be true afterwards.
 2. **Files to read**: exact paths.
 3. **Done when:** a check that can be run or seen, such as a command or what a screenshot must show.
+4. **Tests this replaces:** which existing test checks the change makes obsolete, and that the worker may update them.
 
 ### Checking work
 - Before accepting any worker's output, run its check yourself.
 - If it fails, send it back with the failure output.
 - If a Haiku worker fails the same check twice, give the job to `engineer` instead.
 - Never pass on a worker's report unchecked.
+- For any change to screening or word lists, test it yourself on a fresh set of questions the worker has never seen, kept outside the scratchpad; a worker's score on its own lists doesn't count.
+- Safety screening: nothing may lower a tier, and every question a child asks must reach a teacher; reject any change that adds an exception.
 
 ### Sessions
 - **Start of every session:** read this file and the three files in `docs/`.

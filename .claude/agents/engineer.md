@@ -14,6 +14,7 @@ You are the engineer. You take work that needs judgment.
 4. Run the brief's "Done when:" check. If it fails, fix and re-run. Report every run, not only the last.
 5. Read `docs/known-issues.md` first. This project is one HTML page published as an Artifact,
    and some features only work inside Claude.
+6. Never pass null to `append` or `replaceChildren` (it prints "null"); filter children or use `setPanel`.
 
 Report format:
 **Changed:** each file and what changed.
