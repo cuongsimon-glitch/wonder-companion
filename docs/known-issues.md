@@ -7,8 +7,9 @@
 - Agents in `.claude/agents/` only load when a session starts. In the session that creates or
   edits one, use a general-purpose worker with the same model, effort and instructions.
 - Creating GitHub repositories is blocked in cloud sessions. The user creates the repository,
-  then the session attaches it with push access. The project root is `/home/user`, not the
-  `/home/user/wonder-companion` app folder the session suggests as the clone path.
+  then the session attaches it with push access. Where the repo is cloned differs between
+  sessions (on 2026-11-29 it was `/home/user/wonder-companion`, with the app in its
+  `wonder-companion/` folder); run `git rev-parse --show-toplevel` to find the repo root.
 - `sample`, `tts` and `dictation` resolve to null outside Claude, and the page falls back to the
   sample story. This is expected, not a bug.
 - To keep the same URL, republish with the Artifact tool using the same file path. Leave out
@@ -41,3 +42,17 @@
 - Storage rules can't stop a child's own session editing its own `flags/<uid>` or
   `reviews/<uid>` items (for example with browser tools). Teacher notes are kept in an
   admin-only path for this reason.
+- claude.ai is for adults (Anthropic's consumer terms: at least 18). Children must not use a
+  claude.ai account; the page is teacher-led until a school-run version on the Claude API exists.
+- `tts` and `dictation` are null in Safari and the Claude mobile apps; they need a Chromium browser
+  tab (Chrome on Android, a Chromebook) or the Claude desktop app. iPads may get neither.
+- Republishing from a new conversation is refused until the session has read every line of the
+  live source the refusal saves (3,518 lines for this page). Give that job to a worker with the
+  Artifact tool (general-purpose, Sonnet) to keep the orchestrator's context small, and check the
+  live page afterwards with `Artifact read` and a `path`.
+- The page needs `<meta charset="utf-8">` on its first line. Without it, a large ASCII block at the
+  top (the built-in fonts) makes Chrome guess windows-1252 for the local file, and "I'll read"
+  shows as "Iâ€™ll read". The published wrapper declares UTF-8 anyway.
+- Timing bugs can hide in a passing smoke test: the save race above passed `SMOKE_ONLY` runs
+  and failed only in full runs. A direct check that forces the timing (a save started, then a
+  change 40 ms later) found it every time.

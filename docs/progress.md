@@ -36,16 +36,29 @@
   six engineer rounds and five review rounds; held-out testing showed the word check alone holds
   about 60-80% of unseen risk questions, which is why teacher reading is the main protection.
   Access rules checked on the live page with a probe record (teachers see flags, children don't).
+- 2026-11-29: New session from a handoff. Applied the approved reflect edits A–F to CLAUDE.md and
+  the engineer and reviewer agents. Built the fonts into the page (builder), so it makes no outside
+  requests; the full smoke test then failed in `accountAndVoice`, and the engineer traced it to an
+  older race in the save throttle (a change during a save was written 80 ms later) and fixed it.
+  Checked with a direct timing test (old page: saves 80 ms apart; fixed: 2000 ms) and a full smoke
+  PASS. Published as artifact version 7 (same URL). Set up the `wonder-companion` cloud environment
+  for research. Found that claude.ai is for adults, so the user chose teacher-led tablets now and a
+  school-run version later. Drafted `docs/tablets-and-setup.md` (picture profiles, teacher and DSL
+  PINs, a seven-step set-up screen, chosen sensitive topics, Childline approval, end-of-year
+  deletion and keepsake copies); a reviewer checked it for gaps. Awaiting the user's approval.
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
 
-## Next (suggested, not agreed)
+## Next
+- Build `docs/tablets-and-setup.md` once the user approves it (engineer, then reviewer), test the
+  screening change on fresh held-out questions, publish, then write `docs/school-app-plan.md`.
+
+## Suggested, not agreed
 - Save questions so a child can come back to one tomorrow.
 - A teacher dashboard for reviewing a whole class's stories.
 - "Wonder next": suggest follow-up questions from the book and the child's shelf.
 - Try a live AI book inside Claude and tune `validBook` and the prompt on real output.
-- Decide how children sign in on school tablets.
 - DSL to test the AI check with real examples using Try the safety check, inside Claude.
 - School to complete a DPIA (privacy-legal plugin can draft one) and confirm retention periods.
 
