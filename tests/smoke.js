@@ -2945,7 +2945,7 @@ async function runInWorkers(names, jobs) {
   const bad = [];
   for (const o of outs) {
     const lines = o.out.split('\n'), at = lines.lastIndexOf('FAIL');
-    if (o.out.trim().split('\n').pop() !== 'PASS' || o.code !== 0) bad.push(...(at >= 0 ? lines.slice(at + 1).filter(Boolean) : [`a worker running ${o.names.join(', ')} ended without PASS: ${lines.slice(-5).join(' | ')}`]));
+    if (o.out.trim().split('\n').pop() !== 'PASS' || o.code !== 0) { const got = at >= 0 ? lines.slice(at + 1).filter((l) => l.trim()) : []; bad.push(...(got.length ? got : [`a worker running ${o.names.join(', ')} ended without PASS (exit ${o.code}): ${lines.slice(-5).join(' | ')}`])); }
     const body = lines.filter((l, i) => !/^Screenshots: /.test(l) && l !== 'PASS' && !(at >= 0 && i >= at)).join('\n').trim();
     if (body) console.log(body);
   }
