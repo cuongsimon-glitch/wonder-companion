@@ -440,6 +440,7 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .avtop h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); margin: 0; }
 .avtop h1:focus { outline: none; }
 .avhint { margin: 0; font-size: 1.25rem; color: var(--ink-soft); }
+.avnote { margin: 0; flex-basis: 100%; font-size: 1.15rem; font-weight: 700; color: var(--teal-text); }
 .avbody { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); grid-template-areas: "prev choices" "save choices"; gap: 20px 28px; align-items: start; }
 .avleft { grid-area: prev; }
 .avchoices { grid-area: choices; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px; align-content: start; min-width: 0; }
@@ -1336,8 +1337,9 @@ function carryArt(kind, dim) {
     case "notebook": return draw([
       [`M-16 -40h32a3 3 0 0 1 3 3v40a3 3 0 0 1 -3 3h-32a3 3 0 0 1 -3 -3v-40a3 3 0 0 1 3 -3Z`, "#e0763f", 1], [`M-13 -37h28a2 2 0 0 1 2 2v36a2 2 0 0 1 -2 2h-28a2 2 0 0 1 -2 -2v-36a2 2 0 0 1 2 -2Z`, "#f7f0e0", 1],
       [`M-8 -27h20M-8 -19h17M-8 -11h19`, null, 2, { sop: .7 }], ...[-33, -24, -15, -6].map((y) => [circ(-19, y, 2.4), "#8c939f", 1]), [`M10 -40v-8l4 3l4 -3v8`, "#d9647a", 1]]);
-    default: return `<g transform="rotate(24)">${draw([
-      [`M-3 -42h6a3 3 0 0 1 3 3v32a3 3 0 0 1 -3 3h-6a3 3 0 0 1 -3 -3v-32a3 3 0 0 1 3 -3Z`, "#7f8b9e", 1], [`M-10 -42h20l4 -11h-28Z`, "#aab2c0", 1], [circ(0, -24, 2.2), "#f2a93b", 1], [`M-3.5 -32L-3.5 -14`, null, 1, { sc: "#fff", sw: 1 }]])}<path d="M-13 -55L-24 -88L24 -88L13 -55Z" fill="#fff3b0" opacity="${dim ? .18 : .42}"/></g>`;
+    default: return `<g transform="rotate(22)"><path d="M-8 -44L-26 -80Q0 -90 26 -80L8 -44Z" fill="#fff3b0" opacity="${dim ? .14 : .36}"/><path d="M-5 -45L-12 -75Q0 -80 12 -75L5 -45Z" fill="#fffbe0" opacity="${dim ? .12 : .45}"/><circle cx="0" cy="-43" r="${dim ? 10 : 15}" fill="url(#lampg)" opacity="${dim ? .5 : 1}"/>${draw([
+      [rect(-7, -32, 14, 32, 3), "#d9705f", 1], [rect(-7.2, -21, 14.4, 5, 1), "#a84c40", 0, { op: .9 }], [ln(-7, -21, 7, -21), null, 2], [ln(-7, -16, 7, -16), null, 2], [rect(-2.2, -29, 4.4, 6, 2), "#f7f0e0", 1],
+      [`M-7 -32L-11 -42Q0 -46 11 -42L7 -32Z`, "#9aa3b2", 1], [ell(0, -42.5, 9.6, 3.4), "#fff6c4", 1]])}</g>`;
   }
 }
 /* the same return shape as castArt, plus the finished picture (svg) and what it was drawn from (attrs) */
@@ -1651,11 +1653,11 @@ function buildScene(scene, opts = {}) {
       else (slotItems[SLOT_X[at] ? at : "centre"]).push(it);
     }
     const place = []; /* {it, x, y, z} */
-    const kickBeside = (hero, z) => { /* Pip stands next to the hero on the side towards the edge of the page, so a prop or the villain still has the room between */
+    const kickBeside = (hero, z) => { /* Pip stands next to the hero, on the outer side if there is room (so a prop or the villain still has the middle), else on the inner side */
       const k = kicks.find((x) => !x.placed); if (!k || !hero) return null;
       k.placed = true; const off = (hero.art.w / 2 + 24) * hero.s * .85; let dir = hero.x < 400 ? -1 : hero.x === 400 ? -1 : 1;
-      let x = hero.x + dir * off; if (x < 78 || x > 722) { dir = -dir; x = hero.x + dir * off; }
-      k.x = clamp(x, 78, 722); k.y = hero.y; place.push({ it: k, z }); return k;
+      let x = hero.x + dir * off; if (x < 112 || x > 688) { dir = -dir; x = hero.x + dir * off; } /* room to stand: never in the painting's soft edge */
+      k.x = clamp(x, 112, 688); k.y = hero.y; place.push({ it: k, z }); return k;
     };
     for (const it of bigs) { it.x = SLOT_X[it.at] ?? 400; it.y = GY - (it.id === "house" ? 36 : it.id === "tree" ? 30 : it.id === "rainbow" ? 56 : 22) - (it.def.lift || 0) * 0; place.push({ it, z: 1 }); if (it.def.lift) it.y -= it.def.lift; }
     for (const it of flats) { it.x = SLOT_X[it.at] ?? 400; it.y = GY + (it.id === "river" ? -22 : 14); place.push({ it, z: 2 }); }
@@ -1881,7 +1883,8 @@ const STEP = {
   villain_grow: vilAnd(async () => { await anim(actNode("villain"), [{ transform: "scale(1)" }, { transform: "scale(1.3)" }], 800, { fill: "forwards" }); await pause(250); }),
   villain_shrink: vilAnd(async () => { await anim(actNode("villain"), [{ transform: "scale(1)" }, { transform: "scale(.75)" }], 800, { fill: "forwards" }); await pause(250); }),
   villain_steal: vilAnd(async () => {
-    const v = cp("villain"), x0 = v.x, y0 = v.y, hasHero = hasWho("hero"), tx = hasHero ? cp("hero").x + (x0 > cp("hero").x ? 96 : -96) : x0 - 80;
+    const v = cp("villain"), x0 = v.x, y0 = v.y, hasHero = hasWho("hero"), kk = hasHero && hasWho("pip") ? cp("pip") : null, dirV = hasHero ? (x0 > cp("hero").x ? 1 : -1) : -1;
+    const tx = hasHero ? (kk && Math.sign(kk.x - cp("hero").x) === dirV ? kk.x + dirV * 80 : cp("hero").x + dirV * 96) : x0 - 80; /* next to the hero, or beyond Pip when Pip stands on that side */
     const lan = (hasHero ? castNode("hero").querySelector(".lan") : null) || (hasWho("pip") ? castNode("pip").querySelector(".lan") : null); /* the hero's lantern, or Pip's when the hero carries something else */
     await glide("villain", tx, y0, 420);
     if (lan) lan.style.opacity = 0;
@@ -2953,7 +2956,10 @@ const Store = {
     if (wait > 0) this.timers.set(id, setTimeout(() => this.flush(id), wait)); else this.flush(id);
   },
   flush(id) {
-    if (this.inflight.has(id)) return; /* the running write will pick up the latest */
+    if (this.inflight.has(id)) { /* the running write picks up a later change when it is done. But when the page is being left (a forced flush), there may be no "when it is done": send the latest place now, beside the running write, and never drop it */
+      if (this.force.has(id) && this.pending.has(id) && this.dest(id) === "account") this.sendNow(id);
+      return;
+    }
     const run = async () => {
       while (this.pending.has(id)) {
         /* a change that arrived while a write was running waits out the 2 seconds too (unless it must go now) */
@@ -2971,6 +2977,15 @@ const Store = {
     /* set first, then run: a run that finishes at once must still clear itself */
     this.inflight.set(id, Promise.resolve().then(run).catch(() => {}).finally(() => this.inflight.delete(id)));
   },
+  sendNow(id) { /* a write that must go out at once although another is still running (both carry the whole record, and the later one is sent last) */
+    const json = this.pending.get(id); this.pending.delete(id); this.force.delete(id); this.lastAt.set(id, Date.now());
+    const key = id + "\u0000now", prev = this.inflight.get(key) || Promise.resolve();
+    const run = prev.then(() => this.writeAccount(id, JSON.parse(json))).then((ok) => {
+      if (ok) { this.lastWrite.set(id, json); this.src.set(id, "account"); }
+      else { if (!this.pending.has(id)) this.pending.set(id, json); this.note = "Your book could not be saved just now. It will be saved again the next time you turn a page."; this.changed(); } /* not lost: the next change writes it again */
+    }).catch(() => {}).finally(() => { if (this.inflight.get(key) === run) this.inflight.delete(key); });
+    this.inflight.set(key, run);
+  },
   /* leaving the page: save the place now, without waiting out the 2 second pause */
   flushAll() {
     for (const [id, json] of [...this.pending]) {
@@ -2980,7 +2995,7 @@ const Store = {
   },
   async remove(id) {
     clearTimeout(this.timers.get(id)); this.pending.delete(id); this.force.delete(id);
-    await (this.inflight.get(id) || Promise.resolve());
+    await (this.inflight.get(id) || Promise.resolve()); await (this.inflight.get(id + "\u0000now") || Promise.resolve());
     this.docs.delete(id); this.lastWrite.delete(id); this.queued.delete(id);
     if (this.src.get(id) === "account" && dbCap && this.cid && this.role === "child") { try { await this.col().doc(id).delete(); } catch {} }
     this.src.delete(id); this.changed();
@@ -3023,7 +3038,8 @@ const toneOf = (mood) => MOOD_TONE[mood] || "neutral";
 const MOOD_WORD = { up: "things go well", down: "a setback", neutral: "calm", low: "the low point", rising: "things look up", triumph: "triumph", warm: "warm", calm: "calm" };
 /* who the hero is, for showing a book: the child whose tablet this is (their first name and avatar), or "Wren" and the default avatar when there is no child (an unset tablet, the teacher trying things out). The AI only ever writes the place-holder [HERO]. */
 const tabletChild = () => (Store.role === "child" ? School.child() : null);
-const heroOf = (child) => ({ name: child && typeof child.name === "string" && child.name ? child.name : "Wren", avatar: cleanAvatar(child && child.avatar) });
+let tryOut = null; /* the teacher's tablet, trying the avatar maker: the avatar that was picked, for this visit only. Never written anywhere. */
+const heroOf = (child) => ({ name: child && typeof child.name === "string" && child.name ? child.name : "Wren", avatar: cleanAvatar(child ? child.avatar : tryOut) });
 const heroText = (s, child) => String(s ?? "").split("[HERO]").join(child && typeof child.name === "string" && child.name ? child.name : "Wren");
 function heroBook(book, child) { /* a copy of the book with the hero's name in every string (the stored book keeps [HERO]); child undefined: keep the hero it already has, else this tablet's child */
   const who = child === undefined ? (book.hero || heroOf(tabletChild())) : heroOf(child);
@@ -3107,7 +3123,7 @@ function avatarPreviewSvg(av, pronoun) { /* the big picture: the avatar, with Pi
 function renderAvatarMaker() {
   setStep("avatar");
   const child = tabletChild(), teacher = Store.role === "teacher";
-  const cur = { ...cleanAvatar(child && child.avatar), pronoun: child && PRONOUNS.includes(child.pronoun) ? child.pronoun : "they" };
+  const cur = { ...cleanAvatar(child ? child.avatar : tryOut), pronoun: child && PRONOUNS.includes(child.pronoun) ? child.pronoun : "they" };
   const head = (id, text) => el("h2", { id, text });
   const groups = []; const press = [];
   const choice = (kind, value, node) => { node.dataset.pick = kind; node.dataset.value = String(value); press.push([node, kind, value]); return node; };
@@ -3147,14 +3163,15 @@ function renderAvatarMaker() {
   setPanel(
     el("div", { class: "avmaker" },
       el("div", { class: "avtop" }, el("button", { class: "ghostbtn big", type: "button", id: "avatarBack", onclick: () => { renderAsk(""); $("#changeMe")?.focus(); } }, icon("back"), el("span", { text: "Back" })), h1,
-        el("p", { class: "avhint", id: "avatarHint", text: "Pick what you like. You can change me any time." })),
+        el("p", { class: "avhint", id: "avatarHint", text: "Pick what you like. You can change me any time." }),
+        teacher ? el("p", { class: "avnote", id: "avatarNote", text: "This is a try-out. Nothing is saved on the teacher’s tablet." }) : null),
       el("div", { class: "avbody" },
         el("div", { class: "avleft" }, prev),
         el("div", { class: "avchoices" }, el("div", { class: "avcol" }, skinGroup, hairColGroup, coatGroup, glassGroup), el("div", { class: "avcol" }, hairGroup, carryGroup, proGroup)),
-        el("div", { class: "avsavebox" }, save, teacher ? el("p", { class: "label", id: "avatarNote", text: "This is the teacher’s tablet, so this is only a try-out. Nothing is saved." }) : null, status))));
+        el("div", { class: "avsavebox" }, save, status))));
   paint();
   async function doSave() {
-    if (teacher) { renderAsk(""); $("#changeMe")?.focus(); return; } /* the teacher's tablet has no child to save for */
+    if (teacher) { tryOut = cleanAvatar(cur); renderAsk(""); $("#changeMe")?.focus(); return; } /* the teacher's tablet has no child to save for: the picture changes for this visit and nothing is written */
     save.disabled = true; status.textContent = "Saving…";
     const ok = await saveAvatar(cleanAvatar(cur), cur.pronoun);
     if (!$("#avatarSave")) return; /* the child went somewhere else while it was saving */

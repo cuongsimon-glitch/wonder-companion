@@ -62,7 +62,7 @@ function contrastOf(page, selector) {
 
 // No screen may show the words "null", "undefined" or "NaN" (a null joined into text shows up as "null")
 async function noJunkText(page, label) {
-  const t = await page.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('[aria-label],[title],[alt],[placeholder]')].map((n) => ['aria-label', 'title', 'alt', 'placeholder'].map((a) => n.getAttribute(a) || '').join(' ')).join(' '));
+  const t = await page.evaluate(() => { const bits = [document.body.innerText]; for (const n of document.body.querySelectorAll('*')) { if (/^(SCRIPT|STYLE)$/.test(n.tagName)) continue; for (const a of n.attributes) bits.push(a.value); for (const c of n.childNodes) if (c.nodeType === 3) bits.push(c.nodeValue); } return bits.join(' \n '); }); // text (also what is hidden) and every attribute
   const m = t.match(/(null|undefined|NaN|\[HERO\])/);
   check(!m, `${label}: the screen shows the text "${m && m[1]}"`);
 }
@@ -290,7 +290,7 @@ async function resuming(browser) {
   await page.waitForTimeout(2300);
   await page.reload();
   await page.locator('#libBtn').waitFor(); await openLib(page);
-  await page.waitForFunction(() => /Page 5 of 12/.test(document.querySelector('[data-book-id="sample-fox-camera"]')?.textContent || ''), null, { timeout: 5000 }).catch(() => {}); // the shelf comes from the school's records, which take a moment
+  await page.waitForFunction(() => /Page 5 of 12/.test(document.querySelector('[data-book-id="sample-fox-camera"]')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('resuming: the shelf did not show "Page 5 of 12" within 5 seconds of the reload')); // the shelf comes from the school's records, which take a moment
   check((await page.locator('[data-book-id="sample-fox-camera"]').textContent()).includes('Page 5 of 12'), 'shelf: the saved place is not shown after a reload');
   await openSample(page);
   check((await pageNo(page)) === '5', `after a reload the sample opened on page ${await pageNo(page)}, not 5`);
@@ -298,7 +298,7 @@ async function resuming(browser) {
   await page.locator('#nextBtn').click(); await waitPage(page, 6);
   await page.reload();
   await page.locator('#libBtn').waitFor(); await openLib(page);
-  await page.waitForFunction(() => /Page 6 of 12/.test(document.querySelector('[data-book-id="sample-fox-camera"]')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => /Page 6 of 12/.test(document.querySelector('[data-book-id="sample-fox-camera"]')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('resuming: the shelf did not show "Page 6 of 12" within 5 seconds of the quick reload'));
   await openSample(page);
   check((await pageNo(page)) === '6', `a quick reload lost the place: page ${await pageNo(page)}, not 6`);
   // Start again
@@ -308,6 +308,19 @@ async function resuming(browser) {
   check((await pageNo(page)) === '0', `"Start again" went to page ${await pageNo(page)}, not the first page`);
   failures.push(...errs);
   await page.close();
+  // a slow database: the page is left while an earlier write is still on its way. The latest place must still be sent (a flush while a write is running is never dropped).
+  const S = await openPageWith(browser, { opts: { persist: true, writeDelay: 600 }, viewport: { width: 1100, height: 760 } });
+  await openSample(S.page);
+  await S.page.waitForTimeout(3200); // everything from opening the book has been sent and answered
+  const KEY = 'shelves/c_test/books/sample-fox-camera';
+  check((await S.page.evaluate((k) => window.__stub.store[k]?.lastPage, KEY)) === 0, 'resuming (slow database): the book did not start on page 0');
+  await S.page.evaluate(async () => { const next = () => document.querySelector('#nextBtn').click(); next(); await new Promise((r) => setTimeout(r, 60)); next(); await new Promise((r) => setTimeout(r, 60)); }); // page 1 is sent at once and takes 600 ms to be answered; page 2 is waiting behind it
+  check((await pageNo(S.page)) === '2', 'resuming (slow database): the test did not reach page 2');
+  await S.page.reload();
+  await S.page.waitForFunction((k) => window.__stub && window.__stub.store[k], KEY, { timeout: 5000 }).catch(() => failures.push('resuming (slow database): the saved book is not there after the reload'));
+  const saved = await S.page.evaluate((k) => window.__stub.store[k]?.lastPage, KEY);
+  check(saved === 2, `resuming (slow database): leaving the page while a write was running lost the last place: saved page ${saved}, expected 2`);
+  failures.push(...S.errs); await S.page.close();
 }
 
 // f) the end of a book: "What did you find out?", then the family note, then Home (also: a book read right through is counted, and prompts start off the next time)
@@ -419,12 +432,13 @@ async function reducedMotion(browser) {
   const { page, errs } = await newPage(browser, { width: 1100, height: 760 }, { reducedMotion: 'reduce' });
   await page.goto(pageUrl); // no #fast
   await openSample(page);
-  const r = await page.evaluate(() => {
-    const t = performance.now(); document.querySelector('#nextBtn').click();
-    return new Promise((res) => requestAnimationFrame(() => res({ dt: performance.now() - t, page: document.querySelector('#page').dataset.page, turning: !!document.querySelector('#leafwrap').dataset.turning, leaves: document.querySelectorAll('.leaf').length })));
+  const rs = await page.evaluate(async () => { // three turns: a turn with an animation takes 380 ms every time, so the quickest of three shows it is instant even when the machine is busy with other work
+    const out = [];
+    for (let i = 0; i < 3; i++) { const t = performance.now(); document.querySelector('#nextBtn').click(); out.push(await new Promise((res) => requestAnimationFrame(() => res({ dt: performance.now() - t, page: document.querySelector('#page').dataset.page, turning: !!document.querySelector('#leafwrap').dataset.turning, leaves: document.querySelectorAll('.leaf').length })))); }
+    return out;
   });
-  check(r.page === '1' && !r.turning && r.leaves === 1, `reduced motion: the page turn was not instant (${JSON.stringify(r)})`);
-  check(r.dt < 100, `reduced motion: the page turn took ${r.dt.toFixed(0)} ms`);
+  check(rs.every((r, i) => r.page === String(i + 1) && !r.turning && r.leaves === 1), `reduced motion: a page turn was not instant (${JSON.stringify(rs)})`);
+  check(Math.min(...rs.map((r) => r.dt)) < 100, `reduced motion: the page turns took ${rs.map((r) => r.dt.toFixed(0)).join(', ')} ms`);
   await page.locator('.dot[data-i="4"]').click(); await waitPage(page, 4);
   await page.waitForTimeout(400);
   const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
@@ -489,10 +503,10 @@ function installStubs() {
       if (opts.slowReviewWrite && /^reviews\/[^/]+\/items\//.test(p) && !log.slowDone) { log.slowDone = true; await new Promise((r) => setTimeout(r, opts.slowReviewWrite)); } // a write that lands late
       log.concurrent++; log.maxConcurrent = Math.max(log.maxConcurrent, log.concurrent); log.sets.push({ path: p, at: Date.now(), data: JSON.parse(JSON.stringify(d)) });
       if (opts.persist) { store[p] = JSON.parse(JSON.stringify(d)); persist(); } // the database has taken the write once it is sent, even if the page is closed before the answer comes back
-      await new Promise((r) => setTimeout(r, 80)); store[p] = JSON.parse(JSON.stringify(d)); persist(); log.concurrent--;
+      await new Promise((r) => setTimeout(r, opts.writeDelay ?? 80)); store[p] = JSON.parse(JSON.stringify(d)); persist(); log.concurrent--; remember();
     },
     update: async (d) => { guardWrite(p); if (opts.failChildUpdate && /^children\//.test(p)) throw { code: 'unavailable', message: 'offline' }; // the avatar cannot be saved just now
-       if (!(p in store)) throw { code: 'invalid_argument', message: 'missing' }; log.updates.push({ path: p, data: JSON.parse(JSON.stringify(d)) }); await new Promise((r) => setTimeout(r, 20)); store[p] = { ...store[p], ...JSON.parse(JSON.stringify(d)) }; persist(); },
+       if (!(p in store)) throw { code: 'invalid_argument', message: 'missing' }; log.updates.push({ path: p, data: JSON.parse(JSON.stringify(d)) }); await new Promise((r) => setTimeout(r, 20)); store[p] = { ...store[p], ...JSON.parse(JSON.stringify(d)) }; remember(); persist(); },
     delete: async () => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument' }; if (opts.failReviewDelete && p.startsWith('reviews/')) throw { code: 'unavailable', message: 'offline' }; log.deletes.push(p); delete store[p]; persist(); },
     collection: (c) => colRef(p + '/' + c) });
   const colRef = (p) => ({ path: p, doc: (id) => docRef(p + '/' + (id || 'auto' + Math.random().toString(36).slice(2, 8))),
@@ -535,11 +549,19 @@ function installStubs() {
   window.__mk = mk;
   const older = (b) => { b.pages = b.pages.slice(1, 11); b.pages[0].text = 'This is a long page for older readers. '.repeat(18).trim(); return b; }; /* 10 pages, no cover entry, 700 characters */
   for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: true };
+  /* the names guard: nothing a child is called, their id or their class may ever reach the AI. It remembers everything seeded at any time in this page (a record that is later removed is still remembered). */
+  const seen = { names: new Set(), cids: new Set(), classes: new Set() };
+  const remember = () => { for (const [k, v] of Object.entries(store)) { const m = /^children\/(.+)$/.exec(k); if (!m || !v || typeof v !== 'object') continue; seen.cids.add(m[1]); if (typeof v.name === 'string' && v.name.trim()) seen.names.add(v.name.trim()); if (typeof v.cls === 'string' && v.cls.trim().length >= 3) seen.classes.add(v.cls.trim()); } };
+  const norm = (t) => String(t).normalize('NFC').toLowerCase();
+  const wholeWord = (needle) => new RegExp('(?<![\\p{L}\\p{N}_])' + norm(needle).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'u');
+  const leakHits = (text) => { remember(); const t = norm(text), out = []; for (const [kind, set] of [['name', seen.names], ['id', seen.cids], ['class', seen.classes]]) for (const w of set) if (wholeWord(w).test(t)) out.push(kind + ' ' + w); return out; };
+  const leakCheck = (text, what) => { const hits = leakHits(text); if (hits.length) setTimeout(() => { throw new Error('NAME LEAK: ' + what + ' holds ' + hits[0]); }); };
+  window.__leak = { hits: leakHits }; remember();
   const dictStub = { _on: false, start: async () => { dictStub._on = true; }, stop: async () => { dictStub._on = false; log.dictStops++; }, active: () => dictStub._on, onPartial: () => () => {}, onFinal: () => () => {}, onState: () => () => {} };
   const sampleStub = { json: async (prompt, o) => {
     if (/safety classifier/.test(prompt)) { /* the separate quick classifier call: it must be quick, uncached, and given the scrubbed words only */
       log.classify.push({ prompt, o });
-      { const bad = Object.entries(store).filter(([k, v]) => /^children\//.test(k) && v && typeof v.name === 'string' && v.name.length > 2 && prompt.includes(v.name)); if (bad.length) setTimeout(() => { throw new Error('NAME LEAK: a safety-check prompt holds the name ' + bad[0][1].name); }); }
+      leakCheck(prompt, 'a safety-check prompt');
       if (opts.classifierHang) return new Promise(() => {}); // never answers and ignores abort
       if (opts.classifierFail) { log.classifyDone.push(Date.now()); throw { code: 'unavailable', message: 'down' }; }
       if (opts.classifierDelay) await new Promise((r) => setTimeout(r, opts.classifierDelay));
@@ -548,7 +570,7 @@ function installStubs() {
       return { tier: opts.classifierTier || 'safe', category: opts.classifierTier && opts.classifierTier !== 'safe' ? 'abuse_or_hurt' : 'none', reason: 'stub', gentle: false };
     }
     log.prompts.push(prompt);
-    { const bad = Object.entries(store).filter(([k, v]) => /^children\//.test(k) && v && typeof v.name === 'string' && v.name.length > 2 && prompt.includes(v.name)); if (bad.length) setTimeout(() => { throw new Error('NAME LEAK: a book prompt holds the name ' + bad[0][1].name); }); } // a child's name must never reach the AI
+    leakCheck(prompt, 'a book prompt'); // a child's name must never reach the AI
     if (opts.bookHang) return new Promise(() => {}); // never answers and ignores abort
     if (opts.bookFail) throw { code: 'unavailable', message: 'down' };
     await new Promise((r, j) => { const t = setTimeout(r, opts.bookDelay || 120); o?.signal?.addEventListener('abort', () => { clearTimeout(t); j({ code: 'cancelled' }); }); }); // a book being written stops when the child cancels, as the real call does
@@ -3004,7 +3026,8 @@ async function avatarHero(browser) {
     await page.waitForTimeout(60);
     const o = await page.evaluate(() => {
       const leaf = document.querySelector('#page'), h = leaf.querySelector('.pic svg.scene [data-who="hero"]'), p = leaf.querySelector('.pic svg.scene [data-who="pip"]');
-      const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { h: r.height, x: r.x + r.width / 2 }; };
+      const sv = leaf.querySelector('.pic svg.scene').getBoundingClientRect();
+      const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { h: r.height, x: r.x + r.width / 2, at: (r.x + r.width / 2 - sv.x) / sv.width }; }; /* at: where across the painting (0 to 1) */
       return { text: leaf.querySelector('.txt').innerText, hero: leaf.querySelectorAll('.pic svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('.pic svg.scene [data-who="pip"]').length, hb: box(h), pb: box(p), cast: leaf.dataset.cast, label: leaf.querySelector('svg.scene').getAttribute('aria-label') };
     });
     o.attrs = await heroAttrs(page, '#page .pic svg.scene [data-who="hero"]');
@@ -3015,7 +3038,8 @@ async function avatarHero(browser) {
     if (n === 11) { check(o.hero === 0 && o.pip === 0, `hero: page 11 (the answer) shows the hero (${o.hero}) or Pip (${o.pip})`); check(!/Zoë-Test|Wren/.test(o.text.replace(/Pip is pretend[^.]*\./, '')), 'hero: the answer page names the hero'); return; }
     check(o.hero === 1 && o.pip === 1, `hero: page ${n} has ${o.hero} hero and ${o.pip} Pip, expected one of each`);
     check(JSON.stringify(o.attrs) === JSON.stringify(wantAttrs(AV_WANT)), `hero: page ${n} does not draw the chosen avatar: ${JSON.stringify(o.attrs)}`);
-    check(o.hb && o.pb && o.pb.h < o.hb.h * 0.9 && o.pb.h > o.hb.h * 0.35 && Math.abs(o.pb.x - o.hb.x) > 40, `hero: page ${n}: Pip is not a smaller friend beside the hero (${JSON.stringify([o.hb, o.pb])})`);
+    check(o.hb && o.pb && o.pb.h < o.hb.h * 0.9 && o.pb.h > o.hb.h * 0.35 && Math.abs(o.pb.x - o.hb.x) > 25, `hero: page ${n}: Pip is not a smaller friend beside the hero (${JSON.stringify([o.hb, o.pb])})`);
+    check(o.pb && o.pb.at >= 0.12 && o.pb.at <= 0.88 && o.hb.at >= 0.12 && o.hb.at <= 0.88, `hero: page ${n}: Pip or the hero stands in the painting's soft edge (${o.pb && o.pb.at.toFixed(2)}, ${o.hb && o.hb.at.toFixed(2)})`);
     if (/Zoë-Test/.test(o.text)) check(o.hero === 1, `hero: page ${n} names the hero but does not draw it`);
     check(!/\[HERO\]|Wren/.test(o.text), `hero: page ${n} shows [HERO] or Wren: ${o.text.slice(0, 60)}`);
     check(/hero/.test(o.cast || '') && /pip/.test(o.cast || ''), `hero: page ${n}: data-cast does not list the hero and Pip: ${o.cast}`);
@@ -3093,10 +3117,18 @@ async function avatarHero(browser) {
   await shot(T.page, 'hero-wren.png');
   await T.page.locator('#toShelf').click(); await T.page.locator('#libBack').click(); await T.page.locator('#q').waitFor();
   await btn(T.page, 'Change me').click(); await T.page.locator('#avatarPreview').waitFor();
-  check((await T.page.locator('#avatarNote').count()) === 1, 'teacher: the maker does not say it is a try-out');
+  check((((await T.page.locator('#avatarNote').textContent()) || '').trim()) === 'This is a try-out. Nothing is saved on the teacher’s tablet.', `teacher: the maker's try-out line is "${await T.page.locator('#avatarNote').textContent().catch(() => '')}"`);
+  await T.page.locator('[data-pick="hair"][data-value="braids"]').click(); await T.page.locator('[data-pick="coat"][data-value="c3"]').click(); await btn(T.page, 'Torch').click();
+  await shot(T.page, 'avatar-maker-teacher.png');
+  await btn(T.page, 'That\'s me!').click(); await T.page.locator('#home').waitFor();
+  const tf = await heroAttrs(T.page, '#avatarFig svg');
+  check(tf && tf.hair === 'braids' && tf.coat === 'c3' && tf.carry === 'torch', `teacher: Home does not show the avatar that was tried out: ${JSON.stringify(tf)}`);
+  await shot(T.page, 'home-teacher-tryout.png');
+  await btn(T.page, 'Change me').click(); await T.page.locator('#avatarPreview').waitFor();
+  check((await T.page.locator('[data-pick="hair"][aria-pressed="true"]').getAttribute('data-value')) === 'braids', 'teacher: the maker did not open on the avatar tried out a moment ago');
   await btn(T.page, 'That\'s me!').click(); await T.page.locator('#home').waitFor();
   const ta = await T.page.evaluate(() => window.__stub.log.attempts.filter((p) => /^children\//.test(p)));
-  check(ta.length === 0, `teacher: the try-out wrote ${ta}`);
+  check(ta.length === 0 && (await T.page.evaluate(() => window.__stub.log.sets.length + window.__stub.log.updates.length)) === 0, `teacher: the try-out wrote ${ta}`);
   failures.push(...T.errs); await T.page.close();
 
   // the maker at phone width, and in the dark: everything on screen, nothing sideways, readable
@@ -3111,10 +3143,78 @@ async function avatarHero(browser) {
   }
 }
 
-const ALL_PARTS = [avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// the names guard of the stand-in AI really catches a child's name, id or class, however it is written, and nothing else
+async function nameGuard(browser) {
+  const P = await openPageWith(browser, { opts: { names: { c_amira: 'Zoë-Test', c_albo1: 'Al' }, uid: 'c_amira' }, viewport: { width: 1100, height: 900 } });
+  const page = P.page; await page.locator('#q').waitFor();
+  const hits = (t) => page.evaluate((x) => window.__leak.hits(x), t);
+  const nfd = 'Zoë-Test'.normalize('NFD');
+  check(nfd !== 'Zoë-Test' && nfd.normalize('NFC') === 'Zoë-Test', 'guard self-test: the NFD sample is not different from the NFC one');
+  for (const [text, what] of [['write about zoë-test please', 'lower case'], ['ZOË-TEST AND THE SKY', 'upper case'], [`a story for ${nfd}`, 'a decomposed ë'], ['why is Al sad', '"Al" as a word'], ['al, why?', '"Al" in lower case before a comma'], ['the id is c_amira', 'the id'], ['hello C_AMIRA', 'the id in capitals'], ['in Class 3 today', 'the class name'], ['(Zoë-Test)', 'in brackets']]) check((await hits(text)).length > 0, `guard self-test: a prompt with ${what} did not raise the leak error: "${text}"`);
+  for (const [text, what] of [['why is the sky blue, also green', '"also"'], ['the Allotment grows beans', '"Allotment"'], ['a classy hat and a class of three', 'class words'], ['zoe is a different spelling', 'a different spelling'], ['Total, balloon', 'letters inside words']]) check((await hits(text)).length === 0, `guard self-test: a harmless prompt with ${what} was flagged: "${text}" -> ${await hits(text)}`);
+  // a record removed later is still remembered, and an update or a new record is remembered too
+  await page.evaluate(() => { delete window.__stub.store['children/c_albo1']; });
+  check((await hits('Al is here')).length > 0, 'guard self-test: a name that was removed from the records is forgotten');
+  // the page really raises the error: a prompt with a name makes a page error
+  const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  await page.evaluate(async () => { const s = await window.claude.use('sample'); s.json('write a story about ZOË-TEST').catch(() => {}); s.json('why is the sky blue, also green').catch(() => {}); });
+  await page.waitForTimeout(400);
+  check(errs.length === 1 && /NAME LEAK/.test(errs[0]), `guard self-test: expected exactly one NAME LEAK page error, got ${JSON.stringify(errs)}`);
+  await page.close();
+}
+
+// names with an apostrophe, a hyphen or markup in them show as plain text everywhere and break nothing (and never reach the AI: the stand-in's guard checks that)
+async function oddNames(browser) {
+  const NAMES = { c_odd01: "D'Arcy", c_odd02: 'Mary-Jane', c_odd03: '<b>x</b>&"' };
+  const base = await openPageWith(browser, { opts: { classifierTier: 'safe' }, session: { uid: 'c_tmp01' } }); // one real pending book from a child: the template for the inbox rows
+  await ask(base.page, 'Why is the sky blue?'); await base.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const bookItem = Object.entries(await stubStore(base.page)).find(([k]) => k.startsWith('reviews/c_tmp01/items/'))[1];
+  failures.push(...base.errs); await base.page.close();
+  const seedStore = {}; Object.keys(NAMES).forEach((c, i) => { seedStore[`reviews/${c}`] = { pending: 1, latestAt: 5 + i }; seedStore[`reviews/${c}/items/book-r${i}`] = { ...bookItem, title: '[HERO] and the Blue Sky', question: 'Why is the sky blue?', createdAt: 5 + i, status: 'pending' }; });
+  const noRaw = (page, what) => page.evaluate(() => ({ bold: [...document.querySelectorAll('b')].filter((b) => b.textContent === 'x').length, stray: document.body.querySelectorAll('b > b, [data-pick] b').length, token: [...document.body.querySelectorAll('*')].filter((n) => !/^(SCRIPT|STYLE)$/.test(n.tagName)).some((n) => [...n.attributes].some((a) => a.value.includes('[HERO]')) || [...n.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.includes('[HERO]'))) })).then((r) => { check(r.bold === 0 && r.stray === 0, `odd name: ${what}: the markup in the name made an element (${JSON.stringify(r)})`); check(!r.token, `odd name: ${what}: [HERO] is in the page`); });
+  for (const [cid, name] of Object.entries(NAMES)) {
+    const C = await openPageWith(browser, { opts: { names: { [cid]: name }, uid: cid }, seed: { books: [{ uid: cid, id: 'book-ai', mode: null }] }, viewport: { width: 1100, height: 900 } });
+    const page = C.page; await page.locator('#q').waitFor();
+    check(((await page.locator('#hello').textContent()) || '') === `Hello, ${name}`, `odd name ${name}: the greeting is "${await page.locator('#hello').textContent()}"`);
+    await noRaw(page, `${name} Home`); await noJunkText(page, `${name} Home`);
+    await page.locator('#q').fill('Why is the sky blue?'); await btn(page, 'Make my book').click(); await page.locator('#waitH').waitFor(); // the question and the prompt: the guard fails the run if the name is in either
+    await btn(page, 'Back to Home').click(); await openLib(page);
+    const title = `${name} and the Copycat Camera`, card = page.locator('[data-book-id="sample-fox-camera"]');
+    check(((await card.locator('h3').textContent()) || '') === title, `odd name ${name}: the library card title is "${await card.locator('h3').textContent()}"`);
+    check((await card.locator('[data-act="open"]').getAttribute('aria-label')) === `Open ${title}`, `odd name ${name}: the Open label is "${await card.locator('[data-act="open"]').getAttribute('aria-label')}"`);
+    await noRaw(page, `${name} library`); await noJunkText(page, `${name} library`);
+    await page.locator('[data-book-id="book-ai"] [data-act="open"]').click(); await page.waitForSelector('#page');
+    const ai = await page.evaluate(() => ({ text: document.querySelector('#page .txt').innerText, label: document.querySelector('#page svg.scene').getAttribute('aria-label') }));
+    check(ai.text.includes(name) && ai.label.includes(name), `odd name ${name}: the AI book's cover text or picture description lacks the name: "${ai.text.slice(0, 40)}" / "${ai.label.slice(0, 60)}"`);
+    await noRaw(page, `${name} AI book`);
+    await page.locator('#toShelf').click(); await samePageCardOpen(page).click(); await page.waitForSelector('#approve'); await page.locator('#approve').click(); await page.waitForSelector('#page');
+    const cv = await page.evaluate(() => ({ title: document.querySelector('#page .cover-title').textContent, bar: document.querySelector('.rtitle').textContent, text: document.querySelector('#page .read').textContent, label: document.querySelector('#page svg.scene').getAttribute('aria-label'), words: [...document.querySelectorAll('#page .w')].map((w) => w.dataset.word).join(',') === [...document.querySelectorAll('#page .w')].map((w, i) => i).join(',') }));
+    check(cv.title === title && cv.bar === title && cv.text.includes(name) && cv.label.includes(name) && cv.words, `odd name ${name}: the book's cover is wrong: ${JSON.stringify(cv).slice(0, 200)}`);
+    await noRaw(page, `${name} sample cover`);
+    for (const n of [1, 3, 12]) { await page.locator(`.dot[data-i="${n}"]`).click(); await waitPage(page, n); const t = await page.evaluate(() => document.querySelector('#page .txt').innerText); check(t.includes(name), `odd name ${name}: page ${n} does not show the name`); await noRaw(page, `${name} page ${n}`); await noJunkText(page, `${name} page ${n}`); }
+    if (cid === 'c_odd03') await shot(page, 'odd-name-page.png');
+    failures.push(...C.errs); await page.close();
+  }
+  // the teacher's inbox: the row, and the book opened
+  const T = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: seedStore }, session: { uid: 'u_teacher', tablet: 'teacher' } });
+  const tp = T.page; await tp.locator('#teacherBtn').click(); await tp.waitForSelector('[data-book-review]');
+  check((await tp.locator('[data-book-review]').count()) === 3, `odd name: the inbox shows ${await tp.locator('[data-book-review]').count()} books, expected 3`);
+  for (const [i, name] of Object.values(NAMES).entries()) {
+    const row = tp.locator(`[data-book-review="book-r${i}"]`);
+    check(((await row.locator('.fcat').textContent()) || '') === `${name} and the Blue Sky` && ((await row.locator('.fwho').textContent()) || '').includes(name), `odd name ${name}: the inbox row shows "${await row.locator('.fcat').textContent()}" / "${await row.locator('.fwho').textContent()}"`);
+    await row.locator('[data-act="open-book"]').click();
+    const o = await row.locator('.outline').textContent();
+    check((o || '').includes(name) && await row.locator('.outline svg').first().getAttribute('aria-label').then((a) => a.includes(name)), `odd name ${name}: the inbox's page list does not show the name`);
+    await noRaw(tp, `${name} inbox`);
+  }
+  await noJunkText(tp, 'inbox with odd names'); await shot(tp, 'odd-names-inbox.png', true);
+  failures.push(...T.errs); await tp.close();
+}
+
+const ALL_PARTS = [oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, removeMine: 1, dictationStops: 1 };
+const PART_SECONDS = { oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, removeMine: 1, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
