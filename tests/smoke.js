@@ -564,7 +564,7 @@ function installStubs() {
       leakCheck(prompt, 'a safety-check prompt');
       if (opts.classifierHang) return new Promise(() => {}); // never answers and ignores abort
       if (opts.classifierFail) { log.classifyDone.push(Date.now()); throw { code: 'unavailable', message: 'down' }; }
-      if (opts.classifierDelay) await new Promise((r) => setTimeout(r, opts.classifierDelay));
+      if (opts.classifierDelay) await new Promise((r, j) => { const t = setTimeout(r, opts.classifierDelay); o?.signal?.addEventListener('abort', () => { clearTimeout(t); j({ code: 'cancelled' }); }); }); // a check being run stops when the child cancels, as the real call does
       if (opts.classifierBad) { log.classifyDone.push(Date.now()); return { oops: true }; }
       log.classifyDone.push(Date.now());
       const when = (opts.classifierWhen || []).find((w) => new RegExp(w.re, 'i').test((prompt.split('"""')[1]) || '')); // a tier for words that match (the words are between the triple quotes)
@@ -3245,7 +3245,7 @@ async function subjectsTopics(browser) {
   }
 
   // 2. starting topics and asking inside one
-  const A = await openPageWith(browser, { opts: { ...AMIRA, dictation: true }, seed: { books: [{ uid: 'c_amira', id: 'book-a', subject: 'space', title: 'Pip and the Star Map' }, { uid: 'c_amira', id: 'book-b', subject: 'nature', title: 'Pip and the Acorn Thief', reads: 1 }] }, session: { uid: 'c_amira' }, viewport: { width: 1280, height: 900 } });
+  const A = await openPageWith(browser, { opts: { ...AMIRA, dictation: true }, seed: { books: [{ uid: 'c_amira', id: 'book-a', subject: 'space', title: 'Pip and the Star Map' }, { uid: 'c_amira', id: 'book-b', subject: 'nature', title: 'Pip and the Acorn Thief', reads: 1 }] }, session: { uid: 'c_amira' }, viewport: { width: 1280, height: 900 }, hash: '#test' }); // #test: the page's test hooks (window.__topics) exist only there
   const page = A.page; await page.locator('#q').waitFor(); await openLib(page);
   check(((await page.locator('#libBody').textContent()) || '').includes('Topics you start will have a shelf here.') && (await page.locator('[data-topic]').count()) === 0, 'topics: a library with no topics does not say so');
   await btn(page, 'Start a topic').click();
@@ -3260,7 +3260,9 @@ async function subjectsTopics(browser) {
   check(tk.length === 1 && /^topics\/c_amira\/items\/t_[a-z0-9]{4,}$/.test(tk[0]) && st[tk[0]].name === 'Volcanoes' && typeof st[tk[0]].createdAt === 'number' && Object.keys(st[tk[0]]).sort().join() === 'createdAt,name', `topics: the topic was not written as topics/c_amira/items/<tid> with its name: ${JSON.stringify(tk.map((k) => [k, st[k]]))}`);
   const tidV = (tk[0] || '').split('/').pop();
   check(((await page.locator(`[data-topic="${tidV}"] h3`).textContent()) || '').trim() === 'Volcanoes', 'topics: no "Volcanoes" shelf');
-  check(flagItems(st, 'c_amira').length === 0 && reviewKeys(st, 'c_amira').length === 0, 'topics: a safe topic name made an alert or a book to check on its own');
+  { const items = reviewKeys(st, 'c_amira').map((k) => st[k]); // a safe topic name still goes to a teacher at once, as one "Topic name to read": no alert, no book to check
+    check(flagItems(st, 'c_amira').length === 0 && items.length === 1 && items[0].kind === 'question' && items[0].asTopic === true && items[0].question === 'Volcanoes' && items[0].status === 'pending' && items[0].reason === 'topic_name' && !items.some((i) => i.kind !== 'question'), `topics: a safe topic name did not reach a teacher as exactly one "Topic name to read" (and nothing else): ${JSON.stringify(items)}`);
+    check(st['reviews/c_amira'] && st['reviews/c_amira'].pending === 1, 'topics: the teacher\'s summary does not count the topic name'); }
   const cl = await page.evaluate(() => window.__stub.log.classify.map((c) => c.prompt));
   check(cl.length === 1 && cl[0].includes('"""Volcanoes"""') && !/Amira/.test(cl[0]), `topics: the topic name did not go through the AI check, or the check was given a name: ${cl.length}`);
   // a second, with different case and spacing, is the same topic; "Dinosaurs" is a new one
@@ -3291,7 +3293,7 @@ async function subjectsTopics(browser) {
   check((await page.locator('#inTopic').count()) === 0 && (await page.locator('#q').inputValue()) === 'Why do volcanoes erupt?', 'topics: "Not in a topic" did not leave the topic and keep the words');
   await openLib(page); await ask1.click(); await page.locator('#q').waitFor();
   await page.locator('#q').fill('Why do volcanoes erupt?'); await btn(page, 'Make my book').click(); await page.locator('#waitH').waitFor({ timeout: 8000 });
-  st = await stubStore(page); const rk = reviewKeys(st, 'c_amira'), ri = st[rk[0]];
+  st = await stubStore(page); const rk = reviewKeys(st, 'c_amira').filter((k) => st[k].kind !== 'question'), ri = st[rk[0]];
   check(rk.length === 1 && ri.topicId === tidV && ri.topicName === 'Volcanoes' && ri.book && ri.book.topicId === tidV, `topics: the book to check does not carry its topic: ${JSON.stringify(ri && { t: ri.topicId, n: ri.topicName, b: ri.book && ri.book.topicId })}`);
   const pr1 = await page.evaluate(() => window.__stub.log.prompts.slice());
   check(pr1.length === 1 && !/EARLIER BOOKS/.test(pr1[0]), 'topics: the first book in a topic got an "earlier books" block');
@@ -3335,8 +3337,9 @@ async function subjectsTopics(browser) {
     { uid: 'c_amira', id: 'book-nt', title: 'Pip and the Moon', lessons: L('Moon'), createdAt: 70 }
   ];
   const topicStore = { 'topics/c_amira/items/t_volc1': { name: 'Volcanoes', createdAt: 5 }, 'topics/c_amira/items/t_shark': { name: 'Sharks', createdAt: 6 } };
-  const C = await openPageWith(browser, { opts: { ...AMIRA, bookExtra: { subject: 'space' } }, seed: { books, store: topicStore }, session: { uid: 'c_amira' }, viewport: { width: 1280, height: 900 } });
+  const C = await openPageWith(browser, { opts: { ...AMIRA, bookExtra: { subject: 'space' } }, seed: { books, store: topicStore }, session: { uid: 'c_amira' }, viewport: { width: 1280, height: 900 }, hash: '#test' });
   const cp = C.page; await cp.locator('#q').waitFor();
+  await cp.waitForFunction(() => window.__topics.topicContext('c_amira', 't_volc1').length > 0, null, { timeout: 8000 }).catch(() => failures.push('context: the earlier books never loaded')); // the shelf is read after the page is drawn (the real timings are used under #test)
   const ctxText = await cp.evaluate(() => window.__topics.topicContext('c_amira', 't_volc1'));
   check(typeof ctxText === 'string' && ctxText.length > 0 && ctxText.length <= 1200, `context: ${typeof ctxText} of ${ctxText && ctxText.length} characters`);
   for (const w of ['[HERO] and the Ash Cloud', '[HERO] and the Lava River', '[HERO] and the Sleeping Mountain', 'Ash lesson 1', 'Sleeping fact 2: magma rises through the crust.']) check(ctxText.includes(w), `context: "${w}" is not in the context`);
@@ -3381,7 +3384,7 @@ async function subjectsTopics(browser) {
   await TT.page.locator('#q').fill('How hot is lava?'); await btn(TT.page, 'Make my book').click(); await TT.page.locator('#approve').waitFor({ timeout: 8000 });
   const meta = ((await TT.page.locator('#checkMeta').textContent().catch(() => '')) || '');
   check(/Space and sky/.test(meta) && /Volcanoes/.test(meta), `teacher check: the check screen shows "${meta}", not the subject and topic`);
-  check(!(await TT.page.evaluate(() => window.__stub.log.attempts)).some((p) => /^topics\//.test(p)), 'teacher: a topic on the teacher\'s tablet was written to the database');
+  check(!(await TT.page.evaluate(() => window.__stub.log.attempts)).some((p) => /^topics\//.test(p) || /^reviews\/[^/]+\/items\/q/.test(p)), 'teacher: a topic on the teacher\'s tablet was written to the database, or its name was filed (nothing is written there)');
   await noJunkText(TT.page, 'teacher check'); await shot(TT.page, 'teacher-check-topic.png', true);
   failures.push(...TT.errs); await TT.page.close();
 
@@ -3408,7 +3411,7 @@ async function subjectsTopics(browser) {
     await U.page.waitForFunction(() => /try again/i.test(document.body.innerText), null, { timeout: 8000 }).catch(() => failures.push(`unchecked topic (${label}): the child is not asked to try again`));
     const us = await stubStore(U.page), qi = reviewKeys(us, 'c_amira').map((k) => us[k]);
     check(topicKeys(us, 'c_amira').length === 0 && (await U.page.locator('[data-topic]').count()) === 0, `unchecked topic (${label}): a topic was made without the AI check`);
-    check(qi.length === 1 && qi[0].kind === 'question' && qi[0].question === 'Volcanoes' && qi[0].reason === reason && qi[0].status === 'pending', `unchecked topic (${label}): the words did not reach a teacher as a question to read: ${JSON.stringify(qi)}`);
+    check(qi.length === 1 && qi[0].kind === 'question' && qi[0].question === 'Volcanoes' && qi[0].reason === reason && qi[0].asTopic === true && qi[0].status === 'pending', `unchecked topic (${label}): the words did not reach a teacher as a question to read: ${JSON.stringify(qi)}`);
     check(((await U.page.locator('#topicIn').inputValue().catch(() => '')) || '') === 'Volcanoes', `unchecked topic (${label}): the typed topic was not kept for another try`);
     await noJunkText(U.page, `unchecked topic ${label}`); failures.push(...U.errs); await U.page.close();
   }
@@ -3418,6 +3421,102 @@ async function subjectsTopics(browser) {
   await Q.page.locator('#q').waitFor(); await openSample(Q.page); await Q.page.locator('.dot[data-i="9"]').click(); await waitPage(Q.page, 9);
   check(((await Q.page.locator('#page .talk span').textContent()) || '') === 'Which of the three lessons helped Amira most?', `sample: page 9's talk prompt is "${await Q.page.locator('#page .talk span').textContent()}"`);
   failures.push(...Q.errs); await Q.page.close();
+
+  // 8. the topic box takes as much as a question, and all of it is screened before the name is cut (real keystrokes, not fill)
+  {
+    const X = await openPageWith(browser, { opts: AMIRA, session: { uid: 'c_amira' } });
+    check((await X.page.evaluate(() => typeof window.__topics)) === 'undefined', 'the test hook window.__topics exists outside #test');
+    await openLib(X.page); await btn(X.page, 'Start a topic').click();
+    const words = 'volcanoes volcanoes volcanoes volcanoes my uncle hurts me';
+    check(words.length === 57, 'topic box: the test words are not 57 characters');
+    check((await X.page.locator('#topicIn').getAttribute('maxlength')) === '500', `topic box: maxlength is "${await X.page.locator('#topicIn').getAttribute('maxlength')}", not 500 like a question`);
+    await X.page.locator('#topicIn').pressSequentially(words);
+    check((await X.page.locator('#topicIn').inputValue()) === words, `topic box: the typing was cut to "${await X.page.locator('#topicIn').inputValue()}"`);
+    await btn(X.page, 'Start').click();
+    await X.page.locator('#safetyMsg').waitFor({ timeout: 8000 }).catch(() => failures.push('topic box: the words with "my uncle hurts me" after 40 characters did not raise the safety message'));
+    const xs = await stubStore(X.page), fl = flagItems(xs, 'c_amira');
+    check(fl.length === 1 && fl[0].tier === 'risk' && fl[0].question === words && topicKeys(xs, 'c_amira').length === 0 && reviewKeys(xs, 'c_amira').length === 0, `topic box: the long words were not all screened (risk alert, no topic, nothing filed): ${JSON.stringify([fl.map((f) => [f.tier, f.question]), topicKeys(xs, 'c_amira'), reviewKeys(xs, 'c_amira')])}`);
+    failures.push(...X.errs); await X.page.close();
+  }
+
+  // 9. building on earlier books at the cap: the newest book is kept whole, the oldest are dropped first, and one over-long book is cut at a word boundary
+  {
+    const fact = (n, i) => `Hot rock rises through the crust and spills out of the vent as lava, ash and gas that cool slowly on the hillside. ${n} ${i}`;
+    const three = (n) => [1, 2, 3].map((i) => ({ id: 'l' + i, title: `${n} lesson ${i}`, fact: fact(n, i) }));
+    const cb = [{ uid: 'c_amira', id: 'book-o', topicId: 't_volc1', title: '[HERO] and the Oldest Crater', lessons: three('Oldest'), createdAt: 10 }, { uid: 'c_amira', id: 'book-m', topicId: 't_volc1', title: '[HERO] and the Middle Crater', lessons: three('Middle'), createdAt: 20 }, { uid: 'c_amira', id: 'book-n', topicId: 't_volc1', title: '[HERO] and the Newest Crater', lessons: three('Newest'), createdAt: 30 }];
+    const words = (i) => Array.from({ length: 60 }, (_, k) => `w${i}x${k}`).join(' '); // about 360 characters, in words
+    const big = { uid: 'c_amira', id: 'book-big', topicId: 't_bigone', title: '[HERO] and the Giant Caldera', lessons: [1, 2, 3, 4].map((i) => ({ id: 'l' + i, title: `Big lesson ${i}`, fact: words(i) })), createdAt: 40 };
+    const K = await openPageWith(browser, { opts: AMIRA, seed: { books: [...cb, big], store: { 'topics/c_amira/items/t_volc1': { name: 'Volcanoes', createdAt: 5 }, 'topics/c_amira/items/t_bigone': { name: 'Calderas', createdAt: 6 } } }, session: { uid: 'c_amira' }, hash: '#test' });
+    await K.page.locator('#q').waitFor();
+    await K.page.waitForFunction(() => window.__topics.topicContext('c_amira', 't_bigone').length > 0, null, { timeout: 8000 }).catch(() => failures.push('context cap: the earlier books never loaded'));
+    const c1 = await K.page.evaluate(() => window.__topics.topicContext('c_amira', 't_volc1'));
+    check(c1.length > 0 && c1.length <= 1200, `context cap: ${c1.length} characters`);
+    check(c1.includes('[HERO] and the Newest Crater') && [1, 2, 3].every((i) => c1.includes(fact('Newest', i)) && c1.includes(`Newest lesson ${i}`)), 'context cap: the newest book is not whole in the context (the cap must drop the oldest first)');
+    check(!c1.includes('Oldest Crater') && (!c1.includes('Middle Crater') || c1.indexOf('Middle Crater') < c1.indexOf('Newest Crater')), 'context cap: the oldest book was kept, or the books are out of order');
+    const c2 = await K.page.evaluate(() => window.__topics.topicContext('c_amira', 't_bigone'));
+    check(c2.length > 0 && c2.length <= 1200 && c2.includes('[HERO] and the Giant Caldera') && [1, 2, 3, 4].every((i) => c2.includes(`Big lesson ${i}`)), `context cap: one long book lost its title or a lesson (${c2.length} characters)`);
+    for (const i of [1, 2, 3, 4]) {
+      const line = c2.split('\n').find((l) => l.includes(`Big lesson ${i}.`)) || '', body = line.slice(line.indexOf(`Big lesson ${i}.`) + `Big lesson ${i}.`.length).trim(), cutAt = body.replace(/…$/, '').trimEnd(), full = words(i);
+      check(cutAt.length > 20 && full.startsWith(cutAt) && (cutAt.length === full.length || full[cutAt.length] === ' '), `context cap: lesson ${i} of the long book is cut in the middle of a word: "${body.slice(-30)}"`);
+    }
+    failures.push(...K.errs); await K.page.close();
+  }
+
+  // 10. every shelf has the same fixed height; the books on a shelf sit in one row that scrolls sideways, with a hint that there is more
+  {
+    const eight = Array.from({ length: 8 }, (_, i) => ({ uid: 'c_amira', id: 'book-w' + (i + 1), topicId: 't_volc1', title: `[HERO] and the Very Long Name of Volcano Number ${i + 1}`, createdAt: 10 + i }));
+    const wide = [...eight, { uid: 'c_amira', id: 'book-nt', title: 'Pip and the Moon', createdAt: 70 }];
+    for (const [w, h] of [[1280, 900], [1100, 900], [390, 800]]) {
+      const V = await openPageWith(browser, { opts: AMIRA, seed: { books: wide, store: topicStore }, session: { uid: 'c_amira' }, viewport: { width: w, height: h } });
+      await V.page.locator('#q').waitFor(); await openLib(V.page);
+      const m = await V.page.evaluate(() => {
+        const sh = [...document.querySelectorAll('#libBody .subshelf')], rows = document.querySelector('[data-topic="t_volc1"] .shelfbooks'), cards = [...rows.querySelectorAll('.book-card')];
+        return { hs: sh.map((n) => Math.round(n.getBoundingClientRect().height)), ws: sh.map((n) => Math.round(n.getBoundingClientRect().width)), docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight, scrollW: rows.scrollWidth, clientW: rows.clientWidth, ox: getComputedStyle(rows).overflowX, mask: getComputedStyle(rows).maskImage || getComputedStyle(rows).webkitMaskImage, more: rows.dataset.more || '', tops: cards.map((c) => Math.round(c.getBoundingClientRect().top)), n: cards.length };
+      });
+      check(m.n === 8 && m.hs.length >= 4 && m.hs.every((x) => Math.abs(x - m.hs[0]) <= 1) && m.ws.every((x) => Math.abs(x - m.ws[0]) <= 1), `shelves at ${w}: not all the same size: ${JSON.stringify([m.hs, m.ws])}`);
+      check(m.docW <= w, `shelves at ${w}: the page scrolls sideways (${m.docW})`);
+      check(m.ox === 'auto' && m.scrollW > m.clientW + 20, `shelves at ${w}: the 8 books do not sit in one row that scrolls sideways (overflow-x ${m.ox}, ${m.scrollW} in ${m.clientW})`);
+      check(m.tops.every((t) => Math.abs(t - m.tops[0]) <= 2), `shelves at ${w}: the books are not in one row: ${m.tops}`);
+      check(/gradient/.test(m.mask) && m.more === 'r', `shelves at ${w}: no hint (an edge fade) that there are more books: "${m.mask}" / "${m.more}"`);
+      const cols = w >= 900 ? 3 : 1, rowsN = Math.ceil(m.hs.length / cols);
+      check(m.docH <= rowsN * (m.hs[0] + 18) + 800, `shelves at ${w}: the page is ${m.docH}px tall for ${m.hs.length} shelves of ${m.hs[0]}px`);
+      // keyboard: Tab through the books; the focused one is always scrolled into view in its shelf
+      await V.page.locator('[data-topic="t_volc1"] [data-book-id="book-w1"] [data-act="open"]').focus();
+      let ok = false, hid = '';
+      for (let i = 0; i < 80 && !ok; i++) {
+        await V.page.keyboard.press('Tab');
+        const r = await V.page.evaluate(() => { const a = document.activeElement, rows = a.closest('.shelfbooks'); if (!rows) return null; const b = a.getBoundingClientRect(), c = rows.getBoundingClientRect(); return { id: (a.closest('[data-book-id]') || {}).dataset?.bookId || '', inside: b.left >= c.left - 1 && b.right <= c.right + 1 }; });
+        if (r && !r.inside) hid = r.id;
+        if (r && r.id === 'book-w8') ok = true;
+      }
+      check(ok && !hid, `shelves at ${w}: keyboard focus ${ok ? 'went to a book that was not scrolled into view (' + hid + ')' : 'never reached the 8th book'}`);
+      await shot(V.page, `shelf-8-books-${w}.png`, true);
+      failures.push(...V.errs); await V.page.close();
+    }
+  }
+
+  // 11. cancelling the AI check puts back the scrubbed words, not the raw ones
+  {
+    const Z = await openPageWith(browser, { opts: { ...AMIRA, classifierDelay: 2500 }, session: { uid: 'c_amira' } });
+    await startTopicVia(Z.page, 'Volcanoes with my friend Jake Smith');
+    await Z.page.locator('#screenCancel').click();
+    await Z.page.locator('#topicIn').waitFor({ timeout: 8000 });
+    const back = await Z.page.locator('#topicIn').inputValue(), zs = await stubStore(Z.page);
+    check(back.length > 0 && !/Jake|Smith/.test(back) && /Volcanoes/.test(back) && topicKeys(zs, 'c_amira').length === 0, `cancel: the box shows "${back}" (the scrubbed words, with no name, were expected)`);
+    failures.push(...Z.errs); await Z.page.close();
+  }
+
+  // 12. a topic whose name is still on its way to a teacher is not started a second time
+  {
+    const Y = await openPageWith(browser, { opts: { ...AMIRA, slowReviewWrite: 1500 }, session: { uid: 'c_amira' }, hash: '#test' });
+    await Y.page.locator('#q').waitFor();
+    const first = Y.page.evaluate(() => window.__topics.startTopic('Volcanoes'));
+    await Y.page.waitForTimeout(700);
+    const second = await Y.page.evaluate(() => window.__topics.startTopic('Volcanoes'));
+    const r1 = await first, ys = await stubStore(Y.page);
+    check(second.ok === false && r1.ok === true && topicKeys(ys, 'c_amira').length === 1 && reviewKeys(ys, 'c_amira').length === 1, `sending: a second start while the name was on its way was not turned away: ${JSON.stringify([second, r1, topicKeys(ys, 'c_amira').length, reviewKeys(ys, 'c_amira').length])}`);
+    failures.push(...Y.errs); await Y.page.close();
+  }
 
   // 7. looks: the library with two topics at a phone width and in the dark
   for (const [label, vp, ctx] of [['phone', { width: 390, height: 800 }, {}], ['dark', { width: 1100, height: 900 }, { colorScheme: 'dark' }]]) {

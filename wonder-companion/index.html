@@ -532,15 +532,20 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .mytopics { display: flex; flex-direction: column; gap: 10px; }
 .mytopics h2, .shelfhead h3 { font-family: var(--display); font-weight: 600; }
 .mytopics .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; }
-.shelfgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 18px; }
-.subshelf { min-width: 0; min-height: 300px; border-radius: 22px; background: var(--leaf); box-shadow: inset 0 0 0 1px var(--line); padding: 12px 16px 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.shelfgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.subshelf { min-width: 0; height: 420px; border-radius: 22px; background: var(--leaf); box-shadow: inset 0 0 0 1px var(--line); padding: 12px 16px 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .shelfhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .shelfhead h3 { font-size: 1.3rem; }
 .count { padding: 2px 12px; border-radius: 99px; background: var(--teal-soft); color: var(--teal-text); font-size: .95rem; font-weight: 700; }
-.shelfbooks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; align-content: start; flex: 1; min-width: 0; }
+.shelfbooks { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; flex: 1 1 0; min-height: 0; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 8px; scroll-padding: 0 28px; overscroll-behavior-x: contain; } /* every shelf is the same fixed height: its books sit in one row that scrolls sideways */
+.shelfbooks[data-more="r"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); } /* a fade at an edge says there are more books that way (set by fadeEdges; it goes when that end is reached) */
+.shelfbooks[data-more="l"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+.shelfbooks[data-more="lr"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.shelfbooks > .book-card { flex: 0 0 150px; width: 150px; }
+.shelfbooks > .label { white-space: normal; }
 .plank { height: 10px; margin: auto -16px 0; border-radius: 0 0 22px 22px; background: linear-gradient(#d7bd94, #c4a57a); flex: none; }
 .shelfbooks .book-card { background: var(--card); padding: 8px; gap: 6px; border-radius: 14px; box-shadow: 0 10px 20px -18px rgba(20,30,60,.55); }
-.shelfbooks .book-card h3 { font-size: .98rem; line-height: 1.25; }
+.shelfbooks .book-card h3 { font-size: .98rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } /* a long title is three lines at most, so every shelf's books fit its fixed height (the Open button still names the whole title) */
 .shelfbooks .book-card .btn.small { min-height: 44px; padding: 8px 14px; }
 .shelfbooks .book-card .link { min-height: 44px; }
 .cover { position: relative; }
@@ -561,7 +566,7 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .intopic p { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.15rem; color: var(--teal-text); overflow-wrap: anywhere; min-width: 0; }
 .libfoot { border-top: 1px dashed var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 900px) { .shelfgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .shelfgrid { grid-template-columns: minmax(0, 1fr); } .subshelf { min-height: 0; } }
+@media (max-width: 560px) { .shelfgrid { grid-template-columns: minmax(0, 1fr); } }
 
 /* the reading bar: one mode control, and the rest behind "More" */
 .rbar { position: relative; }
@@ -2133,7 +2138,7 @@ THE PICTURES. Every page has a "scene" that a painter draws exactly as written.
 Also write: "subject" (the ONE id from this list that fits the question best, with "other" for anything else: ${SUBJECTS.map((x) => `${x.id} (${x.name})`).join("; ")}), "learning_aim" (one line), "answer" (the plain answer to the question in 1 to 3 true sentences), "facts_to_check" (the true facts behind each lesson and anything else that is stated, written plainly for the teacher), "materials", "at_home" (one hands-on activity away from the screen with everyday materials) and "wonder_prompt" (one open question for the child). villain: {"name","type" (fog, gremlin, machine or shadow),"color":"#rrggbb"} or null.
 
 Reply with ONLY a JSON object of this shape:
-{"title":"","age_band":"${age}","subject":"nature","learning_aim":"","answer":"",
+{"title":"","age_band":"${age}","subject":"<one id from the list above>","learning_aim":"","answer":"",
 "lessons":[{"id":"l1","title":"short title","fact":""},{"id":"l2","title":"","fact":""},{"id":"l3","title":"","fact":""}],
 "villain":{"name":"","type":"gremlin","color":"#7b62b8"},
 "facts_to_check":[""],"materials":[""],"needs_teacher":false,"teacher_note":"",
@@ -2832,8 +2837,14 @@ const Topics = {
     this.items = next; this.rebuild();
   }
 };
-/* What the child's earlier approved books in a topic taught, for the next book to build on: up to 3 books, as titles and lesson facts, at most 1,200 characters. It is the AI's own stored words (still with [HERO] in them, never the child's name), and nothing else: no name, id, class or looks. */
+/* What the child's earlier approved books in a topic taught, for the next book to build on: up to 3 books, as titles and lesson facts, at most 1,200 characters. It is the AI's own stored words (still with [HERO] in them, never the child's name), and nothing else: no name, id, class or looks. The newest book matters most, so when it is too long the oldest whole books are dropped first; one book that is still too long has its lesson facts shortened at a word boundary. */
 const TOPIC_CTX_MAX = 1200;
+const cutWords = (t, n) => { /* at most n characters, never in the middle of a word (the end is "…") */
+  t = String(t); if (t.length <= n) return t;
+  let c = t.slice(0, Math.max(0, n - 1)); const sp = c.lastIndexOf(" ");
+  if (t[c.length] !== " " && sp > 0) c = c.slice(0, sp); /* the cut fell inside a word: back up to the space before it */
+  return c.replace(/[\s,;:.\-–]+$/, "") + "…";
+};
 function topicContext(cid, tid) {
   if (!cid || cid !== Store.cid || typeof tid !== "string" || !TID_RE.test(tid)) return "";
   const want = Topics.canon(tid), rows = [], one = (t) => String(t ?? "").replace(/"{3,}/g, "'").replace(/\s+/g, " ").trim(); /* no run of quote marks can end the prompt's quoted block */
@@ -2843,9 +2854,18 @@ function topicContext(cid, tid) {
     rows.push({ b, id, at: Number(d.createdAt) || 0 });
   }
   rows.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : 1));
-  const lines = [];
-  for (const r of rows.slice(-3)) { lines.push(`Book: ${one(r.b.title)}`); for (const l of r.b.lessons) lines.push(`  Lesson: ${one(l.title)}. ${one(l.fact)}`); }
-  let out = ""; for (const ch of lines.join("\n")) { if (out.length + ch.length > TOPIC_CTX_MAX) break; out += ch; }
+  const block = (r, room = Infinity) => { /* one book: its title, then each lesson (the facts shortened to share the room that is left) */
+    const head = `Book: ${one(r.b.title)}`, ls = r.b.lessons.map((l) => ({ t: `  Lesson: ${one(l.title)}.`, f: one(l.fact) }));
+    if (room === Infinity) return [head, ...ls.map((l) => `${l.t} ${l.f}`)].join("\n");
+    const left = Math.max(0, room - head.length - ls.reduce((n, l) => n + l.t.length + 2, 0)), share = Math.floor(left / Math.max(1, ls.length));
+    return [head, ...ls.map((l) => `${l.t} ${cutWords(l.f, Math.max(0, share))}`.trimEnd())].join("\n");
+  };
+  let blocks = rows.slice(-3).map((r) => ({ r, text: block(r) }));
+  const total = () => blocks.map((x) => x.text).join("\n").length;
+  while (blocks.length > 1 && total() > TOPIC_CTX_MAX) blocks.shift(); /* the oldest whole book goes first */
+  if (blocks.length && total() > TOPIC_CTX_MAX) blocks = [{ r: blocks[0].r, text: block(blocks[0].r, TOPIC_CTX_MAX) }];
+  let out = blocks.map((x) => x.text).join("\n");
+  if (out.length > TOPIC_CTX_MAX) out = cutWords(out, TOPIC_CTX_MAX); /* only a title far too long for any room; still whole words */
   return out.trim();
 }
 
@@ -2940,7 +2960,7 @@ const Store = {
     return dbTry(() => dbCap.doc(`flags/${this.cid}/items/${fid}`).update({ delivered: true, deliveredAt: Date.now() }));
   },
   /* the child's own new books that wait for a teacher. Only the status, title and the safe question are kept in memory. An approved book is copied onto the shelf. */
-  noteQuestion(id) { this.reviews.set(id, { id, kind: "question", status: "pending", title: "", question: "", delivered: false }); this.changed(); },
+  noteQuestion(id, asTopic = false) { this.reviews.set(id, { id, kind: "question", asTopic, status: "pending", title: "", question: "", delivered: false }); this.changed(); },
   noteReview(id, title, question, subject = "other", topicId = "") { this.reviews.set(id, { id, status: "pending", title, question, subject, topicId, delivered: false }); this.changed(); },
   async refreshReviews(force = false) {
     if (!dbCap || this.role !== "child" || !this.cid || this.reviewBusy) return;
@@ -2952,7 +2972,7 @@ const Store = {
       for (const d of snap.docs) {
         const v = d.data(); if (!v || typeof v !== "object") continue;
         const isQ = v.kind === "question"; /* a question to read has no book and nothing of the question is shown to the child */
-        const r = { id: d.id, kind: isQ ? "question" : "book", status: String(v.status), title: isQ ? "" : strOf(v.title, "Your book", 120), question: isQ ? "" : scrub(strOf(v.question, "", 500)).text, subject: isQ ? "" : subjectOf(v.book), topicId: isQ ? "" : strOf(v.topicId, "", 60), delivered: !!v.delivered };
+        const r = { id: d.id, kind: isQ ? "question" : "book", asTopic: isQ && v.asTopic === true, status: String(v.status), title: isQ ? "" : strOf(v.title, "Your book", 120), question: isQ ? "" : scrub(strOf(v.question, "", 500)).text, subject: isQ ? "" : subjectOf(v.book), topicId: isQ ? "" : strOf(v.topicId, "", 60), delivered: !!v.delivered };
         if (isQ && (r.status === "read" || r.status === "closed")) continue;
         if (!isQ && r.status === "approved" && !r.delivered && await this.deliverReview(d.id, v)) r.delivered = true;
         if (!r.delivered) next.set(d.id, r); /* a delivered book is on the shelf already */
@@ -3186,6 +3206,7 @@ async function startTopic(rawIn) {
   await capsReady; await Store.ready.catch(() => {});
   state.age = ageNow();
   const sc = scrub(raw), q = sc.text; if (!q) return { ok: false };
+  if (isSending(q)) { renderLibrary(); startTopicUI(q, "That topic is still on its way to your teacher. Please wait a moment."); return { ok: false }; } /* the first copy is still being sent: no second one */
   const a = localCheck(raw), b = localCheck(q), local = TIER_RANK[b.tier] > TIER_RANK[a.tier] ? b : a;
   if (!dbCap || !Store.cid) { renderMessage(local.tier === "risk" ? "risk" : "sensitive", false, state.age); return { ok: false }; } /* as for a question that cannot be stored: nothing is dropped quietly */
   if (local.tier !== "safe") { /* a flagged name never waits for the AI: the alert goes first */
@@ -3197,31 +3218,44 @@ async function startTopic(rawIn) {
   const ctl = new AbortController(); state.ctl = ctl;
   let v;
   try { v = await screen(q, raw, state.age, ctl); }
-  catch (e) { if (e?.code === "cancelled") { renderLibrary(); startTopicUI(raw); return { ok: false }; } v = { tier: "safe", ranWithoutAI: true }; }
+  catch (e) { if (e?.code === "cancelled") { renderLibrary(); startTopicUI(q); return { ok: false }; } v = { tier: "safe", ranWithoutAI: true }; } /* the words are put back as scrubbed, as for a question */
   if (v.tier !== "safe") { await handleFlagged(v, q); return { ok: false }; }
   const teacher = await viewerIsTeacher();
   if (!sampleFn || v.ranWithoutAI) { /* fail closed: no topic without the AI check */
-    if (!teacher && dbCap && Store.cid) { await submitQuestion(q, !sampleFn ? "no_ai" : "ai_unavailable", { asTopic: true, raw }); return { ok: false }; }
-    renderLibrary(); startTopicUI(raw, !sampleFn ? "New topics can’t be made outside Claude." : "Pip needs a moment. Please try again in a little while.");
+    if (!teacher && dbCap && Store.cid) { await submitQuestion(q, !sampleFn ? "no_ai" : "ai_unavailable", { asTopic: true, raw: q }); return { ok: false }; }
+    renderLibrary(); startTopicUI(q, !sampleFn ? "New topics can’t be made outside Claude." : "Pip needs a moment. Please try again in a little while.");
     return { ok: false };
   }
-  const name = cutTopic(q); if (!name) { renderLibrary(); startTopicUI(raw, "Type or say your topic first."); return { ok: false }; }
-  const had = Topics.find(name); /* the same name again is the same topic */
-  let tid = had ? had.id : "";
+  const name = cutTopic(q); if (!name) { renderLibrary(); startTopicUI(q, "Type or say your topic first."); return { ok: false }; } /* all of q was screened; only the name that is kept and shown is cut */
+  const had = Topics.find(name); /* the same name again is the same topic (a teacher has it already) */
+  let tid = had ? had.id : "", filed = null;
   if (!had) {
+    if (Store.role === "child") { /* every name that passes the checks goes to a teacher at once, as a "Topic name to read": no name waits for a first book. If it can't be filed, no topic is made. */
+      filed = await fileTopicName(q, state.age);
+      if (!filed.ok) { renderLibrary(); startTopicUI(q, "Pip couldn’t send your topic to your teacher just now. Please try again."); return { ok: false }; }
+    }
     tid = "t_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const rec = { name, createdAt: Date.now() };
-    if (Store.role === "child" && !(await dbTry(() => dbCap.doc(`topics/${Store.cid}/items/${tid}`).set(rec)))) { renderLibrary(); startTopicUI(raw, "Pip couldn’t save your topic just now. Please try again."); return { ok: false }; }
-    Topics.add({ id: tid, ...rec }); /* the teacher's tablet only keeps it for this visit */
+    if (Store.role === "child" && !(await dbTry(() => dbCap.doc(`topics/${Store.cid}/items/${tid}`).set(rec)))) { renderLibrary(); startTopicUI(q, "Pip couldn’t save your topic just now. Please try again."); return { ok: false }; }
+    Topics.add({ id: tid, ...rec }); /* the teacher's tablet only keeps it for this visit, and files nothing */
+    if (filed) Store.noteQuestion(filed.id, true);
   }
   renderLibrary();
   const st = $("#libStatus"); if (st) st.textContent = `${sc.changed ? SCRUB_NOTE + " " : ""}Your topic “${name}” has a shelf. Ask a question in it whenever you like.`;
   return { ok: true, tid };
 }
+async function fileTopicName(q, age) { /* the name goes to the teacher's inbox; ok only when the item and its summary were written */
+  const key = sendKey(q) + "#q"; sending.set(key, Date.now());
+  let timer; const timeout = new Promise((r) => { timer = setTimeout(() => r({ ok: false, late: true }), REVIEW_WAIT); });
+  const attempt = sendQuestion(q, age, "topic_name", { asTopic: true }).catch(() => ({ ok: false }));
+  attempt.then(() => { sending.delete(key); refreshGo(); }); setTimeout(refreshGo, SENDING_MS + 100);
+  const res = await Promise.race([attempt, timeout]); clearTimeout(timer);
+  return res;
+}
 function startTopicUI(prefill = "", msg = "") { /* "What's your topic?" in the library, typed or spoken, then "Start" */
   if (!$("#libBody")) renderLibrary();
   const slot = $("#topicSlot"); if (!slot) return;
-  const input = el("input", { type: "text", id: "topicIn", maxlength: String(TOPIC_MAX), autocomplete: "off", enterkeyhint: "go", placeholder: "Type a topic, like volcanoes" });
+  const input = el("input", { type: "text", id: "topicIn", maxlength: "500", /* like the question box: all of it is screened; only the name that is kept is cut to 40 */ autocomplete: "off", enterkeyhint: "go", placeholder: "Type a topic, like volcanoes" });
   input.value = prefill;
   const status = el("p", { class: "status", id: "topicStatus", role: "status", text: msg });
   const go = el("button", { class: "btn", type: "button", id: "topicGo", text: "Start", onclick: async () => {
@@ -3237,7 +3271,7 @@ function startTopicUI(prefill = "", msg = "") { /* "What's your topic?" in the l
 }
 function askInTopic(tid) { state.topicId = Topics.canon(tid); renderAsk(""); try { $("#q")?.focus({ preventScroll: true }); } catch {} } /* "Ask a question in <topic>": Home, with the topic shown above the box */
 function leaveTopic() { const q = $("#q"); state.topicId = null; renderAsk(q ? q.value : ""); try { $("#q")?.focus({ preventScroll: true }); } catch {} } /* "Not in a topic": the words stay */
-if (location.hash === "#test" || location.hash === "#fast") window.__topics = { startTopic, topicContext, items: () => Topics.list().map((t) => ({ ...t })) }; /* for tests only: call startTopic(raw) with a stand-in AI to try phrases */
+if (location.hash === "#test") window.__topics = { startTopic, topicContext, items: () => Topics.list().map((t) => ({ ...t })) }; /* for tests only: call startTopic(raw) with a stand-in AI to try phrases */
 /* the avatar: shown on Home, in the stories and in the peeking hero. Always the child's current one. */
 const curAvatar = () => heroOf(tabletChild()).avatar;
 const avatarFigHtml = () => avatarArt(curAvatar(), "stand").svg;
@@ -3547,7 +3581,7 @@ function drawLibrary(body) { /* the shelves are drawn again whenever the books c
       el("div", { id: "topicSlot" }),
       el("p", { class: "label", id: "noTopics", text: "Topics you start will have a shelf here." }),
       el("p", { class: "status", id: "libStatus", role: "status" })),
-    el("section", { class: "bysubject", id: "shelfZone", "aria-label": "Shelves" }));
+    el("section", { class: "bysubject", id: "shelfZone", "aria-label": "Shelves", onfocusin: (e) => { const t = e.target; if (t && t.closest && t.closest(".shelfbooks")) t.scrollIntoView({ block: "nearest", inline: "nearest" }); } })); /* a book that takes the keyboard focus is scrolled into view in its shelf */
   const by = new Map(), byTopic = new Map(), withTeacher = [], topics = Topics.list(), known = (id) => !!id && Topics.items.has(id);
   const put = (subject, node) => { if (!by.has(subject)) by.set(subject, []); by.get(subject).push(node); };
   const putTopic = (tid, node) => { const k = Topics.canon(tid); if (!byTopic.has(k)) byTopic.set(k, []); byTopic.get(k).push(node); };
@@ -3567,7 +3601,17 @@ function drawLibrary(body) { /* the shelves are drawn again whenever the books c
   if (withTeacher.length) shelves.push(shelf("teacher", "With your teacher", withTeacher, false));
   const none = $("#noTopics", body); none.textContent = topics.length ? "" : "Topics you start will have a shelf here."; none.hidden = topics.length > 0;
   $("#shelfZone", body).replaceChildren(el("div", { class: "shelfgrid" }, topics.map(topicShelf), shelves));
+  fadeEdges();
 }
+function fadeEdges() { /* on a shelf whose books do not all fit, fade the edge that has more books beyond it */
+  for (const n of $$(".shelfbooks")) {
+    if (!n._fade) { n._fade = true; n.addEventListener("scroll", () => fadeOne(n), { passive: true }); }
+    fadeOne(n);
+  }
+  requestAnimationFrame(() => { for (const n of $$(".shelfbooks")) fadeOne(n); }); /* again once the shelf has its size */
+}
+function fadeOne(n) { const l = n.scrollLeft > 4, r = n.scrollLeft + n.clientWidth < n.scrollWidth - 4; if (l || r) n.dataset.more = (l ? "l" : "") + (r ? "r" : ""); else n.removeAttribute("data-more"); }
+window.addEventListener("resize", () => { if ($(".shelfbooks")) fadeEdges(); });
 function renderLibrary() {
   setStep("library");
   const note = el("p", { class: "savednote", id: "shelfNote", "aria-live": "polite" });
@@ -4105,7 +4149,7 @@ function heldCard(f) {
 /* a new book that a teacher has not passed yet. The question was safe, so it can be shown on the child's own shelf. A book sent back shows only a kind line: never the note or the reason. */
 function reviewCard(r) {
   const talk = () => el("article", { class: "book-card review", "data-review": "talk" }, el("h3", { text: "Your teacher would like to talk about this one" }));
-  if (r.kind === "question") return r.status === "declined" ? talk() : el("article", { class: "book-card review", "data-review": "question", "data-review-id": r.id }, el("p", { class: "reviewstate", text: "Your teacher will look at your question" }));
+  if (r.kind === "question") return r.status === "declined" ? talk() : el("article", { class: "book-card review", "data-review": "question", "data-review-id": r.id }, el("p", { class: "reviewstate", text: r.asTopic ? "Your teacher will look at your topic" : "Your teacher will look at your question" }));
   if (r.status === "sent_back" || r.status === "declined") return talk();
   if (r.status === "approved") return el("article", { class: "book-card review", "data-review": "ready" }, el("p", { class: "reviewstate", text: "Your teacher has checked this book. It is on its way to your library." }), el("h3", { text: heroText(r.title, tabletChild()) }));
   /* with the teacher: no title and no word of the question, only that it is being read */
@@ -4424,7 +4468,7 @@ function questionRow(r, onDone) {
     el("div", { class: "flag-head" },
       el("span", { class: "tierchip book", text: r.asTopic ? "Topic name to read" : "Question to read" }),
       el("span", { class: "fwho", text: nm }),
-      el("span", { class: "label", text: `Ages ${r.age || "unknown"} · ${fmtTime(r.createdAt)} · ${r.reason === "no_ai" ? "This page had no AI check" : "The AI check did not answer"}` }),
+      el("span", { class: "label", text: `Ages ${r.age || "unknown"} · ${fmtTime(r.createdAt)} · ${r.reason === "no_ai" ? "This page had no AI check" : r.reason === "topic_name" ? "The checks found nothing worrying; please read it to be sure" : "The AI check did not answer"}` }),
       cutTopic(strOf(r.topicName, "", 200)) ? el("span", { class: "label", "data-topic-name": "1", text: `Topic: ${cutTopic(strOf(r.topicName, "", 200))}` }) : null),
     el("div", { class: "fq" }, el("b", { text: r.asTopic ? "The child typed as a topic: " : "The child asked: " }), el("span", { class: "bq", text: strOf(r.question, "(the question was not kept)", 500) })),
     raiseBox,
