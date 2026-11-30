@@ -3413,6 +3413,7 @@ async function subjectsTopics(browser) {
     check(topicKeys(us, 'c_amira').length === 0 && (await U.page.locator('[data-topic]').count()) === 0, `unchecked topic (${label}): a topic was made without the AI check`);
     check(qi.length === 1 && qi[0].kind === 'question' && qi[0].question === 'Volcanoes' && qi[0].reason === reason && qi[0].asTopic === true && qi[0].status === 'pending', `unchecked topic (${label}): the words did not reach a teacher as a question to read: ${JSON.stringify(qi)}`);
     check(((await U.page.locator('#topicIn').inputValue().catch(() => '')) || '') === 'Volcanoes', `unchecked topic (${label}): the typed topic was not kept for another try`);
+    { const card = ((await U.page.locator('[data-review="question"]').first().textContent().catch(() => '')) || ''); check(/your topic/.test(card) && !/your question/.test(card), `unchecked topic (${label}): the card reads "${card}", not "your topic"`); }
     await noJunkText(U.page, `unchecked topic ${label}`); failures.push(...U.errs); await U.page.close();
   }
 
@@ -3516,6 +3517,45 @@ async function subjectsTopics(browser) {
     const r1 = await first, ys = await stubStore(Y.page);
     check(second.ok === false && r1.ok === true && topicKeys(ys, 'c_amira').length === 1 && reviewKeys(ys, 'c_amira').length === 1, `sending: a second start while the name was on its way was not turned away: ${JSON.stringify([second, r1, topicKeys(ys, 'c_amira').length, reviewKeys(ys, 'c_amira').length])}`);
     failures.push(...Y.errs); await Y.page.close();
+  }
+
+  // 13. every name a child types reaches a teacher: new words that only begin like an old topic are filed; a true reuse is not; any child's tablet files; a name that cannot be filed makes no topic
+  {
+    const base = 'volcanoes volcanoes volcanoes volcanoes', longer = base + ' and then some more words about grown-ups';
+    check(base.length === 39, 'fix 2: the base topic is not 39 characters');
+    const R = await openPageWith(browser, { opts: AMIRA, seed: { store: { 'topics/c_amira/items/t_volc1': { name: base, createdAt: 5 } } }, session: { uid: 'c_amira' } });
+    await R.page.locator('#q').waitFor();
+    const done = () => R.page.waitForFunction(() => !document.querySelector('#topicIn') && /has a shelf/.test((document.querySelector('#libStatus') || {}).textContent || ''), null, { timeout: 8000 });
+    await startTopicVia(R.page, longer); await done().catch(() => failures.push('long name: the topic was not started'));
+    let rs = await stubStore(R.page), its = reviewKeys(rs, 'c_amira').map((k) => rs[k]);
+    check(its.length === 1 && its[0].kind === 'question' && its[0].asTopic === true && its[0].question === longer && topicKeys(rs, 'c_amira').length === 1 && (await R.page.locator('[data-topic]').count()) === 1, `long name that begins like a topic: the whole words were not filed (and the shelf reused): ${JSON.stringify(its.map((i) => i.question))} / ${topicKeys(rs, 'c_amira').length} topics`);
+    await startTopicVia(R.page, '  VOLCANOES  volcanoes volcanoes   volcanoes '); await done().catch(() => failures.push('reuse: the topic was not started'));
+    rs = await stubStore(R.page);
+    check(reviewKeys(rs, 'c_amira').length === 1 && topicKeys(rs, 'c_amira').length === 1, `a true reuse (same words, other case and spacing) filed something or made a topic: ${reviewKeys(rs, 'c_amira').length} filed, ${topicKeys(rs, 'c_amira').length} topics`);
+    failures.push(...R.errs); await R.page.close();
+
+    // a child's tablet whose school records can't be read (role "unreachable") files the name like a question
+    const U = await openPageWith(browser, { opts: { ...AMIRA, failGets: ['children'] }, session: { uid: 'c_amira' }, hash: '#test', waitFor: '#retryBtn' });
+    check((await U.page.locator('#offlineH').count()) === 1, 'unreachable: the tablet is not in the "unreachable" role');
+    const ur = await U.page.evaluate(() => window.__topics.startTopic('Volcanoes'));
+    const us = await stubStore(U.page), ui = reviewKeys(us, 'c_amira').map((k) => us[k]);
+    check(ur.ok === true && ui.length === 1 && ui[0].asTopic === true && ui[0].question === 'Volcanoes' && topicKeys(us, 'c_amira').length === 1, `unreachable: the name was not filed and the topic stored: ${JSON.stringify([ur, ui.length, topicKeys(us, 'c_amira').length])}`);
+    failures.push(...U.errs); await U.page.close();
+
+    // no database: the child is told to find a grown-up, and no topic is made (not even in memory)
+    const N = await openPageWith(browser, { opts: { ...AMIRA, noDb: true }, session: { uid: 'c_amira' }, hash: '#test' });
+    const nr = await N.page.evaluate(() => window.__topics.startTopic('Volcanoes'));
+    await N.page.locator('#safetyMsg').waitFor({ timeout: 8000 }).catch(() => failures.push('no database: no message'));
+    check(nr.ok === false && /tell your teacher or a grown-up now/.test((await N.page.locator('#msgText').textContent().catch(() => '')) || '') && (await N.page.evaluate(() => window.__topics.items().length)) === 0, `no database: the child was not told to find a grown-up, or a topic was made: ${JSON.stringify(nr)}`);
+    failures.push(...N.errs); await N.page.close();
+
+    // the name can't be filed: the same message, and no topic
+    const F = await openPageWith(browser, { opts: { ...AMIRA, failReviewWrites: true }, session: { uid: 'c_amira' } });
+    await startTopicVia(F.page, 'Volcanoes');
+    await F.page.locator('#safetyMsg').waitFor({ timeout: 12000 }).catch(() => failures.push('unfiled name: the child was not told to find a grown-up'));
+    const fs2 = await stubStore(F.page);
+    check(/tell your teacher or a grown-up now/.test((await F.page.locator('#msgText').textContent().catch(() => '')) || '') && topicKeys(fs2, 'c_amira').length === 0 && (await F.page.evaluate(() => window.__stub.log.attempts)).every((x) => !/^topics\//.test(x)), 'unfiled name: a topic was made although the name could not be filed');
+    failures.push(...F.errs); await F.page.close();
   }
 
   // 7. looks: the library with two topics at a phone width and in the dark

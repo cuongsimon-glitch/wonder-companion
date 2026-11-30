@@ -3227,19 +3227,20 @@ async function startTopic(rawIn) {
     return { ok: false };
   }
   const name = cutTopic(q); if (!name) { renderLibrary(); startTopicUI(q, "Type or say your topic first."); return { ok: false }; } /* all of q was screened; only the name that is kept and shown is cut */
-  const had = Topics.find(name); /* the same name again is the same topic (a teacher has it already) */
+  const had = Topics.find(name); /* a shelf with this name already exists */
+  const reuse = !!had && topicKeyOf(q) === topicKeyOf(name); /* a true reuse: the whole screened text is that topic's name, nothing was cut, so a teacher has these very words already. Longer words that only begin like an old topic are new words, and a teacher reads them. */
   let tid = had ? had.id : "", filed = null;
+  if (!reuse && !teacher) { /* every name that passes the checks goes to a teacher at once, as a "Topic name to read" (all the scrubbed words), the way a question is filed from any child's tablet. If it can't be filed, no topic is made and the child is told to find a grown-up, as for a question that can't be stored. */
+    filed = await fileTopicName(q, state.age);
+    if (!filed.ok) { renderMessage("sensitive", false, state.age); return { ok: false }; }
+  }
   if (!had) {
-    if (Store.role === "child") { /* every name that passes the checks goes to a teacher at once, as a "Topic name to read": no name waits for a first book. If it can't be filed, no topic is made. */
-      filed = await fileTopicName(q, state.age);
-      if (!filed.ok) { renderLibrary(); startTopicUI(q, "Pip couldn’t send your topic to your teacher just now. Please try again."); return { ok: false }; }
-    }
     tid = "t_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     const rec = { name, createdAt: Date.now() };
-    if (Store.role === "child" && !(await dbTry(() => dbCap.doc(`topics/${Store.cid}/items/${tid}`).set(rec)))) { renderLibrary(); startTopicUI(q, "Pip couldn’t save your topic just now. Please try again."); return { ok: false }; }
-    Topics.add({ id: tid, ...rec }); /* the teacher's tablet only keeps it for this visit, and files nothing */
-    if (filed) Store.noteQuestion(filed.id, true);
+    if (!teacher && !(await dbTry(() => dbCap.doc(`topics/${Store.cid}/items/${tid}`).set(rec)))) { renderLibrary(); startTopicUI(q, "Pip couldn’t save your topic just now. Please try again."); return { ok: false }; } /* the teacher has the words already; a child's topic is never kept in memory only */
+    Topics.add({ id: tid, ...rec }); /* the teacher's own tablet keeps it for this visit, and files nothing */
   }
+  if (filed) Store.noteQuestion(filed.id, true);
   renderLibrary();
   const st = $("#libStatus"); if (st) st.textContent = `${sc.changed ? SCRUB_NOTE + " " : ""}Your topic “${name}” has a shelf. Ask a question in it whenever you like.`;
   return { ok: true, tid };
@@ -3735,10 +3736,10 @@ async function submitQuestion(q, reason, opt = {}) { /* opt.topicName: asked ins
   const res = await Promise.race([attempt, timeout]); clearTimeout(timer);
   if (!res.ok) {
     renderMessage("sensitive", false, age); /* "Please tell your teacher or a grown-up now": nothing is claimed */
-    if (res.late) attempt.then((r) => { if (r.ok) Store.noteQuestion(r.id); });
+    if (res.late) attempt.then((r) => { if (r.ok) Store.noteQuestion(r.id, !!opt.asTopic); });
     return;
   }
-  Store.noteQuestion(res.id); state.question = "";
+  Store.noteQuestion(res.id, !!opt.asTopic); state.question = "";
   if (opt.asTopic) { renderLibrary(); startTopicUI(opt.raw, "Pip needs a moment. Your teacher will read your topic. Please try again in a little while."); return; } /* no topic is made; the words are still there for another try */
   renderAsk(""); $("#askStatus").textContent = reason === "no_ai" ? "Pip can’t write new books on this page. Your teacher will look at your question." : "Pip needs a moment. Your teacher will look at your question.";
 }
