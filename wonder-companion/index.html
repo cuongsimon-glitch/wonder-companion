@@ -434,12 +434,48 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
   .libbtn { padding: 8px 20px 8px 18px; }
   .peeklayer .clipT { transform: scale(.62); transform-origin: 101px 100%; }
 }
+/* the avatar maker */
+.avmaker { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.avtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+.avtop h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); margin: 0; }
+.avtop h1:focus { outline: none; }
+.avhint { margin: 0; font-size: 1.25rem; color: var(--ink-soft); }
+.avbody { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); grid-template-areas: "prev choices" "save choices"; gap: 20px 28px; align-items: start; }
+.avleft { grid-area: prev; }
+.avchoices { grid-area: choices; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px; align-content: start; min-width: 0; }
+.avsavebox { grid-area: save; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.avcol { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.avprev { position: relative; background: var(--leaf); border-radius: 30px; box-shadow: inset 0 0 0 2px var(--line); padding: 14px 14px 12px; }
+.avcap { margin: 4px 0 0; text-align: center; font-size: 1.15rem; color: var(--ink-soft); }
+.avgroup { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.avgroup h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.5rem; color: var(--ink); }
+.avswatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.avswatch { position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: inline-grid; place-items: center; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(38,49,79,.3); color: #fff; }
+.avswatch .avtick { display: none; }
+.avswatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--paper), 0 0 0 7px var(--ink); }
+.avswatch[aria-pressed="true"] .avtick { display: inline-grid; color: #fff; filter: drop-shadow(0 0 2px rgba(0,0,0,.7)); }
+.avpills { display: grid; gap: 10px; }
+.avpills.two { grid-template-columns: 1fr 1fr; } .avpills.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.avpill { min-width: 0; overflow-wrap: break-word; min-height: 60px; padding: 6px 4px; border: 0; border-radius: 18px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); font-family: var(--display); font-weight: 600; font-size: 1.05rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+.avpills.two .avpill { flex-direction: row; gap: 8px; font-size: 1.2rem; }
+.avpills.stack .avpill { flex-direction: column; gap: 2px; font-size: 1.05rem; min-height: 72px; }
+.avpill[aria-pressed="true"] { background: var(--teal-btn); color: var(--on-teal); box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--teal-btn); }
+.avpill:focus-visible, .avswatch:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+.avsave { align-self: center; }
+@media (max-width: 860px) {
+  .avbody { grid-template-columns: minmax(0, 1fr); grid-template-areas: "prev" "choices" "save"; gap: 16px; }
+  .avleft { position: sticky; top: 0; z-index: 3; background: var(--paper); padding: 4px 0 6px; }
+  .avprev { padding: 6px 10px; display: flex; align-items: center; gap: 12px; }
+  .avprev svg { width: auto !important; height: 150px !important; max-width: 62vw; }
+  .avcap { margin: 0; text-align: left; font-size: 1.05rem; }
+  .avchoices { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
 /* the peeking characters (decoration only) */
 .peeklayer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .peeklayer .clipT, .peeklayer .clipL, .peeklayer .clipR { position: absolute; overflow: hidden; z-index: 1; pointer-events: none; }
 .peeklayer .clipT { top: -149px; width: 266px; height: 157px; }
-.peeklayer .clipL { left: -296px; top: -110px; width: 500px; height: 330px; clip-path: polygon(0 0, 500px 0, 500px 114px, 300px 114px, 300px 330px, 0 330px); } /* the clip is wider than the old 300px: above the box a character is not cut by a straight line, and below it only the left strip shows */
-.peeklayer .clipR { left: calc(100% - 204px); top: -110px; width: 500px; height: 330px; clip-path: polygon(0 0, 500px 0, 500px 330px, 200px 330px, 200px 114px, 0 114px); }
+.peeklayer .clipL { left: -296px; top: -110px; width: 500px; height: 330px; clip-path: path('M0 0H500V114H330A30 30 0 0 0 300 144V330H0Z'); } /* the clip is wider than the old 300px: above the box a character is not cut by a straight line, and below it only the left strip shows */
+.peeklayer .clipR { left: calc(100% - 204px); top: -110px; width: 500px; height: 330px; clip-path: path('M0 0H500V330H200V144A30 30 0 0 0 170 114H0Z'); }
 .peeklayer .pk { position: absolute; width: 266px; height: 204px; pointer-events: none; }
 .peeklayer .pk svg { display: block; overflow: visible; }
 .peeklayer .slide { width: 100%; height: 100%; transform: translateY(112%); }
@@ -1005,7 +1041,7 @@ const PROP_WORDS = {
 const PROP_NAME = (id) => id.replace(/_/g, " ").replace("photo bw", "black-and-white photo");
 
 /* ---------- cast: fantasy characters (may talk, wear things, pull faces) and real animals (never) ---------- */
-const FANTASY_IDS = ["pip", "villain", "robot"];
+const FANTASY_IDS = ["hero", "pip", "villain", "robot"]; /* "hero" is the child's own avatar; Pip is its friend */
 const ANIMAL_IDS = ["fox", "cat", "owl", "bird", "bee", "fish", "mouse", "snail", "hedgehog", "dog", "squirrel"];
 const CAST_IDS = [...FANTASY_IDS, ...ANIMAL_IDS];
 const FANTASY_POSES = ["stand", "walk", "jump", "sit", "think", "cheer", "sad", "surprised", "sleep", "point", "hold"];
@@ -1126,7 +1162,7 @@ function faceArt(f, eyes, mouth, villainGrin) {
 }
 /* who: pip|villain|robot. opts: pose, holding (prop id), dim (lantern), color, type */
 function fantasyArt(who, pose, o = {}) {
-  const spec = FANT[who];
+  const spec = who === "hero" ? heroSpec(o.avatar) : FANT[who];
   const P = own(POSES, pose) ? POSES[pose] : POSES.stand;
   let torso, head, legs = true, face = spec.face, sh = spec.sh, armCol = spec.armCol, handCol = spec.hand, legCol = spec.legCol, foot = spec.foot;
   if (who === "villain") {
@@ -1173,14 +1209,18 @@ function fantasyArt(who, pose, o = {}) {
     holdMarkup = `<g transform="translate(${f1(at[0])} ${f1(at[1] + (pose === "hold" ? 8 : 6))}) scale(${f1(k)})">${pr.art({ dim })}</g>`;
   }
   let lanternMarkup = "";
-  if (spec.lantern || o.holding === "lantern") {
+  let carryKind = null; /* Pip, and anyone holding a lantern, show a lantern; the hero shows the thing the child chose to carry (unless the hands already hold that very thing) */
+  if (spec.lantern || o.holding === "lantern") carryKind = "lantern";
+  else if (spec.carry && !(o.holding && CARRY_PROP[spec.carry] === o.holding)) carryKind = spec.carry;
+  if (carryKind) {
     const at = pose === "hold" && o.holding === "lantern" ? [0, -48] : pose === "hold" ? [24, -34] : pose === "sleep" ? [30, -10] : (pose === "think" || pose === "point" || (o.holding && o.holding !== "lantern")) ? farArm.hand : nearArm.hand;
-    lanternMarkup = `<g class="lan" transform="translate(${f1(at[0])} ${f1(at[1] + 22)})"><circle cx="0" cy="-22" r="${dim ? 24 : 46}" fill="url(#lampg)" opacity="${dim ? .45 : 1}" class="amb a-glow"/>${lanternArt(dim, 1)}</g>`;
+    const [cdx, cdy] = CARRY_AT[carryKind];
+    lanternMarkup = `<g class="${carryKind === "lantern" ? "lan carry" : "carry"}" data-carry="${carryKind}" transform="translate(${f1(at[0] + cdx)} ${f1(at[1] + cdy)})">${carryArt(carryKind, dim)}</g>`;
   }
-  const body = `<g${FA("inkw")}>${draw(limbs("far").concat(farArm.shapes))}</g>`
+  const body = (spec.back ? draw(spec.back) : "") + `<g${FA("inkw")}>${draw(limbs("far").concat(farArm.shapes))}</g>`
     + draw(torso.concat(head))
     + draw(faceArt(face, P.eyes, P.mouth, spec.grin || (who === "villain" && o.type !== "machine" && o.type !== "shadow")))
-    + draw(limbs("near").concat(nearArm.shapes)) + holdMarkup + lanternMarkup;
+    + draw(limbs("near").concat(nearArm.shapes)) + (spec.front ? draw(spec.front) : "") + holdMarkup + lanternMarkup;
   let extra = "";
   if (pose === "surprised") extra = `<path d="M-34 -150l-6 -10M-26 -156l-2 -12M34 -150l6 -10M26 -156l2 -12" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>`;
   if (pose === "sad") extra = `<path d="M${f1(face.dx + 5)} ${f1(face.y + 8)}q4 7 0 10q-4 -3 0 -10Z" fill="#8fc1d8" stroke="${INK}" stroke-width="1" opacity=".9"/>`;
@@ -1194,6 +1234,119 @@ function fantasyArt(who, pose, o = {}) {
   if (lie) return { markup: shadow + `<g transform="translate(-72 -22) rotate(88 0 0)">${inner}</g>` + zz, w: 150, h: 70 };
   return { markup: shadow + inner, w: spec.w, h: spec.h };
 }
+
+/* ---------- the child's avatar: the hero of every story (Task 5) ---------- */
+/* Every colour comes from these tables, never from the stored record, so a stored avatar can only ever pick a listed choice. */
+const AV_SKINS = [
+  { id: "s1", name: "Very light skin", hex: "#f6d7bd" }, { id: "s2", name: "Light skin", hex: "#eec29b" }, { id: "s3", name: "Golden skin", hex: "#d9a373" },
+  { id: "s4", name: "Warm brown skin", hex: "#b97c52" }, { id: "s5", name: "Deep brown skin", hex: "#8d5a3b" }, { id: "s6", name: "Dark brown skin", hex: "#6a4430" }
+];
+const AV_HAIRCOLS = [
+  { id: "h1", name: "Black", hex: "#2e2a3a" }, { id: "h2", name: "Dark brown", hex: "#5a3b2b" }, { id: "h3", name: "Light brown", hex: "#8a5a36" },
+  { id: "h4", name: "Ginger", hex: "#c9672f" }, { id: "h5", name: "Golden", hex: "#e3b95c" }, { id: "h6", name: "Silver grey", hex: "#a9acba" }
+];
+const AV_COATS = [
+  { id: "c1", name: "Teal coat", hex: "#3f9d99" }, { id: "c2", name: "Rose coat", hex: "#d9647a" }, { id: "c3", name: "Sky blue coat", hex: "#5f8fd0" },
+  { id: "c4", name: "Violet coat", hex: "#8e72c8" }, { id: "c5", name: "Green coat", hex: "#6fae5c" }, { id: "c6", name: "Orange coat", hex: "#e07a4a" }
+];
+const AV_HAIRS = [
+  { id: "veryshort", name: "Very short", icon: "M11 19Q11.500 11 18 11Q24.500 11 25 19Q22 15 18 15Q14 15 11 19Z" },
+  { id: "short", name: "Short", icon: "M10 20Q8 9 18 9Q28 9 26 20Q25 14 21 12.500Q16 15 10 20Z" },
+  { id: "curly", name: "Curly", icon: "M12 13.500a3 3 0 1 0 0.100 0M17 10a3 3 0 1 0 0.100 0M23 10.500a3 3 0 1 0 0.100 0M27 15a3 3 0 1 0 0.100 0M8.500 17a3 3 0 1 0 0.100 0" },
+  { id: "long", name: "Long", icon: "M10 20Q8 9 18 9Q28 9 26 20L27.500 31M10 20L8.500 31" },
+  { id: "braids", name: "Braids", icon: "M10 19Q9 9 18 9Q27 9 26 19M8.500 24a2 2 0 1 0 0.100 0M8.500 29a2 2 0 1 0 0.100 0M27.500 24a2 2 0 1 0 0.100 0M27.500 29a2 2 0 1 0 0.100 0" },
+  { id: "headscarf", name: "Headscarf", icon: "M9.500 19Q8.500 7 18 7Q27.500 7 26.500 19Q22 13 18 13Q14 13 9.500 19ZM25 11Q32 10 32 17Q29 15 26 16" }
+];
+const AV_CARRIES = [
+  { id: "lantern", name: "Lantern", icon: "M12 9q4 -6 8 0M11 9h10l2 15H9zM9 24h14M16 13v7" },
+  { id: "magnifier", name: "Magnifying glass", icon: "M13.500 12.500a7 7 0 1 0 0.100 0M19 18l8 9" },
+  { id: "notebook", name: "Notebook", icon: "M8 5h16v22H8zM12 5v22M15 11h6M15 16h6" },
+  { id: "torch", name: "Torch", icon: "M12 5h8l2 5H10zM13 10h6v17h-6zM16 4v-2M9 3l2 2M23 3l-2 2" }
+];
+const PRONOUNS = ["he", "she", "they"];
+const PRONOUN_FORMS = { he: "he/him/his", she: "she/her/her", they: "they/them/their" };
+/* the avatar a child has until they make one (and the one shown for "Wren"): the mockup's default */
+const DEFAULT_AVATAR = { skin: "s4", hair: "curly", hairCol: "h2", glasses: true, coat: "c1", carry: "magnifier" };
+const pickId = (list, id, d) => (typeof id === "string" && list.some((x) => x.id === id) ? id : d);
+function cleanAvatar(v) { /* anything stored is trusted for nothing: every field falls back to the default */
+  const o = v && typeof v === "object" && !Array.isArray(v) ? v : {}, d = DEFAULT_AVATAR;
+  return { skin: pickId(AV_SKINS, o.skin, d.skin), hair: pickId(AV_HAIRS, o.hair, d.hair), hairCol: pickId(AV_HAIRCOLS, o.hairCol, d.hairCol), glasses: typeof o.glasses === "boolean" ? o.glasses : d.glasses, coat: pickId(AV_COATS, o.coat, d.coat), carry: pickId(AV_CARRIES, o.carry, d.carry) };
+}
+const CARRY_PROP = { lantern: "lantern", magnifier: "magnifier", notebook: "book", torch: "torch" }; /* the story prop that is the same thing */
+const CARRY_AT = { lantern: [0, 22], magnifier: [-2, 8], notebook: [2, 6], torch: [0, 8] }; /* where an item sits against the hand */
+function avColours(av) {
+  const skin = AV_SKINS.find((x) => x.id === av.skin).hex, hair = AV_HAIRCOLS.find((x) => x.id === av.hairCol).hex, coat = AV_COATS.find((x) => x.id === av.coat).hex;
+  return { skin, cheek: mix(skin, "#e0607a", .38), hair, hairBack: shade(hair, .12), hairLight: tint(hair, .22), hairDark: shade(hair, .25), coat, coatDark: shade(coat, .18), coatLight: tint(coat, .55), coatFar: shade(coat, .12) };
+}
+const avAttrs = (av) => ` data-skin="${av.skin}" data-hair="${av.hair}" data-haircol="${av.hairCol}" data-glasses="${av.glasses}" data-coat="${av.coat}" data-carry="${av.carry}"`; /* the art says what it was drawn from, so a test can check it */
+function avTorso(c) {
+  return [
+    [`M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z`, c.coatDark, 1],
+    [`M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z`, c.coat, 1],
+    [`M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z`, c.coatDark, 1],
+    [`M0 -66V-18`, null, 2], [circ(0, -52, 2.6), c.coatLight, 1], [circ(0, -36, 2.6), c.coatLight, 1],
+    [`M-21 -34q6 5 12 0`, null, 2, { sop: .5 }]
+  ];
+}
+const avCircles = (list, fill, o) => list.map(([x, y, r]) => [circ(x, y, r), fill, 1, o]);
+const TOPHAIR = `M-30 -98Q-37 -136 0 -135Q37 -136 30 -98Q25 -118 0 -121Q-25 -118 -30 -98Z`;
+function avHair(av, c) { /* back: behind the whole child. front: over the head */
+  const back = [], front = [];
+  switch (av.hair) {
+    case "veryshort": front.push([`M-29 -103Q-32 -128 0 -130Q32 -128 29 -103Q22 -116 0 -117Q-22 -116 -29 -103Z`, c.hair, 1]); break;
+    case "short": front.push([`M-30 -98Q-37 -136 0 -137Q37 -136 30 -98Q27 -110 21 -114Q4 -104 -12 -116Q-24 -108 -30 -98Z`, c.hair, 1], [`M-12 -116Q-6 -124 6 -125`, null, 2, { sop: .5 }]); break;
+    case "curly":
+      back.push(...avCircles([[-33, -104, 11], [-35, -88, 9], [33, -104, 11], [35, -88, 9], [-24, -122, 12], [24, -122, 12], [0, -132, 13]], c.hairBack, { sop: .7 }));
+      front.push(...avCircles([[-27, -118, 10], [-14, -127, 11], [0, -131, 11], [14, -127, 11], [27, -118, 10], [-18, -116, 7], [-4, -119, 7], [11, -118, 7], [22, -112, 6]], c.hair, { sop: .6 }), [`M-24 -121q4 -4 8 -1M-6 -128q4 -4 9 0M12 -124q5 -3 8 1`, null, 2, { sop: .45 }]);
+      break;
+    case "long":
+      back.push([`M-32 -100Q-38 -142 0 -140Q38 -142 32 -100Q35 -78 39 -56Q25 -49 15 -62L-15 -62Q-25 -49 -39 -56Q-35 -78 -32 -100Z`, c.hair, 1]);
+      front.push([`M-30 -98Q-37 -136 0 -135Q37 -136 30 -98Q25 -118 0 -121Q-25 -118 -30 -98Z`, c.hair, 1], [`M0 -121Q-4 -128 -2 -134`, null, 2, { sop: .5 }], [`M-31 -100Q-37 -82 -36 -62Q-31 -58 -27 -64Q-28 -82 -26 -98Z`, c.hair, 1], [`M31 -100Q37 -82 36 -62Q31 -58 27 -64Q28 -82 26 -98Z`, c.hair, 1]);
+      break;
+    case "braids":
+      front.push([TOPHAIR, c.hair, 1], [`M0 -121Q-4 -128 -2 -134`, null, 2, { sop: .5 }]);
+      for (const sx of [-1, 1]) {
+        const x = (d) => sx * (34 + d);
+        front.push([ell(x(0), -90, 6.4, 6.6), c.hair, 1], [ell(x(3), -79, 6.4, 6.6), c.hairLight, 1], [ell(x(0), -68, 6.4, 6.6), c.hair, 1], [ell(x(3), -57, 6.4, 6.6), c.hairLight, 1], [circ(x(3), -44, 4.6), "#f2b049", 1]);
+      }
+      break;
+    default: /* headscarf */
+      front.push([`M-31 -97Q-40 -140 0 -139Q40 -140 31 -97Q23 -112 0 -113Q-23 -112 -31 -97Z`, c.hair, 1], [`M24 -118Q46 -122 49 -98Q44 -100 37 -96Q40 -106 30 -108Z`, c.hair, 1],
+        ...[[-18, -125], [-4, -130], [10, -128], [22, -122], [-26, -112], [-9, -120], [5, -119], [17, -114]].map(([x, y]) => [circ(x, y, 2.1), c.hairLight, 0, { op: .85 }]),
+        [`M-26 -116q10 -12 26 -13M-18 -122q14 -8 30 -6`, null, 2, { sc: c.hairDark, sw: 1.4, sop: .55 }]);
+  }
+  return { back, front };
+}
+const avGlasses = () => [[circ(-11.5, -99, 9.4), "#ffffff", 1, { op: .28, sw: 2 }], [circ(11.5, -99, 9.4), "#ffffff", 1, { op: .28, sw: 2 }], [`M-2.3 -100Q0 -102.4 2.3 -100`, null, 1], [`M-20.8 -100L-30 -102M20.8 -100L30 -102`, null, 1]];
+/* the hero is built on Pip's skeleton, so every pose, mood and action of Pip works for the hero */
+function heroSpec(avatar) {
+  const av = cleanAvatar(avatar), c = avColours(av), hr = avHair(av, c);
+  return {
+    w: 76, h: 150, sh: [19, -63], arm: 33, aw: [9.5, 7.5], armCol: c.coat, hand: c.skin, hip: 10, leg: 24, legCol: "#566a8a", foot: "#303a58", legW: 11, face: { y: -99, dx: 11.5, my: -86, s: 1 },
+    av, carry: av.carry, back: hr.back, front: av.glasses ? hr.front.concat(avGlasses()) : hr.front,
+    torso: () => avTorso(c),
+    head: () => [[circ(0, -99, 30), c.skin, 1], [ell(-19, -88, 6.5, 4.4), c.cheek, 0, { op: .62 }], [ell(19, -88, 6.5, 4.4), c.cheek, 0, { op: .62 }]]
+  };
+}
+/* what the hero carries, drawn around its own origin (the hand sits near it) */
+function carryArt(kind, dim) {
+  switch (kind) {
+    case "lantern": return `<circle cx="0" cy="-22" r="${dim ? 24 : 46}" fill="url(#lampg)" opacity="${dim ? .45 : 1}" class="amb a-glow"/>${lanternArt(dim, 1)}`;
+    case "magnifier": return `<g transform="scale(.95)">${PROPS.magnifier.art()}</g>`;
+    case "notebook": return draw([
+      [`M-16 -40h32a3 3 0 0 1 3 3v40a3 3 0 0 1 -3 3h-32a3 3 0 0 1 -3 -3v-40a3 3 0 0 1 3 -3Z`, "#e0763f", 1], [`M-13 -37h28a2 2 0 0 1 2 2v36a2 2 0 0 1 -2 2h-28a2 2 0 0 1 -2 -2v-36a2 2 0 0 1 2 -2Z`, "#f7f0e0", 1],
+      [`M-8 -27h20M-8 -19h17M-8 -11h19`, null, 2, { sop: .7 }], ...[-33, -24, -15, -6].map((y) => [circ(-19, y, 2.4), "#8c939f", 1]), [`M10 -40v-8l4 3l4 -3v8`, "#d9647a", 1]]);
+    default: return `<g transform="rotate(24)">${draw([
+      [`M-3 -42h6a3 3 0 0 1 3 3v32a3 3 0 0 1 -3 3h-6a3 3 0 0 1 -3 -3v-32a3 3 0 0 1 3 -3Z`, "#7f8b9e", 1], [`M-10 -42h20l4 -11h-28Z`, "#aab2c0", 1], [circ(0, -24, 2.2), "#f2a93b", 1], [`M-3.5 -32L-3.5 -14`, null, 1, { sc: "#fff", sw: 1 }]])}<path d="M-13 -55L-24 -88L24 -88L13 -55Z" fill="#fff3b0" opacity="${dim ? .18 : .42}"/></g>`;
+  }
+}
+/* the same return shape as castArt, plus the finished picture (svg) and what it was drawn from (attrs) */
+function avatarArt(avatar, pose = "stand", o = {}) {
+  const av = cleanAvatar(avatar), r = fantasyArt("hero", pose, { ...o, avatar: av }); r.sc = 1; r.attrs = avAttrs(av);
+  r.svg = `<svg viewBox="-54 -152 108 108" width="104" height="104" role="img" aria-label="${esc(o.label || "Your avatar")}"${avAttrs(av)} style="display:block"><ellipse cx="0" cy="3" rx="38" ry="7" fill="#2a2540" opacity="0.2"/>${r.markup}</svg>`;
+  return r;
+}
+const avText = (av) => { const n = (list, id) => list.find((x) => x.id === id).name.toLowerCase(); return `Your avatar: ${n(AV_SKINS, av.skin)}, ${n(AV_HAIRCOLS, av.hairCol)} ${n(AV_HAIRS, av.hair)} ${av.hair === "headscarf" ? "" : "hair"}, ${av.glasses ? "glasses" : "no glasses"}, ${n(AV_COATS, av.coat)}, carrying a ${n(AV_CARRIES, av.carry)}`.replace(/\s+,/g, ","); };
 
 /* ---- real animals: true proportions, natural poses, no clothes, no expressions ---- */
 const QUAD = {
@@ -1421,17 +1574,19 @@ function animalArt(kind, pose) {
 function castArt(who, pose, o = {}) {
   if (FANTASY_IDS.includes(who)) {
     const p = own(POSES, pose) ? pose : own(POSE_FIX, pose) ? POSE_FIX[pose] : "stand";
-    const r = fantasyArt(who, p, o); r.sc = 1; return r;
+    const r = fantasyArt(who, p, o); r.sc = 1; if (who === "hero") r.attrs = avAttrs(cleanAvatar(o.avatar)); return r;
   }
   return animalArt(who, pose);
 }
-if (location.hash === "#test") window.__cast = { castArt }; /* for tests only: the art of one character */
+if (location.hash === "#test") window.__cast = { castArt, avatarArt }; /* for tests only: the art of one character */
 
 /* ---------- compose a page picture ---------- */
 const SLOT_X = { left: 170, centre: 400, right: 630 };
 const MOODS = ["neutral", "up", "down", "low", "rising", "triumph", "warm", "calm"];
 const MOOD_TONE = { up: "up", rising: "up", triumph: "up", warm: "up", down: "down", low: "down", neutral: "neutral", calm: "neutral" };
-const CAST_SCALE = { pip: 1.32, villain: 1.24, robot: 1.2 };
+const CAST_SCALE = { hero: 1.32, pip: 1.32, villain: 1.24, robot: 1.2 };
+const SIDEKICK_K = .66; /* Pip beside the hero is smaller */
+const SIDE_POSE = { stand: "stand", walk: "walk", jump: "jump", sit: "sit", think: "think", cheer: "cheer", sad: "sad", surprised: "surprised", sleep: "sleep", point: "stand", hold: "stand" }; /* Pip reacts with the hero's mood */
 const ANIMAL_K = 1.2, PROP_K = 1.25;
 function labelLayout(labels, anchors, big) {
   const fs = big ? 30 : 25, sides = { left: [], right: [] };
@@ -1465,11 +1620,15 @@ function buildScene(scene, opts = {}) {
     const labelTargets = new Set((scene.labels || []).map((l) => l.on));
     /* items */
     const items = [];
-    for (const c of scene.cast || []) {
+    const castIn = (scene.cast || []).map((c) => ({ ...c }));
+    const heroIn = castIn.find((c) => c.who === "hero");
+    if (heroIn && !castIn.some((c) => c.who === "pip")) castIn.push({ who: "pip", at: heroIn.at || "left", pose: SIDE_POSE[heroIn.pose] || "stand", holding: null, side: true }); /* the hero is never alone: Pip walks beside it */
+    for (const c of castIn) {
       const holdOk = own(PROPS, c.holding) ? c.holding : null;
-      const a = castArt(c.who, c.pose || "stand", { holding: holdOk, dim, type: opts.villain?.type, color: opts.villain?.color });
-      const s = (CAST_SCALE[c.who] || ANIMAL_K) * (a.sc || 1);
-      items.push({ t: "cast", id: c.who, at: c.at || "left", art: a, s, w: a.w * s * (a.sc ? .8 : 1), pose: c.pose });
+      const a = castArt(c.who, c.pose || "stand", { holding: holdOk, dim, type: opts.villain?.type, color: opts.villain?.color, avatar: opts.avatar });
+      const kid = c.who === "pip" && !!heroIn; /* Pip is the smaller friend whenever the hero is in the picture */
+      const s = (CAST_SCALE[c.who] || ANIMAL_K) * (kid ? SIDEKICK_K : 1) * (a.sc || 1);
+      items.push({ t: "cast", id: c.who, at: c.at || "left", art: a, s, w: a.w * s * (a.sc ? .8 : 1), pose: c.pose, side: !!c.side });
     }
     for (const p of scene.props || []) {
       if (!own(PROPS, p.what)) continue; const def = PROPS[p.what];
@@ -1479,8 +1638,10 @@ function buildScene(scene, opts = {}) {
       items.push({ t: "prop", id: p.what, def, at: p.at || "centre", s, text: p.text, w: def.w * s, h: def.h * s });
     }
     const slotItems = { left: [], centre: [], right: [] }, bigs = [], flats = [], backs = [], skys = [], grounds = [];
+    const kicks = items.filter((i) => i.side); /* placed beside their hero, below */
     for (const it of items) {
       const at = it.at;
+      if (it.side) continue;
       if (it.t === "prop" && it.def.cat === "sky") skys.push(it);
       else if (at === "sky") skys.push(it);
       else if (at === "back") backs.push(it);
@@ -1490,15 +1651,22 @@ function buildScene(scene, opts = {}) {
       else (slotItems[SLOT_X[at] ? at : "centre"]).push(it);
     }
     const place = []; /* {it, x, y, z} */
+    const kickBeside = (hero, z) => { /* Pip stands next to the hero on the side towards the edge of the page, so a prop or the villain still has the room between */
+      const k = kicks.find((x) => !x.placed); if (!k || !hero) return null;
+      k.placed = true; const off = (hero.art.w / 2 + 24) * hero.s * .85; let dir = hero.x < 400 ? -1 : hero.x === 400 ? -1 : 1;
+      let x = hero.x + dir * off; if (x < 78 || x > 722) { dir = -dir; x = hero.x + dir * off; }
+      k.x = clamp(x, 78, 722); k.y = hero.y; place.push({ it: k, z }); return k;
+    };
     for (const it of bigs) { it.x = SLOT_X[it.at] ?? 400; it.y = GY - (it.id === "house" ? 36 : it.id === "tree" ? 30 : it.id === "rainbow" ? 56 : 22) - (it.def.lift || 0) * 0; place.push({ it, z: 1 }); if (it.def.lift) it.y -= it.def.lift; }
     for (const it of flats) { it.x = SLOT_X[it.at] ?? 400; it.y = GY + (it.id === "river" ? -22 : 14); place.push({ it, z: 2 }); }
-    backs.forEach((it, i, a) => { it.x = it.t === "cast" ? 400 + (i - (a.length - 1) / 2) * 150 : 400 + (i - (a.length - 1) / 2) * 160; it.y = GY - 56; it.s *= it.t === "cast" ? .78 : 1; place.push({ it, z: 3 }); });
+    backs.forEach((it, i, a) => { it.x = it.t === "cast" ? 400 + (i - (a.length - 1) / 2) * 150 : 400 + (i - (a.length - 1) / 2) * 160; it.y = GY - 56; it.s *= it.t === "cast" ? .78 : 1; place.push({ it, z: 3 }); if (it.id === "hero") { const k = kickBeside(it, 3); if (k) k.s *= .78; } });
     for (const k of ["left", "centre", "right"]) {
       const list = slotItems[k]; if (!list.length) continue;
       const cast = list.filter((x) => x.t === "cast"), props = list.filter((x) => x.t === "prop");
       let cx = SLOT_X[k];
       cast.forEach((c, i) => { c.x = cx + (i - (cast.length - 1) / 2) * 110; c.y = GY; place.push({ it: c, z: 5 }); });
-      let ext = { left: cast.length ? Math.min(...cast.map((c) => c.x - c.w / 2)) : cx - 14, right: cast.length ? Math.max(...cast.map((c) => c.x + c.w / 2)) : cx + 14 };
+      const near = cast.filter((c) => c.id === "hero").map((h) => kickBeside(h, 5)).filter(Boolean); /* the sidekick counts as part of the group when props are set beside it */
+      let ext = { left: cast.length ? Math.min(...cast.concat(near).map((c) => c.x - c.w / 2)) : cx - 14, right: cast.length ? Math.max(...cast.concat(near).map((c) => c.x + c.w / 2)) : cx + 14 };
       props.forEach((p, i) => {
         const pref = k === "left" ? -1 : k === "right" ? 1 : (i % 2 ? 1 : -1);
         const first = !cast.length && i === 0;
@@ -1512,7 +1680,7 @@ function buildScene(scene, opts = {}) {
         p.y = GY - 2; place.push({ it: p, z: 4 });
       });
     }
-    grounds.forEach((it, i, a) => { it.x = 400 + (i - (a.length - 1) / 2) * 150; it.y = GY + 52; it.s *= it.t === "cast" ? 1 : 1.05; place.push({ it, z: 6 }); });
+    grounds.forEach((it, i, a) => { it.x = 400 + (i - (a.length - 1) / 2) * 150; it.y = GY + 52; it.s *= it.t === "cast" ? 1 : 1.05; place.push({ it, z: 6 }); if (it.id === "hero") kickBeside(it, 6); });
     skys.forEach((it, i, a) => { it.x = SLOT_X[it.at] ?? 400 + (i - (a.length - 1) / 2) * 170; it.y = (it.id === "kite" ? 220 : 120) + (i % 2) * 24; if (it.id === "cloud" && !SLOT_X[it.at]) it.x = 160 + i * 210; place.push({ it, z: 0 }); });
     /* attachments */
     const find = (id) => place.map((p) => p.it).find((x) => x.t === "prop" && x.id === id);
@@ -1521,11 +1689,12 @@ function buildScene(scene, opts = {}) {
     if (line && scarf) { scarf.x = line.x + 20; scarf.y = line.y - 37; scarf.hang = true; }
     /* facing */
     const castItems = items.filter((i) => i.t === "cast");
-    castItems.forEach((c) => {
-      const others = castItems.filter((o) => o !== c);
+    castItems.filter((c) => !c.side).forEach((c) => {
+      const others = castItems.filter((o) => o !== c && !o.side);
       if (!others.length || others.every((o) => Math.abs(o.x - c.x) < 4)) c.face = c.x > 420 ? -1 : 1;
       else { const near = others.reduce((a, b) => (Math.abs(b.x - c.x) < Math.abs(a.x - c.x) ? b : a)); c.face = Math.abs(near.x - c.x) < 4 ? (c.x > 420 ? -1 : 1) : Math.sign(near.x - c.x); }
     });
+    castItems.filter((c) => c.side).forEach((k) => { const h = castItems.find((o) => o.id === "hero"); k.face = h ? h.face : 1; }); /* Pip looks where the hero looks */
     /* anchors for labels and glow */
     const anchors = {};
     for (const it of items) {
@@ -1546,7 +1715,7 @@ function buildScene(scene, opts = {}) {
       if (glowMarkup && !glowDone && it.id === glowKey.split(".")[0]) { body += glowMarkup; glowDone = true; }
       if (it.t === "cast") {
         const ctxs = it.s;
-        body += `<g class="cast" data-who="${it.id}" data-face="${it.face}" style="transform:translate(${f1(it.x)}px,${f1(it.y)}px)"><g class="act"><g transform="scale(${f1(it.face * ctxs)} ${f1(ctxs)})">${it.art.markup}</g></g></g>`;
+        body += `<g class="cast" data-who="${it.id}" data-face="${it.face}"${it.art.attrs || ""}${it.side ? ' data-sidekick="1"' : ""} style="transform:translate(${f1(it.x)}px,${f1(it.y)}px)"><g class="act"><g transform="scale(${f1(it.face * ctxs)} ${f1(ctxs)})">${it.art.markup}</g></g></g>`;
       } else {
         const inner = it.def.art({ text: it.text, hang: it.hang, dim, attached: it.attached });
         body += `<g class="prop" data-prop="${it.id}" transform="translate(${f1(it.x)} ${f1(it.y)}) scale(${f1(it.s)})">${inner}</g>`;
@@ -1566,8 +1735,8 @@ function buildScene(scene, opts = {}) {
     const wrapped = lite
       ? `<defs><clipPath id="${clipId}"><rect width="800" height="600" rx="40"/></clipPath></defs><g clip-path="url(#${clipId})">${body}</g>${labelsMarkup}`
       : `<g mask="url(#vig)">${body}</g>${labelsMarkup}`;
-    const alt = `${SETTINGS[setting].name}, ${time}${weather !== "clear" ? ", " + weather : ""}. ${(scene.cast || []).map((c) => c.who).join(", ")}${(scene.cast || []).length && (scene.props || []).length ? "; " : ""}${(scene.props || []).map((p) => PROP_NAME(p.what)).join(", ")}.`;
-    return { markup: wrapped, alt, castPos: Object.fromEntries(castItems.map((c) => [c.id, { x: c.x, y: c.y, s: c.s, face: c.face }])) };
+    const alt = `${SETTINGS[setting].name}, ${time}${weather !== "clear" ? ", " + weather : ""}. ${castItems.map((c) => (c.id === "hero" ? opts.heroName || "the hero" : c.id)).join(", ")}${castItems.length && (scene.props || []).length ? "; " : ""}${(scene.props || []).map((p) => PROP_NAME(p.what)).join(", ")}.`;
+    return { markup: wrapped, alt, castIds: castItems.map((c) => c.id), castPos: Object.fromEntries(castItems.map((c) => [c.id, { x: c.x, y: c.y, s: c.s, face: c.face }])) };
   } finally { lite = false; }
 }
 const sceneSvg = (scene, opts = {}) => { const b = buildScene(scene, opts); return { html: `<svg class="scene" viewBox="0 0 800 600" role="img" aria-label="${esc(b.alt)}">${b.markup}</svg>`, ...b }; };
@@ -1640,66 +1809,67 @@ async function burst(x, y, n, fill, { dx = 70, up = 90, down = 60, ms = 850, r =
 const SLOT_WALK = { left: 178, centre: 400, middle: 400, right: 622 };
 const hasWho = (w) => !!castNode(w);
 const vilNode = () => castNode("villain");
-const pipAnd = (fn) => async (a) => { if (hasWho("pip")) await fn(a); };
+const heroAnd = (fn) => async (a) => { if (hasWho("hero")) await fn(a); };
 const vilAnd = (fn) => async (a) => { if (hasWho("villain")) await fn(a); };
 
 const STEP = {
-  walk: pipAnd(async (a) => {
-    const p = cp("pip"), x = SLOT_WALK[a] ?? 400, d = Math.abs(x - p.x); if (d < 8) return pause(300);
-    faceDir("pip", Math.sign(x - p.x)); const ms = Math.min(1700, 400 + d * 2);
-    await Promise.all([glide("pip", x, p.y, ms), hops("pip", ms)]); homeFace("pip");
+  walk: heroAnd(async (a) => {
+    const p = cp("hero"), x = SLOT_WALK[a] ?? 400, d = Math.abs(x - p.x); if (d < 8) return pause(300);
+    const k = hasWho("pip") ? cp("pip") : null, off = k ? k.x - p.x : 0, dir = Math.sign(x - p.x); /* Pip walks beside the hero */
+    faceDir("hero", dir); if (k) faceDir("pip", dir); const ms = Math.min(1700, 400 + d * 2);
+    await Promise.all([glide("hero", x, p.y, ms), hops("hero", ms), k ? glide("pip", clamp(x + off, 60, 740), k.y, ms) : null, k ? hops("pip", ms) : null]); homeFace("hero"); if (k) homeFace("pip");
   }),
-  jump: pipAnd(async () => { await anim(actNode("pip"), [T(0, 0), T(0, -90), T(0, 0)], 700, { easing: "ease-out" }); }),
-  slip: pipAnd(async () => {
-    const h = headOf("pip"), st = fxAt(h.x + 20, h.y + 40, starsMark(3, 26));
+  jump: heroAnd(async () => { await anim(actNode("hero"), [T(0, 0), T(0, -90), T(0, 0)], 700, { easing: "ease-out" }); }),
+  slip: heroAnd(async () => {
+    const h = headOf("hero"), st = fxAt(h.x + 20, h.y + 40, starsMark(3, 26));
     anim(st, [{ transform: "rotate(0deg)", opacity: 0 }, { transform: "rotate(360deg)", opacity: 1, offset: .3 }, { transform: "rotate(900deg)", opacity: 1, offset: .85 }, { transform: "rotate(1080deg)", opacity: 0 }], 1700, { easing: "linear" });
-    await anim(actNode("pip"), [{ transform: "rotate(0deg)" }, { transform: "rotate(14deg)", offset: .15 }, { transform: "rotate(-10deg)", offset: .3 }, { transform: "translate(30px,40px) rotate(80deg)", offset: .5 }, { transform: "translate(30px,40px) rotate(80deg)", offset: .8 }, { transform: "rotate(0deg)" }], 1700, { easing: "ease-in-out" });
+    await anim(actNode("hero"), [{ transform: "rotate(0deg)" }, { transform: "rotate(14deg)", offset: .15 }, { transform: "rotate(-10deg)", offset: .3 }, { transform: "translate(30px,40px) rotate(80deg)", offset: .5 }, { transform: "translate(30px,40px) rotate(80deg)", offset: .8 }, { transform: "rotate(0deg)" }], 1700, { easing: "ease-in-out" });
     kill(st);
   }),
-  splash: pipAnd(async () => {
-    const p = cp("pip");
-    const pip = anim(actNode("pip"), [{ transform: "scale(1,1)" }, { transform: "scale(1.15,.82)", offset: .2 }, { transform: "scale(.95,1.05)", offset: .5 }, { transform: "scale(1,1)" }], 1200);
+  splash: heroAnd(async () => {
+    const p = cp("hero");
+    const pip = anim(actNode("hero"), [{ transform: "scale(1,1)" }, { transform: "scale(1.15,.82)", offset: .2 }, { transform: "scale(.95,1.05)", offset: .5 }, { transform: "scale(1,1)" }], 1200);
     await Promise.all([burst(p.x, p.y - 30, 14, ["#8fc0e3", "#b6dcf3", "#ffffff"], { dx: 90, up: 120, r: 7 }), pip]);
   }),
-  shine: pipAnd(async () => {
-    const p = cp("pip"), dir = Number(castNode("pip").dataset.face) || 1;
+  shine: heroAnd(async () => {
+    const p = cp("hero"), dir = Number(castNode("hero").dataset.face) || 1;
     const beam = fxAt(p.x + dir * 40 * p.s, p.y - 60 * p.s, `<g transform="scale(${dir} 1)"><path d="M0 -6L300 -90L300 80L0 10Z" fill="url(#beamg)" filter="url(#soft)"/></g>`);
     beam.style.transformOrigin = dir > 0 ? "0% 50%" : "100% 50%";
     await anim(beam, [{ opacity: 0, transform: "scaleX(.2)" }, { opacity: 1, transform: "scaleX(1)", offset: .25 }, { opacity: .6, offset: .5 }, { opacity: 1, offset: .75 }, { opacity: 0 }], 1600);
     kill(beam);
   }),
-  think: pipAnd(async () => { const h = headOf("pip"), b = bubbleSvg(h.x + 54, h.y - 4, "?", 64); await popIn(b); await pause(900); await popOut(b); kill(b); }),
-  cheer: pipAnd(async () => {
-    const p = cp("pip"), h = headOf("pip");
-    anim(actNode("pip"), [{ transform: "translateY(0) rotate(0deg)" }, { transform: "translateY(-34px) rotate(-7deg)" }, { transform: "translateY(0) rotate(0deg)" }, { transform: "translateY(-34px) rotate(7deg)" }, { transform: "translateY(0) rotate(0deg)" }], 1400);
+  think: heroAnd(async () => { const h = headOf("hero"), b = bubbleSvg(h.x + 54, h.y - 4, "?", 64); await popIn(b); await pause(900); await popOut(b); kill(b); }),
+  cheer: heroAnd(async () => {
+    const p = cp("hero"), h = headOf("hero");
+    anim(actNode("hero"), [{ transform: "translateY(0) rotate(0deg)" }, { transform: "translateY(-34px) rotate(-7deg)" }, { transform: "translateY(0) rotate(0deg)" }, { transform: "translateY(-34px) rotate(7deg)" }, { transform: "translateY(0) rotate(0deg)" }], 1400);
     await burst(p.x, h.y + 10, 9, ["#f6cf62", "#eaa8ae", "#a9d5bf"], { dx: 80, up: 60, down: 50, r: 5 });
   }),
-  dizzy: pipAnd(async () => {
-    const h = headOf("pip"), st = fxAt(h.x, h.y + 14, starsMark(4, 34));
+  dizzy: heroAnd(async () => {
+    const h = headOf("hero"), st = fxAt(h.x, h.y + 14, starsMark(4, 34));
     anim(st, [{ transform: "rotate(0deg)" }, { transform: "rotate(720deg)" }], 1500, { easing: "linear" });
-    await anim(actNode("pip"), [{ transform: "rotate(0deg)" }, { transform: "rotate(-9deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(-9deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(0deg)" }], 1500);
+    await anim(actNode("hero"), [{ transform: "rotate(0deg)" }, { transform: "rotate(-9deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(-9deg)" }, { transform: "rotate(9deg)" }, { transform: "rotate(0deg)" }], 1500);
     kill(st);
   }),
-  run_away: pipAnd(async () => { const p = cp("pip"), x0 = p.x; faceDir("pip", -1); await Promise.all([glide("pip", -120, p.y, 650), hops("pip", 650)]); await pause(300); faceDir("pip", 1); await Promise.all([glide("pip", x0, p.y, 750), hops("pip", 750)]); homeFace("pip"); }),
-  dig: pipAnd(async () => {
-    const p = cp("pip"), dir = Number(castNode("pip").dataset.face) || 1, x = p.x + dir * 80, y = p.y;
-    anim(actNode("pip"), [{ transform: "scale(1,1)" }, { transform: "scale(1.05,.8)", offset: .1 }, { transform: "scale(1,.88)", offset: .5 }, { transform: "scale(1.05,.8)", offset: .6 }, { transform: "scale(1,1)" }], 1800);
+  run_away: heroAnd(async () => { const p = cp("hero"), x0 = p.x; faceDir("hero", -1); await Promise.all([glide("hero", -120, p.y, 650), hops("hero", 650)]); await pause(300); faceDir("hero", 1); await Promise.all([glide("hero", x0, p.y, 750), hops("hero", 750)]); homeFace("hero"); }),
+  dig: heroAnd(async () => {
+    const p = cp("hero"), dir = Number(castNode("hero").dataset.face) || 1, x = p.x + dir * 80, y = p.y;
+    anim(actNode("hero"), [{ transform: "scale(1,1)" }, { transform: "scale(1.05,.8)", offset: .1 }, { transform: "scale(1,.88)", offset: .5 }, { transform: "scale(1.05,.8)", offset: .6 }, { transform: "scale(1,1)" }], 1800);
     const hole = fxAt(x, y + 4, `<ellipse rx="34" ry="9" fill="#5d4630" opacity=".85"/>`); popIn(hole, 300);
     for (let k = 0; k < 3; k++) await burst(x, y - 4, 9, ["#8a6646", "#6b4e32", "#a37c55"], { dx: 50, up: 90, down: 40, ms: 520, r: 6 });
     kill(hole);
   }),
-  build: pipAnd(async () => {
-    const p = cp("pip"), dir = Number(castNode("pip").dataset.face) || 1, x = p.x + dir * 82, y = p.y - 50;
+  build: heroAnd(async () => {
+    const p = cp("hero"), dir = Number(castNode("hero").dataset.face) || 1, x = p.x + dir * 82, y = p.y - 50;
     const h = fxAt(x, y, `<g transform="scale(${dir} 1)"><rect x="-3" y="-30" width="6" height="42" rx="3" fill="#8a5a2e" transform="rotate(-20)"/><rect x="-17" y="-38" width="30" height="14" rx="3" fill="#7d8191" transform="rotate(-20)"/></g>`);
     h.style.transformOrigin = "50% 100%"; const jobs = [];
     for (let k = 0; k < 3; k++) { await anim(h, [{ transform: "rotate(-50deg)" }, { transform: "rotate(30deg)" }], 260, { easing: "ease-in" }); jobs.push(burst(x + 12, y + 14, 6, ["#f6cf62", "#fff3b0", "#f2a93b"], { dx: 40, up: 40, down: 30, ms: 500, r: 3.5 })); }
     await Promise.all(jobs); kill(h);
   }),
-  sleep: pipAnd(async () => {
-    const p = cp("pip"), h = headOf("pip");
+  sleep: heroAnd(async () => {
+    const p = cp("hero"), h = headOf("hero");
     const zs = [0, 1, 2].map((k) => fxAt(p.x + 40 + k * 18, h.y + 10 - k * 24, `<text text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${24 + k * 8}" fill="${INK}" stroke="#fff" stroke-width="4" paint-order="stroke">z</text>`));
     const jobs = zs.map((g, k) => anim(g, [{ ...T(0, 10), opacity: 0 }, { ...T(10, -14), opacity: 1, offset: .4 }, { ...T(24, -40), opacity: 0 }], 1500, { delay: k * 380, fill: "backwards" }));
-    await Promise.all([anim(actNode("pip"), [{ transform: "scale(1,1)" }, { transform: "scale(1.04,.86)", offset: .3 }, { transform: "scale(1.04,.86)", offset: .85 }, { transform: "scale(1,1)" }], 2200), Promise.all(jobs)]);
+    await Promise.all([anim(actNode("hero"), [{ transform: "scale(1,1)" }, { transform: "scale(1.04,.86)", offset: .3 }, { transform: "scale(1.04,.86)", offset: .85 }, { transform: "scale(1,1)" }], 2200), Promise.all(jobs)]);
     zs.forEach(kill);
   }),
   villain_laugh: vilAnd(async () => {
@@ -1711,12 +1881,12 @@ const STEP = {
   villain_grow: vilAnd(async () => { await anim(actNode("villain"), [{ transform: "scale(1)" }, { transform: "scale(1.3)" }], 800, { fill: "forwards" }); await pause(250); }),
   villain_shrink: vilAnd(async () => { await anim(actNode("villain"), [{ transform: "scale(1)" }, { transform: "scale(.75)" }], 800, { fill: "forwards" }); await pause(250); }),
   villain_steal: vilAnd(async () => {
-    const v = cp("villain"), x0 = v.x, y0 = v.y, hasPip = hasWho("pip"), tx = hasPip ? cp("pip").x + (x0 > cp("pip").x ? 96 : -96) : x0 - 80;
-    const lan = hasPip ? castNode("pip").querySelector(".lan") : null;
+    const v = cp("villain"), x0 = v.x, y0 = v.y, hasHero = hasWho("hero"), tx = hasHero ? cp("hero").x + (x0 > cp("hero").x ? 96 : -96) : x0 - 80;
+    const lan = (hasHero ? castNode("hero").querySelector(".lan") : null) || (hasWho("pip") ? castNode("pip").querySelector(".lan") : null); /* the hero's lantern, or Pip's when the hero carries something else */
     await glide("villain", tx, y0, 420);
     if (lan) lan.style.opacity = 0;
     const it = fxAt(tx, y0 - 140 * v.s, `<g transform="scale(1.3)">${lanternArt(false, 1)}</g>`); await popIn(it, 260);
-    if (hasPip) anim(actNode("pip"), [T(0, 0), T(x0 > cp("pip").x ? -12 : 12, 0), T(0, 0)], 500);
+    if (hasHero) anim(actNode("hero"), [T(0, 0), T(x0 > cp("hero").x ? -12 : 12, 0), T(0, 0)], 500);
     const carry = anim(it, [T(0, 0), T(x0 - tx, 0)], 700);
     await Promise.all([glide("villain", x0, y0, 700), carry]);
     await pause(500); await popOut(it, 300); kill(it);
@@ -1743,7 +1913,7 @@ const STEP = {
   async wind() {
     let m = ""; for (let i = 0; i < 12; i++) { const y = 90 + i * 34 + (i % 3) * 7, x = 700 + (i * 53) % 300; m += `<path d="M${x} ${y} q40 -14 80 0 q22 6 44 -6" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>`; }
     const w = fxAt(0, 0, m); w.style.transformBox = "view-box"; w.style.transformOrigin = "0 0";
-    if (hasWho("pip")) anim(actNode("pip"), [{ transform: "rotate(0deg)" }, { transform: "rotate(-7deg)", offset: .3 }, { transform: "rotate(-7deg)", offset: .75 }, { transform: "rotate(0deg)" }], 1600);
+    if (hasWho("hero")) anim(actNode("hero"), [{ transform: "rotate(0deg)" }, { transform: "rotate(-7deg)", offset: .3 }, { transform: "rotate(-7deg)", offset: .75 }, { transform: "rotate(0deg)" }], 1600);
     await anim(w, [T(0, 0), T(-1100, 0)], 1600, { easing: "ease-in" });
     kill(w);
   },
@@ -1766,23 +1936,35 @@ const VIL_VERBS = ["villain_laugh", "villain_grow", "villain_shrink", "villain_s
 const WALK_ARGS = ["left", "centre", "middle", "right"];
 /* with no motion, each action leaves a still mark so the picture still shows what happened */
 const MARK = {
-  slip: () => { const h = headOf("pip"); fxAt(h.x + 20, h.y + 40, starsMark(3, 26)); },
-  dizzy: () => { const h = headOf("pip"); fxAt(h.x, h.y + 14, starsMark(4, 34)); },
-  splash: () => { const p = cp("pip"); fxAt(p.x, p.y - 150, `<g fill="#8fc0e3" stroke="#5b95bd" stroke-width="1.2"><path d="M-30 -10q4 9 0 13q-4 -4 0 -13Z"/><path d="M0 0q4 9 0 13q-4 -4 0 -13Z"/><path d="M30 -14q4 9 0 13q-4 -4 0 -13Z"/><path d="M-16 -34q4 9 0 13q-4 -4 0 -13Z"/><path d="M18 -32q4 9 0 13q-4 -4 0 -13Z"/></g>`); fxAt(p.x, p.y + 6, `<ellipse rx="52" ry="8" fill="#8fc0e3" opacity=".55"/>`); },
-  cheer: () => { const h = headOf("pip"); fxAt(h.x - 40, h.y, `<g transform="scale(.8)">${STAR}</g>`); fxAt(h.x + 46, h.y - 10, `<g transform="scale(1)">${STAR}</g>`); fxAt(h.x + 6, h.y - 40, `<g transform="scale(.6)">${STAR}</g>`); },
-  think: () => { const h = headOf("pip"); bubbleSvg(h.x + 54, h.y - 4, "?", 64); },
-  shine: () => { const p = cp("pip"), dir = Number(castNode("pip")?.dataset.face) || 1; fxAt(p.x + dir * 40 * p.s, p.y - 60 * p.s, `<g transform="scale(${dir} 1)"><path d="M0 -6L300 -90L300 80L0 10Z" fill="url(#beamg)" filter="url(#soft)"/></g>`); },
+  slip: () => { const h = headOf("hero"); fxAt(h.x + 20, h.y + 40, starsMark(3, 26)); },
+  dizzy: () => { const h = headOf("hero"); fxAt(h.x, h.y + 14, starsMark(4, 34)); },
+  splash: () => { const p = cp("hero"); fxAt(p.x, p.y - 150, `<g fill="#8fc0e3" stroke="#5b95bd" stroke-width="1.2"><path d="M-30 -10q4 9 0 13q-4 -4 0 -13Z"/><path d="M0 0q4 9 0 13q-4 -4 0 -13Z"/><path d="M30 -14q4 9 0 13q-4 -4 0 -13Z"/><path d="M-16 -34q4 9 0 13q-4 -4 0 -13Z"/><path d="M18 -32q4 9 0 13q-4 -4 0 -13Z"/></g>`); fxAt(p.x, p.y + 6, `<ellipse rx="52" ry="8" fill="#8fc0e3" opacity=".55"/>`); },
+  cheer: () => { const h = headOf("hero"); fxAt(h.x - 40, h.y, `<g transform="scale(.8)">${STAR}</g>`); fxAt(h.x + 46, h.y - 10, `<g transform="scale(1)">${STAR}</g>`); fxAt(h.x + 6, h.y - 40, `<g transform="scale(.6)">${STAR}</g>`); },
+  think: () => { const h = headOf("hero"); bubbleSvg(h.x + 54, h.y - 4, "?", 64); },
+  shine: () => { const p = cp("hero"), dir = Number(castNode("hero")?.dataset.face) || 1; fxAt(p.x + dir * 40 * p.s, p.y - 60 * p.s, `<g transform="scale(${dir} 1)"><path d="M0 -6L300 -90L300 80L0 10Z" fill="url(#beamg)" filter="url(#soft)"/></g>`); },
   villain_laugh: () => { const p = cp("villain"); bubbleSvg(p.x - 10, p.y - 190 * p.s, "HA!", 86); },
   villain_trip: () => { const p = cp("villain"); fxAt(p.x + 70, p.y - 40, starsMark(3, 28)); },
-  sleep: () => { const p = cp("pip"), h = headOf("pip"); [0, 1, 2].forEach((k) => fxAt(p.x + 40 + k * 18, h.y + 10 - k * 24, `<text text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${24 + k * 8}" fill="${INK}" stroke="#fff" stroke-width="4" paint-order="stroke">z</text>`)); },
-  dig: () => { const p = cp("pip"), dir = Number(castNode("pip")?.dataset.face) || 1; fxAt(p.x + dir * 80, p.y + 4, `<ellipse rx="34" ry="9" fill="#5d4630" opacity=".85"/>`); },
-  build: () => { const p = cp("pip"), dir = Number(castNode("pip")?.dataset.face) || 1; fxAt(p.x + dir * 94, p.y - 36, `<g>${STAR}</g>`); },
+  sleep: () => { const p = cp("hero"), h = headOf("hero"); [0, 1, 2].forEach((k) => fxAt(p.x + 40 + k * 18, h.y + 10 - k * 24, `<text text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${24 + k * 8}" fill="${INK}" stroke="#fff" stroke-width="4" paint-order="stroke">z</text>`)); },
+  dig: () => { const p = cp("hero"), dir = Number(castNode("hero")?.dataset.face) || 1; fxAt(p.x + dir * 80, p.y + 4, `<ellipse rx="34" ry="9" fill="#5d4630" opacity=".85"/>`); },
+  build: () => { const p = cp("hero"), dir = Number(castNode("hero")?.dataset.face) || 1; fxAt(p.x + dir * 94, p.y - 36, `<g>${STAR}</g>`); },
   rain: () => { let m = ""; for (let x = -10; x < 820; x += 30) for (let y = -80; y < 620; y += 80) m += `<path d="M${x + ((y * 7) % 19)} ${y} l-7 24" stroke="#bcd7f2" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>`; fxAt(0, 0, m); },
   wind: () => { let m = ""; for (let i = 0; i < 8; i++) m += `<path d="M${120 + (i * 97) % 560} ${100 + i * 52} q40 -14 80 0 q22 6 44 -6" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>`; fxAt(0, 0, m); },
   dark: () => { fxAt(0, 0, `<rect width="800" height="600" fill="#1c2250" opacity=".3"/>`); },
   rainbow: () => { const cols = ["#e48a86", "#f1b46e", "#f4dd86", "#a9cf93", "#8fbfdc", "#b09ad0"]; fxAt(0, 0, cols.map((c, i) => `<path d="M${110 + i * 11} 400 A${290 - i * 11} ${230 - i * 11} 0 0 1 ${690 - i * 11} 400" stroke="${c}" stroke-width="11" fill="none" opacity=".55"/>`).join("")); },
   confetti: () => { const cs = ["#eaa8ae", "#f6cf62", "#a9d5bf", "#b9a4de", "#8fb0d9"], r = rng("cf"); let m = ""; for (let i = 0; i < 30; i++) m += `<rect x="${f1(r() * 780)}" y="${f1(40 + r() * 420)}" width="9" height="14" rx="2" fill="${cs[i % 5]}" transform="rotate(${f1(r() * 180)} 0 0)" opacity=".9"/>`; fxAt(0, 0, m); }
 };
+/* Pip, beside the hero, reacts to what the hero does (a hop for joy, a start at a slip, a lean in to see the light) */
+async function friendReacts(verb) {
+  const n = hasWho("hero") ? actNode("pip") : null; if (!n) return;
+  const sw = (...fr) => anim(n, fr, 1300);
+  switch (verb) {
+    case "cheer": case "jump": return anim(n, [T(0, 0), T(0, -26), T(0, 0), T(0, -26), T(0, 0)], 1400);
+    case "slip": case "dizzy": case "splash": case "run_away": return anim(n, [T(0, 0), T(0, -20), T(0, 0)], 700);
+    case "think": return sw({ transform: "rotate(0deg)" }, { transform: "rotate(-8deg)", offset: .3 }, { transform: "rotate(-8deg)", offset: .8 }, { transform: "rotate(0deg)" });
+    case "shine": return sw(T(0, 0), T(8, 0, ""), T(0, 0));
+    case "dig": case "build": return anim(n, [T(0, 0), T(0, -12), T(0, 0), T(0, -12), T(0, 0)], 1400);
+  }
+}
 /* run one action. Resolves true when it finished, false if the page changed under it. */
 async function playAction(action) {
   if (!action || !Stage.svg) return true;
@@ -1791,7 +1973,7 @@ async function playAction(action) {
   const my = P.tok, g0 = Stage.gen;
   if (NOMOTION()) { try { MARK[verb]?.(); } catch (e) { console.warn("mark failed", verb, e); } return true; }
   P.active = true;
-  try { await STEP[verb](arg); } catch (e) { console.warn("step failed", action, e); }
+  try { await Promise.all([STEP[verb](arg), friendReacts(verb)]); } catch (e) { console.warn("step failed", action, e); }
   if (my !== P.tok || g0 !== Stage.gen) return false;
   P.active = false;
   return true;
@@ -1810,7 +1992,7 @@ const BAND = {
 const DEMO = {
   id: "sample-fox-camera",
   question: "Could a camera tell when a fox visits?",
-  title: "Pip and the Copycat Camera",
+  title: "[HERO] and the Copycat Camera",
   age_band: "7–9",
   subject: "nature",
   learning_aim: "Notice how a wildlife camera knows something is there, and how it decides what it has seen.",
@@ -1831,32 +2013,32 @@ const DEMO = {
   materials: ["Paper and crayons for the home activity", "Optional: a torch, to test which things light up in the dark"],
   needs_teacher: false, teacher_note: "",
   pages: [
-    { kind: "cover", beat: "Cover", mood: "neutral", lesson: null, text: "Could a camera tell when a fox visits? Pip is about to find out!", prompt: "Look at the picture. What do you think this story is about?", glow: "trail_camera",
-      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "left", pose: "stand" }, { who: "fox", at: "right", pose: "walk" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
-    { kind: "story", beat: "Once upon a time", mood: "neutral", lesson: null, text: "Once upon a time, Pip saw a fox slip past the garden fence. It was gone in a flash! Pip wondered, “Could a camera tell me when a fox visits?” Pip picked up a camera to find out.", prompt: "What do you think a camera could do when the fox walks by?", glow: "camera",
-      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "left", pose: "hold", holding: "camera" }, { who: "fox", at: "right", pose: "walk" }], props: [{ what: "fence", at: "centre" }], labels: [], action: "think" } },
-    { kind: "story", beat: "Every day", mood: "neutral", lesson: null, text: "Every day, Pip played in the garden. Every day, Captain Copycat popped out of the bushes. “Ha! Cameras are easy to fool,” said Captain Copycat. “Just wait and see!” Pip held the camera tight. “I will find out,” said Pip.", prompt: "Why might Captain Copycat want to fool a camera?", glow: null,
-      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "pip", at: "left", pose: "hold", holding: "camera" }, { who: "villain", at: "right", pose: "stand" }], props: [{ what: "bush", at: "centre" }, { what: "bush", at: "right" }], labels: [], action: "villain_laugh" } },
-    { kind: "lesson", beat: "Until one day", mood: "up", lesson: "l1", text: "Pip strapped a trail camera to a tree. The camera has a special sensor that feels warmth. When something warm moved past, the camera went click!", prompt: "What kinds of animals are warm, do you think?", glow: "trail_camera",
-      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "pip", at: "left", pose: "point" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [{ on: "trail_camera", part: "sensor", text: "warmth sensor (PIR)" }, { on: "trail_camera", text: "trail camera" }], action: "shine" } },
-    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "In the morning, Pip checked the camera. It had taken forty photos! Every photo showed the neighbour’s cat. Pip slipped on the pile of photos and sat down with a bump. “Tonight,” said Pip, “I will leave the camera out all night.”", prompt: "Why did the camera take so many photos of the cat?", glow: "photo",
-      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "pip", at: "left", pose: "sad" }, { who: "cat", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "photo", at: "ground" }], labels: [], action: "slip" } },
-    { kind: "lesson", beat: "Because of that", mood: "up", lesson: "l2", text: "That night, Pip left the camera out and waited. In the morning, every photo was grey. There was no colour at all! Pip pointed at the little lights on the camera.", prompt: "Why do you think the photos came out grey?", glow: "photo_bw",
-      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "pip", at: "left", pose: "point" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "photo_bw", at: "ground" }], labels: [{ on: "trail_camera", part: "lights", text: "infrared lights" }, { on: "photo_bw", text: "night photo" }], action: "cheer" } },
-    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "Because Pip had left the camera out all night, it clicked again and again. It had caught Captain Copycat, sneaking past with an orange scarf! “Now I can fool your camera,” giggled Captain Copycat.", prompt: "What do you think Captain Copycat will do with the scarf?", glow: null,
-      scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "pip", at: "left", pose: "surprised" }, { who: "villain", at: "right", pose: "walk", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: "villain_sneak" } },
-    { kind: "story", beat: "Because of that (the twist)", mood: "low", lesson: null, text: "Next morning, a drizzle began. The Fox-Finder on Pip’s laptop beeped. “Fox! 61% sure.” But it was only the orange scarf on the washing line. Captain Copycat giggled. Pip’s lantern flickered low.", prompt: "What could Pip try to help the Fox-Finder?", glow: "laptop",
-      scene: { setting: "garden", time: "day", weather: "rain", cast: [{ who: "pip", at: "left", pose: "sad" }, { who: "villain", at: "right", pose: "stand" }], props: [{ what: "laptop", at: "ground", text: "Fox? 61%" }, { what: "washing_line", at: "centre" }, { what: "scarf", at: "centre" }], labels: [], action: "villain_laugh" } },
-    { kind: "lesson", beat: "Because of that", mood: "rising", lesson: "l3", text: "Pip had an idea. Pip showed the Fox-Finder many photos of foxes and scarves. Each photo had a label. Pip wrote it all in a notebook.", prompt: "How might lots of photos help the Fox-Finder learn?", glow: "photo",
-      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "pip", at: "left", pose: "point" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "laptop", at: "centre", text: "fox / scarf" }, { what: "photo", at: "ground" }, { what: "scarf", at: "ground" }, { what: "book", at: "left" }], labels: [{ on: "laptop", text: "Fox-Finder (a computer)" }, { on: "photo", text: "labelled photos" }], action: "think" } },
-    { kind: "story", beat: "Until finally", mood: "triumph", lesson: null, text: "That night, a real fox trotted into the garden. Click! The warm fox woke the camera. The grey picture went to the Fox-Finder. “Fox! 97% sure!” Pip cheered. Captain Copycat’s scarf trick had failed.", prompt: "Which of the three lessons helped Pip most?", glow: "trail_camera",
-      scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "pip", at: "left", pose: "cheer" }, { who: "fox", at: "centre", pose: "walk" }, { who: "villain", at: "right", pose: "surprised", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "laptop", at: "ground", text: "Fox! 97%" }], labels: [], action: "confetti" } },
-    { kind: "story", beat: "Ever since", mood: "warm", lesson: null, text: "Captain Copycat gave a small, grumpy smile. “Can I help with the next camera?” asked Captain Copycat. “Yes, please,” said Pip. “You can hold the lantern.” Pip had tried three times, and trying had paid off.", prompt: "How did Pip show kindness to Captain Copycat?", glow: null,
-      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "left", pose: "stand" }, { who: "villain", at: "right", pose: "hold", holding: "lantern" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
+    { kind: "cover", beat: "Cover", mood: "neutral", lesson: null, text: "Could a camera tell when a fox visits? [HERO] is about to find out!", prompt: "Look at the picture. What do you think this story is about?", glow: "trail_camera",
+      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "stand" }, { who: "fox", at: "right", pose: "walk" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
+    { kind: "story", beat: "Once upon a time", mood: "neutral", lesson: null, text: "Once upon a time, [HERO] saw a fox slip past the garden fence. It was gone in a flash! [HERO] wondered, “Could a camera tell me when a fox visits?” With Pip close by, [HERO] picked up a camera to find out.", prompt: "What do you think a camera could do when the fox walks by?", glow: "camera",
+      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "camera" }, { who: "fox", at: "right", pose: "walk" }], props: [{ what: "fence", at: "centre" }], labels: [], action: "think" } },
+    { kind: "story", beat: "Every day", mood: "neutral", lesson: null, text: "Every day, [HERO] and Pip played in the garden. Every day, Captain Copycat popped out of the bushes. “Ha! Cameras are easy to fool,” said Captain Copycat. “Just wait and see!” [HERO] held the camera tight. “I will find out,” said [HERO].", prompt: "Why might Captain Copycat want to fool a camera?", glow: null,
+      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "camera" }, { who: "villain", at: "right", pose: "stand" }], props: [{ what: "bush", at: "centre" }, { what: "bush", at: "right" }], labels: [], action: "villain_laugh" } },
+    { kind: "lesson", beat: "Until one day", mood: "up", lesson: "l1", text: "[HERO] and Pip strapped a trail camera to a tree. The camera has a special sensor that feels warmth. When something warm moved past, the camera went click!", prompt: "What kinds of animals are warm, do you think?", glow: "trail_camera",
+      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "point" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [{ on: "trail_camera", part: "sensor", text: "warmth sensor (PIR)" }, { on: "trail_camera", text: "trail camera" }], action: "shine" } },
+    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "In the morning, [HERO] checked the camera. It had taken forty photos! Every photo showed the neighbour’s cat. [HERO] slipped on the pile of photos and sat down with a bump. Pip gasped. “Tonight,” said [HERO], “I will leave the camera out all night.”", prompt: "Why did the camera take so many photos of the cat?", glow: "photo",
+      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "sad" }, { who: "cat", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "photo", at: "ground" }], labels: [], action: "slip" } },
+    { kind: "lesson", beat: "Because of that", mood: "up", lesson: "l2", text: "That night, [HERO] left the camera out and waited with Pip. In the morning, every photo was grey. There was no colour at all! [HERO] pointed at the little lights on the camera.", prompt: "Why do you think the photos came out grey?", glow: "photo_bw",
+      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "point" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "photo_bw", at: "ground" }], labels: [{ on: "trail_camera", part: "lights", text: "infrared lights" }, { on: "photo_bw", text: "night photo" }], action: "cheer" } },
+    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "Because [HERO] had left the camera out all night, it clicked again and again. It had caught Captain Copycat, sneaking past with an orange scarf! “Now I can fool your camera,” giggled Captain Copycat.", prompt: "What do you think Captain Copycat will do with the scarf?", glow: null,
+      scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "hero", at: "left", pose: "surprised" }, { who: "villain", at: "right", pose: "walk", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: "villain_sneak" } },
+    { kind: "story", beat: "Because of that (the twist)", mood: "low", lesson: null, text: "Next morning, a drizzle began. The Fox-Finder on [HERO]’s laptop beeped. “Fox! 61% sure.” But it was only the orange scarf on the washing line. Captain Copycat giggled. Pip’s lantern flickered low.", prompt: "What could Pip try to help the Fox-Finder?", glow: "laptop",
+      scene: { setting: "garden", time: "day", weather: "rain", cast: [{ who: "hero", at: "left", pose: "sad" }, { who: "villain", at: "right", pose: "stand" }], props: [{ what: "laptop", at: "ground", text: "Fox? 61%" }, { what: "washing_line", at: "centre" }, { what: "scarf", at: "centre" }], labels: [], action: "villain_laugh" } },
+    { kind: "lesson", beat: "Because of that", mood: "rising", lesson: "l3", text: "[HERO] had an idea. [HERO] showed the Fox-Finder many photos of foxes and scarves. Each photo had a label. Pip wrote it all in a notebook.", prompt: "How might lots of photos help the Fox-Finder learn?", glow: "photo",
+      scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "point" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "laptop", at: "centre", text: "fox / scarf" }, { what: "photo", at: "ground" }, { what: "scarf", at: "ground" }, { what: "book", at: "left" }], labels: [{ on: "laptop", text: "Fox-Finder (a computer)" }, { on: "photo", text: "labelled photos" }], action: "think" } },
+    { kind: "story", beat: "Until finally", mood: "triumph", lesson: null, text: "That night, a real fox trotted into the garden. Click! The warm fox woke the camera. The grey picture went to the Fox-Finder. “Fox! 97% sure!” [HERO] and Pip cheered. Captain Copycat’s scarf trick had failed.", prompt: "Which of the three lessons helped Pip most?", glow: "trail_camera",
+      scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "hero", at: "left", pose: "cheer" }, { who: "fox", at: "centre", pose: "walk" }, { who: "villain", at: "right", pose: "surprised", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "laptop", at: "ground", text: "Fox! 97%" }], labels: [], action: "confetti" } },
+    { kind: "story", beat: "Ever since", mood: "warm", lesson: null, text: "Captain Copycat gave a small, grumpy smile. “Can I help with the next camera?” asked Captain Copycat. “Yes, please,” said [HERO]. “You can hold the lantern.” [HERO] had tried three times, and trying had paid off. Pip smiled.", prompt: "How did Pip show kindness to Captain Copycat?", glow: null,
+      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "stand" }, { who: "villain", at: "right", pose: "hold", holding: "lantern" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
     { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "Pip is pretend. Foxes are real. Here is how a real trail camera works.", prompt: "What mistakes could a camera still make?", glow: null,
       scene: { setting: "plain", time: "day", weather: "clear", cast: [{ who: "fox", at: "right", pose: "stand" }], props: [{ what: "trail_camera", at: "centre" }], labels: [{ on: "trail_camera", part: "sensor", text: "warmth sensor" }, { on: "trail_camera", part: "lights", text: "infrared lights" }, { on: "trail_camera", part: "lens", text: "lens" }, { on: "fox", text: "red fox" }], action: null } },
-    { kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "Pip’s notebook is full! Here are the three lessons Pip found. Read them again, then try the home activity.", prompt: "Which lesson will you remember?", glow: null,
-      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "left", pose: "hold", holding: "book" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } }
+    { kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "[HERO]’s notebook is full! Here are the three lessons [HERO] and Pip found. Read them again, then try the home activity.", prompt: "Which lesson will you remember?", glow: null,
+      scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "book" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } }
   ],
   at_home: "Walk around the school garden and draw a map of where a fox might walk. Mark where you would put a camera, and what might fool it there.",
   wonder_prompt: "How do you think a camera decides it has seen a fox? What could still trick it?"
@@ -1864,36 +2046,37 @@ const DEMO = {
 
 /* ---------- the AI prompt ---------- */
 const WALK_LIST = "walk:left, walk:centre, walk:right";
-function buildPrompt(q, age, { gentle = false } = {}) {
-  const b = BAND[age] || BAND["7–9"];
+function buildPrompt(q, age, { gentle = false, pronoun = "they" } = {}) {
+  const b = BAND[age] || BAND["7–9"], pf = PRONOUN_FORMS[PRONOUNS.includes(pronoun) ? pronoun : "they"]; /* the hero's pronouns are all the AI is told about the child */
   return `You are the book engine for Wonder School's learning companion. A child aged ${age} asked this question:
 """${q}"""
 
-Write a short picture book that ANSWERS the question truthfully, through three lessons, in a story starring Pip: a small, brave, funny explorer with a leaf-sprout head, a saffron raincoat and a lantern. Pip is pretend. Everything Pip learns about the real world is true. A teacher checks the facts before a child reads the book.
+Write a short picture book that ANSWERS the question truthfully, through three lessons, in a story whose hero is a child called [HERO]. Always write the hero's name as exactly [HERO] (with the square brackets); never invent or use any other name for the hero. The hero's pronouns are ${pf}: use only these for [HERO], and where you can, write the story so it reads well with them. You know nothing else about the hero.
+Pip is [HERO]'s friend and helper: a small, brave, funny explorer with a leaf-sprout head, a saffron raincoat and a lantern. Pip is pretend. Everything [HERO] and Pip learn about the real world is true. A teacher checks the facts before a child reads the book.
 
 THE BOOK: a cover, then EXACTLY 12 pages (13 entries in "pages"). Page n below means pages[n], with the cover as pages[0].
  page 0  kind "cover"   mood neutral  Title picture and one line that poses the child's question.
- page 1  story   neutral   Once upon a time. Meet Pip. The child's question becomes Pip's question.
- page 2  story   neutral   Every day. Pip's world. A cheeky villain appears (optional). Pip decides to find out.
+ page 1  story   neutral   Once upon a time. Meet [HERO] and Pip. The child's question becomes [HERO]'s question.
+ page 2  story   neutral   Every day. [HERO]'s world. A cheeky villain appears (optional). [HERO] decides to find out.
  page 3  lesson  up        Until one day. Try 1. Lesson 1 is found. Fact stated plainly.
- page 4  story   down      Because of that. Try 1 fails in a funny way. Pip makes a CHOICE.
- page 5  lesson  up        Try 2, from Pip's choice. Lesson 2 is found, a different way from lesson 1.
- page 6  story   down      The villain's trick, or Pip's earlier choice, bites back. Show the result of the choice from page 4 or 5.
+ page 4  story   down      Because of that. Try 1 fails in a funny way. [HERO] makes a CHOICE.
+ page 5  lesson  up        Try 2, from [HERO]'s choice. Lesson 2 is found, a different way from lesson 1.
+ page 6  story   down      The villain's trick, or [HERO]'s earlier choice, bites back. Show the result of the choice from page 4 or 5.
  page 7  story   low       The gentle low point and twist. A clue seen a new way. Opens lesson 3.
  page 8  lesson  rising    Try 3. Lesson 3 is found. A notebook holds all three lessons.
- page 9  story   triumph   Until finally. Pip uses all three lessons together. The villain's plan fails, kindly.
- page 10 story   warm      Ever since. The villain joins in or is outwitted kindly. Praise Pip's effort.
- page 11 answer  calm      THE PLAIN ANSWER. Realistic. No Pip, no fantasy, no jokes. The text says "Pip is pretend. [The real thing] is real." and the plain answer follows in "answer".
+ page 9  story   triumph   Until finally. [HERO] uses all three lessons together. The villain's plan fails, kindly.
+ page 10 story   warm      Ever since. The villain joins in or is outwitted kindly. Praise [HERO]'s effort.
+ page 11 answer  calm      THE PLAIN ANSWER. Realistic. No [HERO], no Pip, no fantasy, no jokes. The text says "Pip is pretend. [The real thing] is real." (it does not use [HERO]) and the plain answer follows in "answer".
  page 12 recap   calm      One short line to introduce the three lessons, which the page lists itself.
 
 RULES
-1. Reading level for age ${age}: ${b.note}. NEVER more than ${b.words} words in one page's "text". Short sentences. One refrain for the three tries (for example "Pip tried again.").
+1. Reading level for age ${age}: ${b.note}. NEVER more than ${b.words} words in one page's "text". Short sentences. One refrain for the three tries (for example "[HERO] tried again.").
 2. The three lessons are the only facts the book teaches. Each is one plain, TRUE sentence or two, in the narrator's voice (not a character's), and each lesson page's "text" leads to it. Do not repeat the lesson's wording in the page text: the page shows the "fact" on its own highlighted line.
-3. Only Pip and named fantasy helpers (a robot) speak, wear clothes or pull faces. Real animals and real objects never talk, never wear clothes and never have human expressions.
-4. The villain (optional) is cheeky, never scary or cruel. The villain must NOT look like the animal or object the question is about (not orange and pointy-eared in a book about foxes), so a child can tell the two apart. The villain may mislead or boast, but never states a false fact as true. Pip corrects any claim with evidence on the same page.
-5. Pip tries three times: fail funny, fail funny, succeed. No failure is cruel, scary or humiliating. Praise effort and noticing, never "clever" or "smart".
-6. A choice Pip makes on page 4 or 5 must visibly change something on page 6 or 9, and the text must say so ("Because Pip had ...").
-7. Page 7 is a gentle low point. Page 9 is a clear triumph that uses all three lessons.
+3. Only [HERO], Pip and named fantasy helpers (a robot) speak, wear clothes or pull faces. Real animals and real objects never talk, never wear clothes and never have human expressions.
+4. The villain (optional) is cheeky, never scary or cruel. The villain must NOT look like the animal or object the question is about (not orange and pointy-eared in a book about foxes), so a child can tell the two apart. The villain may mislead or boast, but never states a false fact as true. [HERO] or Pip corrects any claim with evidence on the same page.
+5. [HERO] tries three times (Pip helps and cheers): fail funny, fail funny, succeed. No failure is cruel, scary or humiliating. Praise effort and noticing, never "clever" or "smart".
+6. A choice Pip makes on page 4 or 5 must visibly change something on page 6 or 9, and the text must say so ("Because [HERO] had ...").
+7. Page 7 is a gentle low point. Page 9 is a clear triumph that uses all three lessons. The hero is [HERO]: write [HERO] in the page "text" wherever the hero acts or speaks (at least once in the book), and never write the word "hero" for the child.
 8. Page 12 recaps the lessons. Page 11's "answer" and the lessons answer the question. End on a warm plain line with no open question.
 9. Never write hotspots, games or "tap to" lines. The child does not tap the pictures.
 10. Each page may have a "prompt": one open question an adult can ask ("What do you think will happen?"). Leave "" when there is none.
@@ -1902,24 +2085,24 @@ RULES
 12. If the question is vague, silly or not quite a question, interpret it generously and kindly. No real people, no brands.
 
 THE PICTURES. Every page has a "scene" that a painter draws exactly as written.
-- Every drawable thing named in a page's text MUST appear in that page's scene: each animal, each prop (camera, tree, scarf, ...), and Pip. The picture shows what the words say.
-- The action is ONE verb that is acted out when the page opens. It must match the text ("Pip slipped" -> slip). Use null if nothing moves.
+- Every drawable thing named in a page's text MUST appear in that page's scene: each animal, each prop (camera, tree, scarf, ...), and the hero (cast "hero"). Pip is painted beside the hero by itself. The picture shows what the words say.
+- The action is ONE verb that is acted out when the page opens. It must match the text ("[HERO] slipped" -> slip). Use null if nothing moves.
 - A down page shows a funny setback acted out (slip, splash, dizzy, villain_steal, villain_laugh). An up page shows success (cheer, shine, think, jump).
-- Real things are drawn realistically and in true proportion. Only Pip, the villain and the robot are fantastical.
+- Real things are drawn realistically and in true proportion. Only the hero, Pip, the villain and the robot are fantastical.
 - Lesson pages (kind "lesson", pages 3, 5 and 8) MUST carry the matching lesson id in their "lesson" field ("l1", "l2", "l3" in order). Every other page has "lesson": null.
 - Lesson pages: give 1 to 3 "labels" with real names for real things in the scene, as a science diagram (for example "warmth sensor", "red fox"). Labels point at a prop or cast member that is in the scene.
-- Page 11 is a clean diagram with NO pip and no fantasy: setting "plain", the real thing as a prop or animal, and 2 to 4 labels.
+- Page 11 is a clean diagram with NO hero, NO pip and no fantasy: setting "plain", the real thing as a prop or animal, and 2 to 4 labels.
 - "glow" is the id of ONE prop or cast member that carries the key evidence on that page, or null.
 - Allowed values (use ONLY these):
   setting: ${SETTING_KEYS.join(", ")}
   time: day, dusk, night.  weather: clear, rain, wind, snow, stars
-  cast "who": ${CAST_IDS.join(", ")} ("villain" is the book's villain; "pip" is Pip; "robot" is a friendly helper)
+  cast "who": ${CAST_IDS.join(", ")} ("hero" is [HERO], the child; "pip" is Pip, who is painted beside the hero anyway; "villain" is the book's villain; "robot" is a friendly helper)
   cast "at" and props "at": left, centre, right, back, ground (props may also use sky)
-  fantasy poses (pip, villain, robot): ${FANTASY_POSES.join(", ")}
+  fantasy poses (hero, pip, villain, robot): ${FANTASY_POSES.join(", ")}
   animal poses (${ANIMAL_IDS.join(", ")}): ${ANIMAL_POSES.join(", ")}
   cast "holding": a prop id or null
   props "what": ${PROP_IDS.join(", ")}  (a prop may add "text", up to 14 characters, shown on a laptop screen)
-  action: ${[...PIP_VERBS, ...VIL_VERBS, "rain", "wind", "dark", "light", "rainbow", "confetti"].join(", ")}, ${WALK_LIST}, or null. Pip verbs need pip in the cast; villain verbs need the villain in the cast.
+  action: ${[...PIP_VERBS, ...VIL_VERBS, "rain", "wind", "dark", "light", "rainbow", "confetti"].join(", ")}, ${WALK_LIST}, or null. Hero verbs are done by [HERO] and need hero in the cast; villain verbs need the villain in the cast.
 - At most 4 cast and 8 props on a page. Keep scenes simple: plenty of empty space.
 - Moods: neutral, up, down, low, rising, triumph, warm, calm.
 
@@ -1930,7 +2113,7 @@ Reply with ONLY a JSON object of this shape:
 "lessons":[{"id":"l1","title":"short title","fact":""},{"id":"l2","title":"","fact":""},{"id":"l3","title":"","fact":""}],
 "villain":{"name":"","type":"gremlin","color":"#7b62b8"},
 "facts_to_check":[""],"materials":[""],"needs_teacher":false,"teacher_note":"",
-"pages":[{"kind":"cover","beat":"","mood":"neutral","lesson":null,"text":"","prompt":"","glow":null,"scene":{"setting":"garden","time":"day","weather":"clear","cast":[{"who":"pip","at":"left","pose":"stand","holding":null}],"props":[{"what":"tree","at":"centre"}],"labels":[],"action":null}}],
+"pages":[{"kind":"cover","beat":"","mood":"neutral","lesson":null,"text":"[HERO] ...","prompt":"","glow":null,"scene":{"setting":"garden","time":"day","weather":"clear","cast":[{"who":"hero","at":"left","pose":"stand","holding":null}],"props":[{"what":"tree","at":"centre"}],"labels":[],"action":null}}],
 "at_home":"","wonder_prompt":""}`;
 }
 
@@ -1942,7 +2125,7 @@ const wordCount = (t) => splitWords(t).length;
 const CAST_WORDS = { fox: ["fox", "foxes"], cat: ["cat", "cats", "kitten"], owl: ["owl", "owls"], bird: ["bird", "birds", "robin"], bee: ["bee", "bees"], fish: ["fish", "trout"], mouse: ["mouse", "mice"], snail: ["snail", "snails"], hedgehog: ["hedgehog", "hedgehogs"], dog: ["dog", "dogs", "puppy"], squirrel: ["squirrel", "squirrels"], robot: ["robot"] };
 function pageSceneIds(sc) {
   const ids = new Set();
-  for (const c of sc.cast || []) { ids.add(c.who); if (c.holding) ids.add(c.holding); if (c.who === "pip") ids.add("lantern"); }
+  for (const c of sc.cast || []) { ids.add(c.who); if (c.holding) ids.add(c.holding); if (c.who === "pip") ids.add("lantern"); if (c.who === "hero") { ids.add("pip"); ids.add("lantern"); } } /* the hero always has Pip beside it, and Pip has the lantern */
   for (const p of sc.props || []) { ids.add(p.what); if (p.what === "laptop" && p.text) String(p.text).toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).forEach((w) => ids.add(w)); } /* words shown on a screen count as drawn */
   return ids;
 }
@@ -1958,6 +2141,7 @@ function missingNouns(page, book) {
   for (const [id, words] of Object.entries(CAST_WORDS)) if (words.some(saw) && !have.has(id)) miss.push(words[0]);
   if (page.kind !== "answer" && page.kind !== "recap") {
     if (saw("pip") && !have.has("pip")) miss.push("Pip");
+    if (String(page.text).includes("[HERO]") && !have.has("hero")) miss.push("the hero");
     const vn = book.villain?.name && String(book.villain.name).toLowerCase();
     if (vn && text.includes(" " + vn.replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ") + " ") && !have.has("villain")) miss.push(book.villain.name);
   }
@@ -1990,7 +2174,7 @@ function cleanAction(a, cast) {
   const [v, arg = ""] = a.trim().split(":");
   if (!own(STEP, v)) return null;
   const who = new Set(cast.map((c) => c.who));
-  if (PIP_VERBS.includes(v) && !who.has("pip")) return null;
+  if (PIP_VERBS.includes(v) && !who.has("hero")) return null; /* these are the hero's verbs */
   if (VIL_VERBS.includes(v) && !who.has("villain")) return null;
   if (v === "walk") return "walk:" + (WALK_ARGS.includes(arg) ? arg : "centre");
   return v;
@@ -1998,8 +2182,11 @@ function cleanAction(a, cast) {
 function cleanScene(s, notes) {
   s = s && typeof s === "object" ? s : {};
   const cast = [];
-  for (const c of Array.isArray(s.cast) ? s.cast : []) {
-    if (!c || !CAST_IDS.includes(c.who) || cast.length >= 4) continue;
+  const rawCast = Array.isArray(s.cast) ? s.cast : [];
+  let swap = !rawCast.some((c) => c && c.who === "hero"), swapped = false; /* a scene that has "pip" and no "hero": Pip is standing in for the hero */
+  for (const c0 of rawCast) {
+    if (!c0 || !CAST_IDS.includes(c0.who) || cast.length >= 4) continue;
+    const c = swap && !swapped && c0.who === "pip" ? { ...c0, who: "hero" } : c0; if (c !== c0) swapped = true;
     const animal = ANIMAL_IDS.includes(c.who);
     let pose = typeof c.pose === "string" ? c.pose : "stand";
     if (animal) { if (!ANIMAL_POSES.includes(pose)) pose = "stand"; } else if (!FANTASY_POSES.includes(pose)) pose = own(POSE_FIX, pose) ? POSE_FIX[pose] : "stand";
@@ -2015,7 +2202,7 @@ function cleanScene(s, notes) {
   const labels = [];
   for (const l of Array.isArray(s.labels) ? s.labels : []) {
     if (!l || typeof l.text !== "string" || !l.text.trim() || labels.length >= 4) continue;
-    const on = typeof l.on === "string" ? l.on : "";
+    const on = typeof l.on === "string" ? (swapped && l.on === "pip" && !cast.some((c) => c.who === "pip") ? "hero" : l.on) : "";
     if (!props.some((p) => p.what === on) && !cast.some((c) => c.who === on)) continue;
     const o = { on, text: l.text.trim().slice(0, 40) };
     if (own(PROPS, on) && PROPS[on].parts && own(PROPS[on].parts, l.part)) o.part = l.part;
@@ -2049,6 +2236,7 @@ function validBook(raw, age) {
   }));
   pages.forEach((p) => { const g = typeof p._glow === "string" ? p._glow : ""; p.glow = pageSceneIds(p.scene).has(g.split(".")[0]) ? g : null; delete p._glow; });
   pages = pages.filter((p) => p.text);
+  if (!pages.some((p) => p.text.includes("[HERO]"))) return null; /* the hero's name is always the place-holder [HERO]; a book without it is not written for this child, so it is turned away and the child tries again */
   const hasCover = pages.length > 0 && pages[0].kind === "cover";
   if (pages.length - (hasCover ? 1 : 0) < 10) return null; /* 10 to 14 story pages are accepted; anything but 12 is flagged */
   if (!hasCover) pages.unshift({ kind: "cover", beat: "Cover", mood: "neutral", lesson: null, text: strOf(raw.title, "A story to find out.", 200), prompt: "", glow: null, scene: JSON.parse(JSON.stringify(pages[0].scene)) }); /* the cover is made from the title page */
@@ -2061,7 +2249,7 @@ function validBook(raw, age) {
     fillNotes.push("The answer page was missing, so one was added from the answer.");
   }
   if (!pages.some((p) => p.kind === "recap")) {
-    pages.push({ kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "Here are the lessons Pip found. Read them again!", prompt: "", glow: null, scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "pip", at: "centre", pose: "hold", holding: "book" }], props: [], labels: [], action: null } });
+    pages.push({ kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "Here are the lessons Pip found. Read them again!", prompt: "", glow: null, scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "centre", pose: "hold", holding: "book" }], props: [], labels: [], action: null } });
     fillNotes.push("The recap page was missing, so one was built from the lessons.");
   }
   /* the answer and recap pages stay in their places: answer second to last, recap last */
@@ -2833,7 +3021,16 @@ const MODE_LABEL = { self: "I’ll read", with: "Read with me", to: "Read to me"
 const defaultMode = (book) => (book.age_band === "4–6" ? "with" : "self");
 const toneOf = (mood) => MOOD_TONE[mood] || "neutral";
 const MOOD_WORD = { up: "things go well", down: "a setback", neutral: "calm", low: "the low point", rising: "things look up", triumph: "triumph", warm: "warm", calm: "calm" };
-const sceneOpts = (book, page, extra = {}) => ({ mood: page.mood, glow: page.glow, kind: page.kind, diagram: page.kind === "lesson" || page.kind === "answer", villain: book.villain, ...extra });
+/* who the hero is, for showing a book: the child whose tablet this is (their first name and avatar), or "Wren" and the default avatar when there is no child (an unset tablet, the teacher trying things out). The AI only ever writes the place-holder [HERO]. */
+const tabletChild = () => (Store.role === "child" ? School.child() : null);
+const heroOf = (child) => ({ name: child && typeof child.name === "string" && child.name ? child.name : "Wren", avatar: cleanAvatar(child && child.avatar) });
+const heroText = (s, child) => String(s ?? "").split("[HERO]").join(child && typeof child.name === "string" && child.name ? child.name : "Wren");
+function heroBook(book, child) { /* a copy of the book with the hero's name in every string (the stored book keeps [HERO]); child undefined: keep the hero it already has, else this tablet's child */
+  const who = child === undefined ? (book.hero || heroOf(tabletChild())) : heroOf(child);
+  const copy = JSON.parse(JSON.stringify(book), (k, v) => (typeof v === "string" ? heroText(v, who) : v));
+  copy.hero = who; return copy;
+}
+const sceneOpts = (book, page, extra = {}) => { const hh = book.hero || heroOf(tabletChild()); return { mood: page.mood, glow: page.glow, kind: page.kind, diagram: page.kind === "lesson" || page.kind === "answer", villain: book.villain, avatar: hh.avatar, heroName: hh.name, ...extra }; };
 const thumbHtml = (book, page, extra = {}) => sceneSvg(page.scene, sceneOpts(book, page, { lite: true, noLabels: true, ...extra })).html;
 const lessonPage = (book, l) => book.pages.find((p) => p.kind === "lesson" && p.lesson === l.id) || book.pages[0];
 
@@ -2891,10 +3088,82 @@ function renderUnreachable() {
 const ageNow = () => (Store.role === "child" && School.child() ? School.child().age : "7–9"); /* the child's own age band from their profile; the teacher's tablet, trying Home out, uses 7–9 */
 const isNew = (e) => !e.sample && !!e.state && e.state.approved === true && !(e.state.reads > 0) && !(e.state.lastPage > 0); /* approved by a teacher and not opened yet */
 const newCount = () => Store.shelf().filter(isNew).length;
-/* Task 5 fills these two in: the avatar maker, and asking "What's your topic?" (Task 6). Until then they do nothing. */
-function openAvatarMaker() { /* Task 5: the avatar maker opens here */ }
+/* Task 6 fills this in: asking "What's your topic?". Until then it does nothing. */
 function startTopicUI() { /* Task 6: "What's your topic?" opens here */ }
-const AVATAR_SVG = `<svg viewBox="-48 -154 96 96" width="104" height="104" role="img" aria-label="Your avatar" style="display:block"><ellipse cx="0" cy="3" rx="38" ry="7" fill="#2a2540" opacity="0.2"/><g class="amb a-breathe"><g transform="translate(0 0) rotate(0 0 -50)"><g filter="url(#inkw)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-15.5 -26L-15.4 -22L-15.4 -18L-15.4 -14L-15.4 -10L-15.1 -6L-14.7 -2L-5.2 -2L-4.9 -6L-4.6 -10L-4.6 -14L-4.6 -18L-4.6 -22L-4.5 -26Z" fill="#516281" opacity=".92"/><path d="M-15 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="#2e3755" opacity=".92"/><path d="M-23.1 -64.4L-25.8 -59L-28.1 -53.4L-29.8 -47.7L-30.9 -41.8L-31.2 -35.8L-30.7 -29.8L-23.2 -30.2L-22.8 -35.5L-22 -40.5L-21 -45.5L-19.6 -50.3L-17.6 -55L-14.9 -59.6Z" fill="#3c8f8e" opacity=".92"/><path d="M-32.4 -30a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#b97c52" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-15.5 -26L-15.4 -22L-15.4 -18L-15.4 -14L-15.4 -10L-15.1 -6L-14.7 -2L-5.2 -2L-4.9 -6L-4.6 -10L-4.6 -14L-4.6 -18L-4.6 -22L-4.5 -26Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-15 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-23.1 -64.4L-25.8 -59L-28.1 -53.4L-29.8 -47.7L-30.9 -41.8L-31.2 -35.8L-30.7 -29.8L-23.2 -30.2L-22.8 -35.5L-22 -40.5L-21 -45.5L-19.6 -50.3L-17.6 -55L-14.9 -59.6Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-32.4 -30a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="#3b8789" opacity=".92"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="#3f9d99" opacity=".92"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="#3b8789" opacity=".92"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="#54382e" opacity=".92"/><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="#b97c52" opacity=".92"/><path d="M-25.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/><path d="M12.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/></g><g filter="url(#inkw)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -66V-18" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -34q6 5 12 0" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-24 -121q4 -4 8 -1M-6 -128q4 -4 9 0M12 -124q5 -3 8 1" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.3 -100Q0 -102.4 2.3 -100" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20.8 -100L-30 -102M20.8 -100L30 -102" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.8 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-11.7 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/><path d="M8.2 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M11.3 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-6 -87Q0 -79 6 -87" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M4.5 -26L4.6 -22L4.6 -18L4.6 -14L4.6 -10L4.9 -6L5.3 -2L14.8 -2L15.2 -6L15.4 -10L15.4 -14L15.4 -18L15.4 -22L15.5 -26Z" fill="#566a8a" opacity=".92"/><path d="M5 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="#2f3a58" opacity=".92"/><path d="M14.8 -59.7L17.3 -55.1L19.1 -50.3L20.4 -45.4L21.3 -40.5L21.8 -35.3L22.1 -30L29.6 -29.4L30.3 -35.4L30.2 -41.4L29.3 -47.3L27.8 -53.1L25.7 -58.7L23.2 -64.3Z" fill="#3f9d99" opacity=".92"/><path d="M20.5 -29.7a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#b97c52" opacity=".92"/></g><g filter="url(#inkw)"><path d="M4.5 -26L4.6 -22L4.6 -18L4.6 -14L4.6 -10L4.9 -6L5.3 -2L14.8 -2L15.2 -6L15.4 -10L15.4 -14L15.4 -18L15.4 -22L15.5 -26Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 -2a8 4.6 0 1 0 16 0a8 4.6 0 1 0 -16 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.8 -59.7L17.3 -55.1L19.1 -50.3L20.4 -45.4L21.3 -40.5L21.8 -35.3L22.1 -30L29.6 -29.4L30.3 -35.4L30.2 -41.4L29.3 -47.3L27.8 -53.1L25.7 -58.7L23.2 -64.3Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.5 -29.7a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></svg>`; /* until Task 5, a simple default child in the same pen-and-wash style, named "Your avatar" */
+/* the avatar: shown on Home, in the stories and in the peeking hero. Always the child's current one. */
+const curAvatar = () => heroOf(tabletChild()).avatar;
+const avatarFigHtml = () => avatarArt(curAvatar(), "stand").svg;
+async function saveAvatar(avatar, pronoun) { /* writes children/<cid>.avatar and .pronoun and nothing else (an update merges); true when it is saved */
+  const cid = Store.role === "child" ? Store.cid : null, c = cid ? School.children.get(cid) : null;
+  if (!dbCap || !cid || !c) return false;
+  const av = cleanAvatar(avatar), pr = PRONOUNS.includes(pronoun) ? pronoun : "they";
+  if (!(await dbTry(() => dbCap.doc(`children/${cid}`).update({ avatar: av, pronoun: pr })))) return false;
+  School.children.set(cid, { ...c, avatar: av, pronoun: pr }); return true;
+}
+function avatarPreviewSvg(av, pronoun) { /* the big picture: the avatar, with Pip coming too */
+  const h = avatarArt(av, "stand"), p = castArt("pip", "stand", {});
+  return `<svg viewBox="-80 -158 200 176" role="img" aria-label="${esc(avText(av))}. Pip comes too." style="display:block;overflow:visible;width:100%;height:auto"><g filter="url(#bleed)"><ellipse cx="14" cy="-66" rx="92" ry="84" fill="#dcefec" opacity=".8"/></g><ellipse cx="14" cy="4" rx="100" ry="9" fill="#2a2540" opacity=".06"/><ellipse cx="14" cy="4" rx="84" ry="7" fill="#2a2540" opacity=".06"/><ellipse cx="14" cy="4" rx="64" ry="5" fill="#2a2540" opacity=".07"/><g class="hop"><g data-who="hero"${avAttrs(av)}>${h.markup}</g><g data-who="pip" transform="translate(84 0) scale(.62)">${p.markup}</g></g></svg>`;
+}
+function renderAvatarMaker() {
+  setStep("avatar");
+  const child = tabletChild(), teacher = Store.role === "teacher";
+  const cur = { ...cleanAvatar(child && child.avatar), pronoun: child && PRONOUNS.includes(child.pronoun) ? child.pronoun : "they" };
+  const head = (id, text) => el("h2", { id, text });
+  const groups = []; const press = [];
+  const choice = (kind, value, node) => { node.dataset.pick = kind; node.dataset.value = String(value); press.push([node, kind, value]); return node; };
+  const tick = () => { const t = el("span", { class: "avtick", "aria-hidden": "true" }); t.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7"/></svg>'; return t; };
+  const pill = (key, value, label, iconPath, view, face) => { const b = el("button", { type: "button", class: "avpill", "aria-pressed": "false", onclick: () => set(key, value) });
+    if (iconPath) { const i = el("span", { class: "ic", "aria-hidden": "true" }); i.innerHTML = `<svg viewBox="0 0 ${view} ${view}" width="${view === 36 ? 36 : 32}" height="${view === 36 ? 36 : 32}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${face ? '<circle cx="18" cy="21" r="8.5"/>' : ""}<path d="${iconPath}"/></svg>`; b.append(i); }
+    b.append(el("span", { text: label })); return choice(key, value, b); };
+  const pills = (label, id, key, list, view, face, cls = "") => el("div", { class: "avgroup", role: "group", "aria-labelledby": id }, head(id, label), el("div", { class: "avpills " + cls }, list.map((x) => pill(key, x.id, x.name, x.icon, view, face))));
+  const hairColH = el("h2", { id: "avHairColH", text: "Hair colour" });
+  const hairColGroup = el("div", { class: "avgroup", role: "group", "aria-labelledby": "avHairColH" }, hairColH,
+    el("div", { class: "avswatches" }, AV_HAIRCOLS.map((x) => choice("hairCol", x.id, el("button", { type: "button", class: "avswatch", "aria-label": x.name, title: x.name, "aria-pressed": "false", style: `background:${x.hex}`, onclick: () => set("hairCol", x.id) }, tick())))));
+  const skinGroup = el("div", { class: "avgroup", role: "group", "aria-labelledby": "avSkinH" }, head("avSkinH", "Skin"),
+    el("div", { class: "avswatches" }, AV_SKINS.map((x) => choice("skin", x.id, el("button", { type: "button", class: "avswatch", "aria-label": x.name, title: x.name, "aria-pressed": "false", style: `background:${x.hex}`, onclick: () => set("skin", x.id) }, tick())))));
+  const coatGroup = el("div", { class: "avgroup", role: "group", "aria-labelledby": "avCoatH" }, head("avCoatH", "Coat"),
+    el("div", { class: "avswatches" }, AV_COATS.map((x) => choice("coat", x.id, el("button", { type: "button", class: "avswatch", "aria-label": x.name, title: x.name, "aria-pressed": "false", style: `background:${x.hex}`, onclick: () => set("coat", x.id) }, tick())))));
+  const glassGroup = el("div", { class: "avgroup", role: "group", "aria-labelledby": "avGlassH" }, head("avGlassH", "Glasses"),
+    el("div", { class: "avpills two" }, [["No glasses", false], ["Glasses", true]].map(([t, v]) => choice("glasses", v, el("button", { type: "button", class: "avpill", "aria-pressed": "false", onclick: () => set("glasses", v) }, el("span", { text: t }))))));
+  const hairGroup = pills("Hair", "avHairH", "hair", AV_HAIRS, 36, true, "three");
+  const carryGroup = pills("I carry", "avCarryH", "carry", AV_CARRIES, 32, false, "two stack");
+  const proGroup = el("div", { class: "avgroup", role: "group", "aria-labelledby": "avProH" }, head("avProH", "In my stories, call me"),
+    el("div", { class: "avpills three" }, PRONOUNS.map((x) => choice("pronoun", x, el("button", { type: "button", class: "avpill", "aria-pressed": "false", onclick: () => set("pronoun", x) }, el("span", { text: x }))))));
+  const prev = el("div", { class: "avprev", id: "avatarPreview" });
+  const status = el("p", { class: "status", id: "avatarStatus", role: "status" });
+  const save = el("button", { class: "btn bigbtn avsave", type: "button", id: "avatarSave", onclick: () => doSave() }, el("span", { class: "ic", "aria-hidden": "true" }), el("span", { text: "That's me!" }));
+  save.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7"/></svg>';
+  function set(key, value) {
+    cur[key] = value; status.textContent = "";
+    paint();
+  }
+  function paint() {
+    const av = cleanAvatar(cur);
+    prev.innerHTML = avatarPreviewSvg(av) + '<p class="avcap">This is you in your stories. Pip comes too.</p>';
+    for (const [node, kind, value] of press) node.setAttribute("aria-pressed", String(cur[kind] === value));
+    hairColH.textContent = cur.hair === "headscarf" ? "Headscarf colour" : "Hair colour";
+  }
+  const h1 = el("h1", { id: "avatarH", tabindex: "-1", text: "Make your avatar" });
+  setPanel(
+    el("div", { class: "avmaker" },
+      el("div", { class: "avtop" }, el("button", { class: "ghostbtn big", type: "button", id: "avatarBack", onclick: () => { renderAsk(""); $("#changeMe")?.focus(); } }, icon("back"), el("span", { text: "Back" })), h1,
+        el("p", { class: "avhint", id: "avatarHint", text: "Pick what you like. You can change me any time." })),
+      el("div", { class: "avbody" },
+        el("div", { class: "avleft" }, prev),
+        el("div", { class: "avchoices" }, el("div", { class: "avcol" }, skinGroup, hairColGroup, coatGroup, glassGroup), el("div", { class: "avcol" }, hairGroup, carryGroup, proGroup)),
+        el("div", { class: "avsavebox" }, save, teacher ? el("p", { class: "label", id: "avatarNote", text: "This is the teacher’s tablet, so this is only a try-out. Nothing is saved." }) : null, status))));
+  paint();
+  async function doSave() {
+    if (teacher) { renderAsk(""); $("#changeMe")?.focus(); return; } /* the teacher's tablet has no child to save for */
+    save.disabled = true; status.textContent = "Saving…";
+    const ok = await saveAvatar(cleanAvatar(cur), cur.pronoun);
+    if (!$("#avatarSave")) return; /* the child went somewhere else while it was saving */
+    if (ok) { renderAsk(""); $("#changeMe")?.focus(); return; }
+    save.disabled = false; status.textContent = "Pip couldn’t save that just now. Your choices are still here. Press “That's me!” to try again."; /* the choice stays on screen */
+  }
+  try { h1.focus({ preventScroll: true }); } catch {}
+}
+function openAvatarMaker() { renderAvatarMaker(); }
 const ICON = {
   book: '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5c3-1.5 6-1.5 8 .5 2-2 5-2 8-.5V19c-3-1.5-6-1.5-8 .5-2-2-5-2-8-.5z"/><path d="M12 6v13.5"/></svg>',
   shelf: '<svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="20" width="24" height="7" rx="1.5"/><rect x="7" y="13" width="19" height="7" rx="1.5"/><rect x="5" y="6" width="21" height="7" rx="1.5"/></svg>',
@@ -2945,7 +3214,7 @@ const PEEK_ART = {
  hero: { side: "T", x: 419, len: 4150,
   slide: [[0,"translateY(112%)"],[350,"translateY(-6%)"],[500,"translateY(0)"],[3550,"translateY(0)"],[3700,"translateY(-4%)"],[4150,"translateY(112%)"]],
   parts: {"bl":[[0,"scale(1)",null],[2430,"scaleY(.1)",null],[2550,"scale(1)",null],[3270,"scaleY(.1)",null],[3400,"scale(1)",null],[4150,"scale(1)",null]],"eo":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ew":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"lk":[[0,"translate(0,0)",null],[3000,"translate(2px,4px)",null],[3950,"translate(0,0)",null],[4150,"translate(0,0)",null]],"lt":[[0,"translateY(80)",null],[1950,"translateY(-4px)",null],[2100,"translateY(0)",null],[3950,"translateY(80)",null],[4150,"translateY(80)",null]],"mo-o":[[0,null,"0"],[910,null,"1"],[1810,null,"0"],[4150,null,"0"]],"mo-s":[[0,null,"1"],[910,null,"0"],[1810,null,"1"],[4150,null,"1"]],"ph":[[0,"rotate(0deg)",null],[800,"rotate(-12deg)",null],[1800,"rotate(8deg)",null],[2700,"rotate(0deg)",null],[4150,"rotate(0deg)",null]],"qm":[[0,"scale(0)","0"],[1150,"scale(1.25)","1"],[1300,"scale(1)","1"],[2200,"scale(0)","0"],[4150,"scale(0)","0"]],"sp":[[0,"scale(0)",null],[2700,"scale(2.2)",null],[2850,"scale(1)",null],[3000,"scale(1.7)",null],[3250,"scale(0)",null],[4150,"scale(0)",null]]},
-  svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="#3b8789" opacity=".92"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="#3f9d99" opacity=".92"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="#3b8789" opacity=".92"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="#a9d0c9" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-24 -76Q0 -64 24 -76Q27 -64 22 -60Q0 -52 -22 -60Q-27 -64 -24 -76Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q-32 -60 -17 -70L17 -70Q32 -60 29 -20Q0 -12 -29 -20Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-29 -20Q0 -12 29 -20L30 -13Q0 -5 -30 -13Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -66V-18" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -52a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.6 -36a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -34q6 5 12 0" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/></g><g class="lt"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M29.6 -54.9L35.2 -61.4L41.3 -67.4L47.7 -73.1L54.2 -78.5L61 -83.7L68 -88.8L64 -95.2L56.2 -90.7L48.8 -85.6L41.8 -80L35.1 -74L28.7 -67.7L22.4 -61.1Z" fill="#3f9d99" opacity=".92"/><path d="M60.6 -92a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="#b97c52" opacity=".92"/></g><g filter="url(#inkw)"><path d="M29.6 -54.9L35.2 -61.4L41.3 -67.4L47.7 -73.1L54.2 -78.5L61 -83.7L68 -88.8L64 -95.2L56.2 -90.7L48.8 -85.6L41.8 -80L35.1 -74L28.7 -67.7L22.4 -61.1Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M60.6 -92a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(45 -82.5) scale(.95)"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17 -44a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z" fill="#dcedf3" opacity="0.8"/></g><g filter="url(#inkw)"><path d="M-17 -44a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-9 -50q4 -8 11 -8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 -32L22 -10" fill="none" stroke="#3f3c4f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 -32L22 -10" fill="none" stroke="#7a5a3c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#54382e" opacity=".92"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="#54382e" opacity=".92"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="#54382e" opacity=".92"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="#54382e" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-44 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-44 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M22 -104a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M26 -88a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-36 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M12 -122a12 12 0 1 0 24 0a12 12 0 1 0 -24 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/><path d="M-13 -132a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="#b97c52" opacity=".92"/><path d="M-25.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/><path d="M12.5 -88a6.5 4.4 0 1 0 13 0a6.5 4.4 0 1 0 -13 0Z" fill="#c87161" opacity="0.62"/></g><g filter="url(#inkw)"><path d="M-30 -99a30 30 0 1 0 60 0a30 30 0 1 0 -60 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="#5a3b2b" opacity=".92"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="#5a3b2b" opacity=".92"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="#5a3b2b" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-37 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -131a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M3 -127a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M17 -118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-25 -116a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-11 -119a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M4 -118a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M16 -112a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="M-24 -121q4 -4 8 -1M-6 -128q4 -4 9 0M12 -124q5 -3 8 1" fill="none" stroke="#3f3c4f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/></g><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="#ffffff" opacity="0.28"/></g><g filter="url(#inkw)"><path d="M-20.9 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.1 -99a9.4 9.4 0 1 0 18.8 0a9.4 9.4 0 1 0 -18.8 0Z" fill="none" stroke="#3f3c4f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-2.3 -100Q0 -102.4 2.3 -100" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-20.8 -100L-30 -102M20.8 -100L30 -102" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="lk"><g class="bl"><g class="eo"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-14.8 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-11.7 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/><path d="M8.2 -99a3.3 4.4 0 1 0 6.6 0a3.3 4.4 0 1 0 -6.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M11.3 -100.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g><g class="ew"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17.1 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="#ffffff" opacity=".92"/><path d="M-13.8 -99a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="#3f3c4f" opacity=".92"/><path d="M5.9 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="#ffffff" opacity=".92"/><path d="M9.2 -99a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z" fill="#3f3c4f" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17.1 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.9 -99a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g></g><g class="mo-s"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-6 -87Q0 -79 6 -87" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="mo-o"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-3.2 -85a3.2 4 0 1 0 6.4 0a3.2 4 0 1 0 -6.4 0Z" fill="#c9626c" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-3.2 -85a3.2 4 0 1 0 6.4 0a3.2 4 0 1 0 -6.4 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="qm"><text x="-62" y="-134" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g><g transform="translate(46 -128)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
+  svg: null }, /* drawn from the child's avatar each time Home is drawn: heroPeekSvg */
  hedgehog: { side: "R", x: -69, y: 82, len: 2550,
   slide: [[0,"translateY(112%)"],[500,"translateY(-4%)"],[650,"translateY(0)"],[2100,"translateY(0)"],[2250,"translateY(-2%)"],[2550,"translateY(112%)"]],
   parts: {"bl":[[0,"scale(1)",null],[1990,"scaleY(.1)",null],[2100,"scale(1)",null],[2550,"scale(1)",null]],"nz":[[0,"scale(1)",null],[770,"scale(1.18)",null],[840,"scale(1)",null],[950,"scale(1.18)",null],[1020,"scale(1)",null],[1130,"scale(1.18)",null],[1200,"scale(1)",null],[1310,"scale(1.18)",null],[1380,"scale(1)",null],[1490,"scale(1.18)",null],[1560,"scale(1)",null],[2550,"scale(1)",null]],"ph":[[0,"rotate(0deg)",null],[1200,"rotate(8deg)",null],[1700,"rotate(-6deg)",null],[2100,"rotate(0deg)",null],[2550,"rotate(0deg)",null]]},
@@ -2963,6 +3232,16 @@ const PEEK_ART = {
   parts: {"bl":[[0,"scale(1)",null],[680,"scaleY(.1)",null],[800,"scale(1)",null],[2380,"scaleY(.1)",null],[2500,"scale(1)",null],[3400,"scale(1)",null]],"eb":[[0,"translate(0,0)",null],[900,"translate(0,-5px)",null],[1900,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ey":[[0,"scale(1)",null],[900,"scale(1.28)",null],[1900,"scale(1)",null],[3400,"scale(1)",null]],"hp":[[0,"translate(0,0)",null],[2250,"translate(0,-9px)",null],[2400,"translate(0,0)",null],[2520,"translate(0,-5px)",null],[2640,"translate(0,0)",null],[3400,"translate(0,0)",null]],"ph":[[0,"rotate(0deg)",null],[1300,"rotate(6deg)",null],[1500,"rotate(-6deg)",null],[1700,"rotate(6deg)",null],[1900,"rotate(-3.5999999999999996deg)",null],[2100,"rotate(0deg)",null],[3400,"rotate(0deg)",null]],"pu":[[0,"translate(0,0)",null],[2000,"translate(-3px,0)",null],[2400,"translate(3px,0)",null],[2700,"translate(0,3px)",null],[3000,"translate(0,0)",null],[3400,"translate(0,0)",null]],"qm":[[0,"scale(0)","0"],[1100,"scale(1.25)","1"],[1250,"scale(1)","1"],[2150,"scale(0)","0"],[3400,"scale(0)","0"]],"sp":[[0,"scale(0)",null],[2650,"scale(2.2)",null],[2800,"scale(1)",null],[2950,"scale(1.7)",null],[3200,"scale(0)",null],[3400,"scale(0)",null]]},
   svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17 -150L17 -150L19 -102Q42 -98 44 -82Q46 -68 22 -68L-19 -68Q-24 -104 -17 -150Z" fill="#6fae5c" opacity=".92"/><path d="M-21 -150h42v9h-42z" fill="#5a9a4a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17 -150L17 -150L19 -102Q42 -98 44 -82Q46 -68 22 -68L-19 -68Q-24 -104 -17 -150Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -150h42v9h-42z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-19 -74L22 -74" fill="none" stroke="#e8d6b8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12 -140Q-14 -120 -12 -100" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-16.6 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/><path d="M1.4 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-16.6 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-12 -122.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M6 -122.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-7.9 -124.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/><path d="M10.1 -124.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-16.6 -133.6Q-9 -139.6 -1.4000000000000004 -134.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4000000000000004 -134.6Q9 -139.6 16.6 -133.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-4.5 -110q4.5 4.05 9 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="qm"><text x="-62" y="-138" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g><g transform="translate(36 -160)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
 };
+/* the peeking hero is the child's own avatar: the same parts the other peekers have (a blink, wide eyes, a raised arm with the carried thing, a question mark and a sparkle) */
+function heroPeekSvg(avatar) {
+  const av = cleanAvatar(avatar), sp = heroSpec(av), c = avColours(av);
+  const arm = draw([[`M29.6 -54.9L35.2 -61.4L41.3 -67.4L47.7 -73.1L54.2 -78.5L61 -83.7L68 -88.8L64 -95.2L56.2 -90.7L48.8 -85.6L41.8 -80L35.1 -74L28.7 -67.7L22.4 -61.1Z`, c.coat, 1], [circ(66, -92, 5.4), c.skin, 1]]);
+  const [dx, dy] = CARRY_AT[av.carry], at = av.carry === "magnifier" ? [45, -82.5] : [66 + dx, -92 + dy];
+  const item = `<g transform="translate(${at[0]} ${at[1]})">${carryArt(av.carry, false)}</g>`;
+  const [eo, ew] = [faceArt(sp.face, "open", "smile").slice(0, 4), faceArt(sp.face, "wide", "smile").slice(0, 4)]; /* the first four shapes are the two eyes (a white and a pupil each for "open"; a ring and a pupil each for "wide") */
+  const smile = faceArt(sp.face, "open", "smile").slice(-1), mouthO = faceArt(sp.face, "open", "o").slice(-1);
+  return `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false">${draw(avTorso(c))}<g class="lt">${arm}${item}</g><g class="ph">${draw(sp.back)}${draw(sp.head())}${draw(sp.front)}<g class="lk"><g class="bl"><g class="eo">${draw(eo)}</g><g class="ew">${draw(ew)}</g></g></g><g class="mo-s">${draw(smile)}</g><g class="mo-o">${draw(mouthO)}</g></g><g class="qm"><text x="-62" y="-134" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke">?</text></g><g transform="translate(46 -128)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>`;
+}
 const PK = { zone: null, layer: null, t: null, rz: null, idx: 0, focus: false, anims: [] };
 if (location.hash === "#test-peek") window.__peek = { order: PEEKERS.slice(), log: [] }; /* for the peeking test only: it runs a whole round in two seconds and shows what played. Other test pages (#test) keep Pip still, so they stay quick. */
 const peekK = () => (location.hash === "#test-peek" ? 0.04 : 1);
@@ -2976,7 +3255,7 @@ function peekBuild(layer, mode) {
     if (side === "T") clip.style.left = mode === "sides" ? `${a.x}px` : `calc(${PEEK_NARROW_X[kind] * 100}% - 101px)`;
     const pk = el("div", { class: `pk pk${side} pk-${kind}`, "data-peeker": kind });
     if (side !== "T") pk.style.cssText = `left:${a.x + (side === "R" ? 200 : 0)}px;top:${a.y}px`; /* the right clip starts 200px further left */
-    const slide = el("div", { class: "slide" }); slide.innerHTML = a.svg;
+    const slide = el("div", { class: "slide" }); slide.innerHTML = kind === "hero" ? heroPeekSvg(curAvatar()) : a.svg;
     pk.append(slide); clip.append(pk); layer.append(clip);
   }
 }
@@ -3036,7 +3315,7 @@ function renderHome(prefill, keep) {
   const go = el("button", { class: "btn bigbtn", type: "button", id: "goBtn", text: "Make my book", disabled: isSending(ta.value), onclick: () => start(ta.value.trim(), status) }); /* off while this question is still on its way to a teacher */
   ta.addEventListener("input", () => { go.disabled = isSending(ta.value); });
   ta.addEventListener("focus", () => peekFocus(true)); ta.addEventListener("blur", () => peekFocus(false));
-  const fig = el("div", { class: "avatarfig", id: "avatarFig" }); fig.innerHTML = AVATAR_SVG;
+  const fig = el("div", { class: "avatarfig", id: "avatarFig" }); fig.innerHTML = avatarFigHtml();
   const lib = el("button", { class: "libbtn", type: "button", id: "libBtn", onclick: () => renderLibrary() }, icon("shelf"), el("span", { id: "libLabel", text: "My library" }));
   const tell = el("button", { class: "quiet", type: "button", id: "tellHome", onclick: (e) => showTell(true, e.currentTarget) }, icon("heart"), el("span", { text: "Tell a grown-up" }));
   const layer = el("div", { class: "peeklayer", id: "peekLayer", "aria-hidden": "true" });
@@ -3093,16 +3372,16 @@ function shelfCard(e) {
   if (isNew(e)) cover.append(el("span", { class: "newtag", text: "New!" }));
   const meta = el("p", { class: "meta", text: [page > 0 ? `Page ${page} of ${last}` : "Not started", st.reads ? `read ${plural(st.reads, "time")}` : null].filter(Boolean).join(" · ") });
   const row = el("div", { class: "row" });
-  const card = el("article", { class: "book-card", "data-book-id": e.id }, cover, e.sample ? el("span", { class: "tag", text: "Sample book" }) : null, el("h3", { text: b.title }), meta, row);
+  const card = el("article", { class: "book-card", "data-book-id": e.id }, cover, e.sample ? el("span", { class: "tag", text: "Sample book" }) : null, el("h3", { text: heroText(b.title, tabletChild()) }), meta, row);
   const drawRow = () => {
     row.replaceChildren(...[
-      el("button", { class: "btn small", type: "button", "data-act": "open", "aria-label": `Open ${b.title}`, text: page > 0 && page < last ? "Keep reading" : "Open", onclick: () => openBook(e.id) }),
+      el("button", { class: "btn small", type: "button", "data-act": "open", "aria-label": `Open ${heroText(b.title, tabletChild())}`, text: page > 0 && page < last ? "Keep reading" : "Open", onclick: () => openBook(e.id) }),
       page > 0 ? el("button", { class: "link", type: "button", "data-act": "restart", text: "Start again", onclick: () => openBook(e.id, { fresh: true }) }) : null,
       e.sample ? null : el("button", { class: "link", type: "button", "data-act": "delete", text: "Delete", onclick: askDelete })
     ].filter(Boolean)); /* replaceChildren turns a null into the text "null" */
   };
   const askDelete = () => {
-    row.replaceChildren(el("div", { class: "confirm" }, el("span", { text: `Delete “${b.title}”? It can’t be brought back.` }),
+    row.replaceChildren(el("div", { class: "confirm" }, el("span", { text: `Delete “${heroText(b.title, tabletChild())}”? It can’t be brought back.` }),
       el("div", { class: "row" },
         el("button", { class: "btn small", type: "button", "data-act": "confirm-delete", text: "Yes, delete it", onclick: () => Store.remove(e.id) }),
         el("button", { class: "btn small ghost", type: "button", text: "Keep it", onclick: drawRow }))));
@@ -3143,7 +3422,7 @@ function openBook(id, { fresh = false } = {}) {
   const e = Store.shelf().find((x) => x.id === id); if (!e) return;
   state.question = bookQuestion(e); state.bookId = id; state.book = e.book;
   state.reflection = ""; state.interest = ""; state.teacherObs = "";
-  if (!e.state?.approved) { if (e.sample || Teacher.is) renderCheck(e.book, { id, saved: true }); else renderWaiting(e.book.title); return; } /* the sample needs no teacher; any other unchecked book waits for one */
+  if (!e.state?.approved) { if (e.sample || Teacher.is) renderCheck(e.book, { id, saved: true }); else renderWaiting(heroText(e.book.title, tabletChild())); return; } /* the sample needs no teacher; any other unchecked book waits for one */
   startReading(e.book, id, fresh ? 0 : e.state.lastPage || 0, { fresh });
 }
 
@@ -3196,7 +3475,7 @@ async function start(rawQ, status, opt = {}) {
   renderLoading(scrubbed ? SCRUB_NOTE : "");
   const ctl = new AbortController(); state.ctl = ctl;
   try {
-    const call = sampleFn.json(buildPrompt(q, state.age, { gentle: !!rel }), { signal: ctl.signal, modelTier: "default", cache: false });
+    const call = sampleFn.json(buildPrompt(q, state.age, { gentle: !!rel, pronoun: (rel ? School.children.get(rel.cid) : tabletChild())?.pronoun }), { signal: ctl.signal, modelTier: "default", cache: false });
     /* a child's book has a time limit: a call that never answers is stopped, and the question goes to a teacher */
     const raw = route === "review" ? await withTimeout(call, BOOK_WAIT).catch((e) => { if (e?.code === "timeout") { ctl.timedOut = true; ctl.abort(); } throw e; }) : await call;
     const book = validBook(raw, state.age);
@@ -3237,7 +3516,7 @@ async function submitBook(book, q) {
     return;
   }
   state.book = null; state.bookId = null; state.question = "";
-  Store.noteReview(res.id, res.title, q, subjectOf(book)); renderWaiting(res.title);
+  Store.noteReview(res.id, res.title, q, subjectOf(book)); renderWaiting(heroText(res.title, tabletChild()));
 }
 /* A question the AI could not check (or no AI at all) still goes to a teacher to read. No book is written. */
 async function submitQuestion(q, reason) {
@@ -3305,8 +3584,10 @@ function checkSections(book, pfx = "") {
     el("div", {}, el("b", { text: "Page by page" }), outline)
   ];
 }
-function renderCheck(book, { id = null, saved = false, release = null } = {}) {
+function renderCheck(raw, { id = null, saved = false, release = null } = {}) {
   setStep("check");
+  const child = release ? School.children.get(release.cid) || null : tabletChild(); /* a gentle book is for the child it was asked for; otherwise this tablet's child (the teacher's: "Wren") */
+  const book = heroBook(raw, child);
   const [needs, flagBox, grid, pages] = checkSections(book, "");
   setPanel(
     el("div", { class: "eyebrow", text: "For the teacher" }),
@@ -3315,8 +3596,8 @@ function renderCheck(book, { id = null, saved = false, release = null } = {}) {
     release ? el("p", { class: "label", id: "gentleNote", text: "This is a gentle version for a child who has talked with a teacher. When you release it, it goes onto that child's bookshelf." }) : null,
     needs, flagBox, grid, pages,
     el("div", { class: "row" },
-      el("button", { class: "btn teal", type: "button", id: "approve", text: release ? "Approve and release to the child’s shelf" : "Approve and save to bookshelf", onclick: () => (release ? doRelease(book, release) : approve(book, id)) }),
-      saved || book === DEMO ? null : el("button", { class: "btn ghost", type: "button", text: "Write a different version", onclick: () => start(state.question, el("p"), release ? { release } : {}) }),
+      el("button", { class: "btn teal", type: "button", id: "approve", text: release ? "Approve and release to the child’s shelf" : "Approve and save to bookshelf", onclick: () => (release ? doRelease(raw, release) : approve(raw, id)) }),
+      saved || raw === DEMO ? null : el("button", { class: "btn ghost", type: "button", text: "Write a different version", onclick: () => start(state.question, el("p"), release ? { release } : {}) }),
       release ? el("button", { class: "link", type: "button", id: "backInbox", text: "Back to the teacher inbox", onclick: () => { state.question = ""; renderTeacher(); } }) : el("button", { class: "link", type: "button", id: "checkBack", text: "Back to the library", onclick: () => renderLibrary() })),
     el("p", { class: "status", id: "releaseStatus", role: "status" }),
     el("p", { class: "label", text: "In school, a teacher reviews every book before the child begins. In this prototype you can approve it yourself." })
@@ -3394,7 +3675,7 @@ capsReady.then(() => {
 function buildLeaf(idx) {
   const book = R.book, p = book.pages[idx], last = book.pages.length - 1;
   const built = sceneSvg(p.scene, sceneOpts(book, p));
-  const props = p.scene.props.map((x) => x.what), cast = p.scene.cast.map((x) => x.who);
+  const props = p.scene.props.map((x) => x.what), cast = built.castIds;
   const leaf = el("article", { class: "leaf", id: "page", "data-page": idx, "data-page-kind": p.kind, "data-mood": p.mood, "data-props": props.join(","), "data-cast": cast.join(","), "aria-label": idx === 0 ? "Cover" : `Page ${idx} of ${last}` });
   const pic = el("div", { class: "pic" }); pic.innerHTML = built.html;
   const replay = el("button", { class: "replay", type: "button", text: "↻ Play again", "aria-label": "Play the picture again", onclick: () => replayAction() });
@@ -3493,8 +3774,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") { e.preventDefault(); showPage(R.idx + 1, 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); showPage(R.idx - 1, -1); }
 });
 document.addEventListener("pointerdown", (e) => { if ($("#moreMenu") && !$("#moreMenu").hidden && !e.target.closest("#moreWrap")) closeMore(); });
-function startReading(book, id, idx, { fresh = false } = {}) {
+function startReading(book, id, idx, { fresh = false, child } = {}) {
   setStep("read");
+  book = heroBook(book, child); state.book = book; /* the name goes in here, when the book is shown */
   const st = Store.get(id) || {};
   R.book = book; R.id = id; R.mode = ["self", "with", "to"].includes(st.mode) ? st.mode : defaultMode(book);
   R.prompts = !(st.reads > 0); R.leaf = null; R.run++;
@@ -3659,7 +3941,7 @@ function reviewCard(r) {
   const talk = () => el("article", { class: "book-card review", "data-review": "talk" }, el("h3", { text: "Your teacher would like to talk about this one" }));
   if (r.kind === "question") return r.status === "declined" ? talk() : el("article", { class: "book-card review", "data-review": "question", "data-review-id": r.id }, el("p", { class: "reviewstate", text: "Your teacher will look at your question" }));
   if (r.status === "sent_back" || r.status === "declined") return talk();
-  if (r.status === "approved") return el("article", { class: "book-card review", "data-review": "ready" }, el("p", { class: "reviewstate", text: "Your teacher has checked this book. It is on its way to your library." }), el("h3", { text: r.title }));
+  if (r.status === "approved") return el("article", { class: "book-card review", "data-review": "ready" }, el("p", { class: "reviewstate", text: "Your teacher has checked this book. It is on its way to your library." }), el("h3", { text: heroText(r.title, tabletChild()) }));
   /* with the teacher: no title and no word of the question, only that it is being read */
   const pic = el("div", { class: "cover" }); pic.innerHTML = pendingCoverHtml();
   return el("article", { class: "book-card review", "data-review": "pending", "data-review-id": r.id }, pic, el("p", { class: "reviewstate", text: "With your teacher" }), el("p", { class: "meta", text: "Your teacher reads it first." }));
@@ -4005,7 +4287,7 @@ function bookRow(r, onDone) {
   const raiseBox = raiseBoxFor(r, onDone);
   const build = () => {
     built = true;
-    const book = validBook(r.book, r.age);
+    const vb = validBook(r.book, r.age), book = vb ? heroBook(vb, School.children.get(r.cid) || null) : null; /* that child's name and avatar when the owner is known, else Wren */
     const note = el("input", { type: "text", maxlength: "300", "aria-label": "Short note", placeholder: "A short note. It is needed to send a book back, and the child does not see it." });
     const msg = el("p", { class: "status", role: "status" });
     const act = (status, needNote) => async () => {
@@ -4029,7 +4311,7 @@ function bookRow(r, onDone) {
   return el("article", { class: "book-row", "data-book-review": r.id, "data-cid": r.cid },
     el("div", { class: "flag-head" },
       el("span", { class: "tierchip book", text: "Book to check" }),
-      el("b", { class: "fcat", text: strOf(r.title, "A new book", 120) }),
+      el("b", { class: "fcat", text: heroText(strOf(r.title, "A new book", 120), School.children.get(r.cid) || null) }),
       el("span", { class: "fwho", text: nm }),
       el("span", { class: "label", text: `Ages ${r.age || "unknown"} · ${fmtTime(r.createdAt)}` })),
     el("div", { class: "fq" }, el("b", { text: "The child asked: " }), el("span", { class: "bq", text: strOf(r.question, "(the question was not kept)", 500) })),

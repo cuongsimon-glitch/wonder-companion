@@ -95,7 +95,7 @@ async function shelfAndCheck(browser) {
   const card = page.locator('[data-book-id="sample-fox-camera"]');
   check((await card.count()) === 1, 'shelf: the sample book is not on the shelf');
   check((await card.locator('svg path').count()) > 30, 'shelf: the sample cover has no painting');
-  check(/Pip and the Copycat Camera/.test((await card.textContent()) || ''), 'shelf: sample title missing');
+  check(/c_test and the Copycat Camera/.test((await card.textContent()) || '') && !/\[HERO\]/.test((await card.textContent()) || ''), 'shelf: sample title missing (it holds the child\'s name, not [HERO])');
   check(!/Could a camera tell/.test((await card.textContent()) || ''), 'shelf: the sample card shows the question');
   check((await card.locator('[data-act="delete"]').count()) === 0, 'shelf: the sample book can be deleted');
   await noJunkText(page, 'shelf');
@@ -103,7 +103,7 @@ async function shelfAndCheck(browser) {
   await shot(page, 'shelf.png', true);
 
   await samePageCardOpen(page).click();
-  check((await page.locator('h2').first().textContent()).trim() === 'Pip and the Copycat Camera', 'teacher check: title wrong');
+  check((await page.locator('h2').first().textContent()).trim() === 'c_test and the Copycat Camera', 'teacher check: title wrong (the child\'s name goes where the AI wrote [HERO])');
   check((await page.locator('#lessonList li').count()) === 3, 'teacher check: expected 3 lessons');
   const lessons = (await page.locator('#lessonList').textContent()) || '';
   for (const t of LESSON_TITLES) check(lessons.includes(t), `teacher check: lesson "${t}" missing`);
@@ -2987,10 +2987,15 @@ async function avatarHero(browser) {
   check(logd.u.length === 1 && logd.s.length === 0 && JSON.stringify(Object.keys(logd.u[0].data).sort()) === '["avatar","pronoun"]', `save: expected one update of avatar and pronoun only: ${JSON.stringify(logd)}`);
   check(JSON.stringify(await heroAttrs(page, '#avatarFig svg')) === JSON.stringify(wantAttrs(AV_WANT)), 'save: Home does not show the new avatar at once');
   check(((await page.locator('#hello').textContent()) || '') === 'Hello, Zoë-Test', 'save: the greeting changed');
-  await page.waitForFunction((c) => document.querySelector('#peekLayer [data-peeker="hero"]')?.innerHTML.includes(c), AV_HEX.coat, { timeout: 4000 }).catch(() => {});
-  const pk = await page.evaluate(() => document.querySelector('#peekLayer [data-peeker="hero"]')?.innerHTML || '');
-  check(pk.includes(AV_HEX.coat) && !pk.includes(AV_HEX.defaultCoat), 'save: the peeking hero is not drawn from the chosen avatar');
   await shot(page, 'home-avatar.png');
+  // the peeking hero is drawn from the chosen avatar too (the peekers only run with #test-peek)
+  const K = await openPageWith(browser, { opts: { uid: 'c_amira' }, seed: { store: { 'children/c_amira': { name: 'Zoë-Test', age: '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: 1, avatar: AV_WANT } } }, hash: '#test-peek', viewport: { width: 1100, height: 900 } });
+  await K.page.locator('#peekLayer [data-peeker="hero"]').waitFor({ state: 'attached' });
+  const pk = await K.page.evaluate(() => document.querySelector('#peekLayer [data-peeker="hero"]').innerHTML);
+  check(pk.includes(AV_HEX.coat) && !pk.includes(AV_HEX.defaultCoat) && pk.includes('#c9672f'), 'peekers: the peeking hero is not drawn from the chosen avatar (coat and hair colour)');
+  await K.page.evaluate(() => window.__peek.freeze('hero', 0.5)); await K.page.waitForTimeout(100);
+  await shot(K.page, 'peeker-hero.png');
+  failures.push(...K.errs); await K.page.close();
   // the sample book: the hero is drawn from the avatar in every scene the text puts it in, with Pip beside it; the answer page has neither
   await openSample(page);
   const rows = [];
@@ -2998,11 +3003,11 @@ async function avatarHero(browser) {
     if (n) { await page.locator('#nextBtn').click(); await waitPage(page, n); }
     await page.waitForTimeout(60);
     const o = await page.evaluate(() => {
-      const leaf = document.querySelector('#page'), h = leaf.querySelector('svg.scene [data-who="hero"]'), p = leaf.querySelector('svg.scene [data-who="pip"]');
+      const leaf = document.querySelector('#page'), h = leaf.querySelector('.pic svg.scene [data-who="hero"]'), p = leaf.querySelector('.pic svg.scene [data-who="pip"]');
       const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { h: r.height, x: r.x + r.width / 2 }; };
-      return { text: leaf.querySelector('.txt').innerText, hero: leaf.querySelectorAll('svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('svg.scene [data-who="pip"]').length, hb: box(h), pb: box(p), cast: leaf.dataset.cast, label: leaf.querySelector('svg.scene').getAttribute('aria-label') };
+      return { text: leaf.querySelector('.txt').innerText, hero: leaf.querySelectorAll('.pic svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('.pic svg.scene [data-who="pip"]').length, hb: box(h), pb: box(p), cast: leaf.dataset.cast, label: leaf.querySelector('svg.scene').getAttribute('aria-label') };
     });
-    o.attrs = await heroAttrs(page, '#page svg.scene [data-who="hero"]');
+    o.attrs = await heroAttrs(page, '#page .pic svg.scene [data-who="hero"]');
     rows.push(o);
     await noJunkText(page, `hero page ${n}`);
   }
@@ -3049,7 +3054,7 @@ async function avatarHero(browser) {
   failures.push(...H.errs); await page.close();
 
   // she / he: the prompt carries the chosen pronoun; a book without [HERO] is turned away and the question still goes to a teacher
-  const S = await openPageWith(browser, { opts: { names, uid: 'c_amira', noHero: true }, seed: { store: { 'children/c_amira': { name: 'Zoë-Test', age: '7–9', pronoun: 'she', status: 'active', cls: 'Class 3', createdAt: 1, avatar: { skin: 's2', hair: 'headscarf', hairCol: 'h1', glasses: true, coat: 'c5', carry: 'notebook' } } } }, viewport: { width: 1100, height: 900 } });
+  const S = await openPageWith(browser, { opts: { uid: 'c_amira', noHero: true }, seed: { store: { 'children/c_amira': { name: 'Zoë-Test', age: '7–9', pronoun: 'she', status: 'active', cls: 'Class 3', createdAt: 1, avatar: { skin: 's2', hair: 'headscarf', hairCol: 'h1', glasses: true, coat: 'c5', carry: 'notebook' } } } }, viewport: { width: 1100, height: 900 } });
   await S.page.locator('#q').waitFor();
   check((await heroAttrs(S.page, '#avatarFig svg'))?.hair === 'headscarf' && (await heroAttrs(S.page, '#avatarFig svg'))?.carry === 'notebook', 'avatar: a saved headscarf avatar with a notebook is not drawn on Home');
   await S.page.locator('#q').fill('Why is the sky blue?'); await btn(S.page, 'Make my book').click();
