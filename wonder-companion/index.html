@@ -213,7 +213,7 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .btn.teal { background: var(--teal-btn); color: var(--on-teal); box-shadow: 0 3px 0 var(--teal-btn-deep); }
-.btn.small { font-size: .95rem; padding: 8px 16px; min-height: 40px; }
+.btn.small { font-size: .95rem; padding: 8px 16px; min-height: 44px; }
 .icon-btn { flex: none; width: 56px; border-radius: 16px; background: var(--teal-soft); color: var(--teal-text); display: grid; place-items: center; }
 .icon-btn.live { background: var(--rose); color: #fff; animation: pulse 1.2s infinite; }
 .icon-btn svg { width: 24px; height: 24px; }
@@ -345,7 +345,7 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .raisebox input[type="text"] { flex: 1 1 220px; }
 .books { display: flex; flex-direction: column; gap: 12px; border-top: 1px dashed var(--line); padding-top: 14px; }
 .family { border-top: 1px dashed var(--line); padding-top: 10px; }
-.family summary { cursor: pointer; color: var(--teal-text); padding: 6px 0; min-height: 40px; }
+.family summary { cursor: pointer; color: var(--teal-text); padding: 6px 0; min-height: 44px; }
 .notice { display: flex; flex-direction: column; gap: 12px; }
 .notice p { font-size: 1.05rem; }
 .inbox { display: flex; flex-direction: column; gap: 12px; }
@@ -409,7 +409,8 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .ghostbtn.big { min-height: 52px; padding: 8px 24px 8px 14px; font-size: 1.25rem; box-shadow: inset 0 0 0 2px var(--teal-btn); color: var(--teal-text); background: var(--card); }
 .quiet { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; background: none; color: var(--ink-soft); font-size: 1.05rem; border-radius: 12px; }
 .quiet span:last-child { text-decoration: underline; text-underline-offset: 4px; }
-.homestage { overflow: hidden; padding: 154px 0 16px; margin: -8px 0 -16px; }
+.homestage { overflow: hidden; padding: 154px 14px 16px; margin: -8px -14px -16px; } /* reaches the screen edge, so a character is only ever cut by the screen itself, and the box's glow has room */
+@supports (overflow: clip) { .homestage { overflow-x: clip; overflow-y: visible; } }
 .peekzone { position: relative; width: min(820px, 100%); margin: 0 auto; }
 .homebox { position: relative; z-index: 2; background: var(--card); border: 4px solid var(--line); border-radius: 30px; box-shadow: 0 18px 40px -26px rgba(20,30,60,.45); padding: 14px 112px 14px 26px; display: flex; flex-direction: column; gap: 2px; min-height: 160px; transition: border-color .15s, box-shadow .15s; }
 .homebox:focus-within { border-color: var(--teal-btn); box-shadow: 0 0 0 7px var(--teal-soft), 0 18px 40px -24px rgba(20,30,60,.5); }
@@ -437,8 +438,8 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .peeklayer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .peeklayer .clipT, .peeklayer .clipL, .peeklayer .clipR { position: absolute; overflow: hidden; z-index: 1; pointer-events: none; }
 .peeklayer .clipT { top: -149px; width: 266px; height: 157px; }
-.peeklayer .clipL { left: -296px; top: -110px; width: 300px; height: 330px; }
-.peeklayer .clipR { left: calc(100% - 4px); top: -110px; width: 300px; height: 330px; }
+.peeklayer .clipL { left: -296px; top: -110px; width: 500px; height: 330px; clip-path: polygon(0 0, 500px 0, 500px 114px, 300px 114px, 300px 330px, 0 330px); } /* the clip is wider than the old 300px: above the box a character is not cut by a straight line, and below it only the left strip shows */
+.peeklayer .clipR { left: calc(100% - 204px); top: -110px; width: 500px; height: 330px; clip-path: polygon(0 0, 500px 0, 500px 330px, 200px 330px, 200px 114px, 0 114px); }
 .peeklayer .pk { position: absolute; width: 266px; height: 204px; pointer-events: none; }
 .peeklayer .pk svg { display: block; overflow: visible; }
 .peeklayer .slide { width: 100%; height: 100%; transform: translateY(112%); }
@@ -563,6 +564,7 @@ svg.scene .amb { transform-box: fill-box; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+body[data-fast] *, body[data-fast] *::before, body[data-fast] *::after { animation: none !important; transition: none !important; }
 </style>
 
 <svg id="paintdefs" width="1" height="1" style="position:absolute;left:-9px;top:0" aria-hidden="true" focusable="false"></svg>
@@ -1572,6 +1574,7 @@ const sceneSvg = (scene, opts = {}) => { const b = buildScene(scene, opts); retu
 
 /* ---------- the step player: each page's action, acted out once ---------- */
 const HASHFAST = () => location.hash === "#fast";
+if (HASHFAST()) document.body.dataset.fast = "1"; /* the tests' fast mode: no CSS animation runs either (the avatar, the lantern, the weather), as with reduced motion */
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 const NOMOTION = () => HASHFAST() || REDUCED.matches;
 const NEVER = new Promise(() => {});
@@ -2961,10 +2964,10 @@ const PEEK_ART = {
   svg: `<svg viewBox="-72 -176 190 146" width="266" height="204" aria-hidden="true" focusable="false"><g class="hp"><g class="ph"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-17 -150L17 -150L19 -102Q42 -98 44 -82Q46 -68 22 -68L-19 -68Q-24 -104 -17 -150Z" fill="#6fae5c" opacity=".92"/><path d="M-21 -150h42v9h-42z" fill="#5a9a4a" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-17 -150L17 -150L19 -102Q42 -98 44 -82Q46 -68 22 -68L-19 -68Q-24 -104 -17 -150Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-21 -150h42v9h-42z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-19 -74L22 -74" fill="none" stroke="#e8d6b8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12 -140Q-14 -120 -12 -100" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></g><g class="ey"><g class="bl"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-16.6 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/><path d="M1.4 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="#ffffff" opacity=".92"/></g><g filter="url(#inkw)"><path d="M-16.6 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4 -124a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0Z" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g><g class="pu"><g transform="translate(1.4 1.1)" filter="url(#wash)"><path d="M-12 -122.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M6 -122.8a4 4 0 1 0 7.9 0a4 4 0 1 0 -7.9 0Z" fill="#3f3c4f" opacity=".92"/><path d="M-7.9 -124.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/><path d="M10.1 -124.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z" fill="#fff" opacity=".92"/></g><g filter="url(#inkw)"></g></g></g></g><g class="eb"><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-16.6 -133.6Q-9 -139.6 -1.4000000000000004 -134.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4000000000000004 -134.6Q9 -139.6 16.6 -133.6" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g><g transform="translate(1.4 1.1)" filter="url(#wash)"></g><g filter="url(#inkw)"><path d="M-4.5 -110q4.5 4.05 9 0" fill="none" stroke="#3f3c4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></g></g><g class="qm"><text x="-62" y="-138" font-family="Fredoka, Trebuchet MS, sans-serif" font-weight="700" font-size="40" fill="#f2b049" stroke="#3f3c4f" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">?</text></g><g transform="translate(36 -160)"><g class="sp"><path d="M0 -12L4 -4L12 0L4 4L0 12L-4 4L-12 0L-4 -4Z" fill="#f6cf62" stroke="#c98f22" stroke-width="1.3"/></g></g></svg>` },
 };
 const PK = { zone: null, layer: null, t: null, rz: null, idx: 0, focus: false, anims: [] };
-if (location.hash === "#test") window.__peek = { order: PEEKERS.slice(), log: [] }; /* for tests only */
-const peekK = () => (location.hash === "#test" ? 0.04 : 1); /* the test runs a whole round in two seconds */
-const peekWide = () => window.innerWidth >= 1060; /* room at the sides of the box for the characters that peek from there */
-const peekMode = () => (NOMOTION() ? "still" : peekWide() ? "sides" : "top");
+if (location.hash === "#test-peek") window.__peek = { order: PEEKERS.slice(), log: [] }; /* for the peeking test only: it runs a whole round in two seconds and shows what played. Other test pages (#test) keep Pip still, so they stay quick. */
+const peekK = () => (location.hash === "#test-peek" ? 0.04 : 1);
+const peekWide = () => window.innerWidth >= 1120; /* room at the sides of the box for the characters that peek from there */
+const peekMode = () => (NOMOTION() || location.hash === "#test" ? "still" : peekWide() ? "sides" : "top");
 function peekBuild(layer, mode) {
   layer.replaceChildren(); layer.dataset.mode = mode; layer.classList.toggle("still", mode === "still");
   for (const kind of mode === "still" ? ["pip"] : PEEKERS) {
@@ -2972,7 +2975,7 @@ function peekBuild(layer, mode) {
     const clip = el("div", { class: "clip" + side });
     if (side === "T") clip.style.left = mode === "sides" ? `${a.x}px` : `calc(${PEEK_NARROW_X[kind] * 100}% - 101px)`;
     const pk = el("div", { class: `pk pk${side} pk-${kind}`, "data-peeker": kind });
-    if (side !== "T") pk.style.cssText = `left:${a.x}px;top:${a.y}px`;
+    if (side !== "T") pk.style.cssText = `left:${a.x + (side === "R" ? 200 : 0)}px;top:${a.y}px`; /* the right clip starts 200px further left */
     const slide = el("div", { class: "slide" }); slide.innerHTML = a.svg;
     pk.append(slide); clip.append(pk); layer.append(clip);
   }
@@ -2987,6 +2990,7 @@ function peekPlay(kind) {
   run($(".slide", node), d.slide.map(([t, tr]) => [t, tr, null]));
   for (const [part, rows] of Object.entries(d.parts)) for (const n of $$("." + part, node)) run(n, rows);
 }
+if (window.__peek) window.__peek.freeze = (kind, at = 0.5) => { clearTimeout(PK.t); peekPlay(kind); for (const a of PK.anims) { try { a.pause(); a.currentTime = PEEK_ART[kind].len * peekK() * at; } catch {} } }; /* the test holds one character in the middle of its turn, for a screenshot */
 function peekNext() {
   if (!PK.layer || !PK.layer.isConnected || PK.focus) return;
   const kind = PEEKERS[PK.idx % PEEKERS.length]; PK.idx++;
@@ -3007,7 +3011,7 @@ function peekFocus(on) { /* the cursor is in the box: only Pip leans in, and sta
   $(".pk-pip", PK.layer)?.classList.toggle("pk-focus", on);
   if (!on) { PK.idx = 1; PK.t = setTimeout(peekNext, 700 * peekK()); } /* the next turn is never Pip's again at once */
 }
-const peekResize = () => { if (!PK.zone || !PK.zone.isConnected) return; clearTimeout(PK.rz); PK.rz = setTimeout(() => { if (PK.layer && PK.layer.dataset.mode !== peekMode()) peekStart(PK.zone); }, 150); };
+const peekResize = () => { if (!PK.zone || !PK.zone.isConnected) return; clearTimeout(PK.rz); PK.rz = setTimeout(() => { if (PK.layer && PK.layer.dataset.mode !== peekMode()) { peekStart(PK.zone, true); if (document.activeElement && document.activeElement.id === "q") peekFocus(true); } }, 150); }; /* a tablet turned round while the child types: only Pip leans in */
 window.addEventListener("resize", peekResize);
 try { REDUCED.addEventListener("change", peekResize); } catch {}
 
@@ -3157,7 +3161,7 @@ async function start(rawQ, status, opt = {}) {
   if (!rawQ) { status.textContent = "Type or say your question first."; $("#q")?.focus(); return; }
   try { if (dict?.active()) dict.stop().catch(() => {}); } catch {} /* the microphone stops once a question is sent */
   await capsReady; await Store.ready.catch(() => {});
-  state.age = ageNow(); /* the child's own age band, from their profile (7-9 on the teacher's tablet) */
+  if (!rel) state.age = ageNow(); /* the child's own age band, from their profile (7-9 on the teacher's tablet). A gentle book or "Write a different version" keeps the age band of the child it is for, which the teacher's button set. */
   let q = rawQ, scrubbed = false;
   if (!rel) {
     const sc = scrub(rawQ); q = sc.text; scrubbed = sc.changed;

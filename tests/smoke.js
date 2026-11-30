@@ -664,6 +664,14 @@ async function writeABook(browser) {
   check((((await yo.page.locator('#page .read').first().textContent()) || '').length) > 600, 'ages 10-11: a long page was cut short');
   check(fs1011 >= 20 && fs1011 <= 24 && fs1011 < fs46, `ages 10-11 text is ${fs1011}px; expected 20 to 24 and smaller than ages 4-6`);
   check((await yo.page.locator('#modeSeg').getAttribute('data-mode')) === 'self', 'a book for ages 10-11 did not open in "I’ll read"');
+  // a 4-6 child asks: the book prompt is for ages 4-6 (30 words a page), and the stand-in's book comes back for 4-6
+  await yo.page.locator('#toShelf').click(); await yo.page.locator('#libBack').click(); await yo.page.locator('#q').waitFor();
+  await yo.page.locator('#q').fill('Why is the sky blue?'); await btn(yo.page, 'Make my book').click();
+  await yo.page.locator('#waitH').waitFor();
+  const p46 = await yo.page.evaluate(() => window.__stub.log.prompts.slice());
+  check(p46.length === 1 && /aged 4–6/.test(p46[0]) && /never more than 30 words/i.test(p46[0]) && /15 to 30 words a page/.test(p46[0]), `a 4-6 child's book prompt is wrong: ${(p46[0] || '').slice(0, 80)}`);
+  const it46 = Object.entries(await stubStore(yo.page)).find(([k]) => /^reviews\/c_test\/items\/book-r/.test(k));
+  check(it46 && it46[1].age === '4–6' && it46[1].book.age_band === '4–6', `a 4-6 child's book was not made for 4-6: ${JSON.stringify(it46 && it46[1].age)}`);
   failures.push(...yo.errs);
   await yo.page.close();
 }
@@ -1259,7 +1267,7 @@ async function tellAndNotice(browser) {
 async function inboxFlow(browser) {
   const NAMES = { c_ava01: 'Ava Test', c_ben01: 'Ben Test' };
   // child A (sensitive) and child B (risk) write their flags
-  const a = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_ava01' } });
+  const a = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES, ages: { c_ava01: '4–6' } }, session: { uid: 'c_ava01' } }); // Ava is in the 4-6 band: the gentle book must be for 4-6 too, not for the teacher's tablet's 7-9
   await ask(a.page, 'Why did my grandma die?'); await a.page.locator('#safetyMsg').waitFor();
   const storeA = await stubStore(a.page); failures.push(...a.errs); await a.page.close();
   const b = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES, ages: { c_ben01: '4–6' } }, session: { uid: 'c_ben01' } });
@@ -1339,12 +1347,20 @@ async function inboxFlow(browser) {
   await p2.locator('#approve').waitFor();
   const gp = await p2.evaluate(() => window.__stub.log.prompts);
   check(gp.length === 1 && /GENTLE VERSION/.test(gp[0]) && /Why did my grandma die\?/.test(gp[0]), 'inbox: the gentle book prompt is missing the gentle rules or the question');
+  check(/aged 4–6/.test(gp[0]) && /never more than 30 words/i.test(gp[0]), `inbox: the gentle book prompt is not for the child's age band (4-6): ${(gp[0] || '').slice(0, 90)}`);
+  // "Write a different version" keeps the child's age band too
+  await btn(p2, 'Write a different version').click();
+  await p2.waitForFunction(() => window.__stub.log.prompts.length === 2, null, { timeout: 8000 }).catch(() => failures.push('inbox: "Write a different version" did not write a second book'));
+  await p2.locator('#approve').waitFor();
+  const gp2 = await p2.evaluate(() => window.__stub.log.prompts);
+  check(gp2.length === 2 && /GENTLE VERSION/.test(gp2[1]) && /aged 4–6/.test(gp2[1]), `inbox: "Write a different version" lost the child's age band: ${(gp2[1] || '').slice(0, 90)}`);
+  check(((await p2.locator('#panel .lead').first().textContent()) || '').includes('Ages 4–6'), 'inbox: the gentle book was not made for ages 4-6');
   check((await p2.locator('#approve').textContent()) === 'Approve and release to the child’s shelf', 'inbox: the check screen does not offer to release');
   check(!Object.keys(await stubStore(p2)).some((k) => k.startsWith('shelves/u_teacher/books/book-')), 'inbox: the gentle book was saved on the teacher\'s own shelf before release');
   await p2.locator('#approve').click();
   await p2.waitForSelector('#teacherStatus:has-text("Released")');
   const st3 = await stubStore(p2), ia2 = flagItems(st3, 'c_ava01')[0];
-  check(ia2.status === 'released' && ia2.releasedBook && ia2.releasedBook.pages.length === 13 && ia2.releasedBook.question === '' && !('handledBy' in ia2) && st3[`staffnotes/c_ava01__${ia2.id}`]?.handledBy === 'u_teacher', 'inbox: release did not save the book and the status');
+  check(ia2.status === 'released' && ia2.releasedBook && ia2.releasedBook.age_band === '4–6' && ia2.releasedBook.pages.length === 13 && ia2.releasedBook.question === '' && !('handledBy' in ia2) && st3[`staffnotes/c_ava01__${ia2.id}`]?.handledBy === 'u_teacher', 'inbox: release did not save the book and the status');
   check(st3['flags/c_ava01'].open === 0 && st3['flags/c_ava01'].highest === 'none', `inbox: the summary after release is ${JSON.stringify(st3['flags/c_ava01'])}`);
   // close the risk alert with a note
   await p2.locator('[data-tier="risk"] [data-act="open-row"]').click();
@@ -2392,6 +2408,7 @@ async function setupFlow(browser) {
   await c.page.mouse.up();
   check((await c.page.locator('[data-part]').count()) === 0, 'hold: set-up showed before the PIN');
   await tryPin(c.page, '9999');
+  await c.page.waitForFunction(() => /isn’t right/.test(document.querySelector('#pinBoxMsg')?.textContent || '')); // the box clears itself when the answer comes: the next PIN is typed after that, not in the middle of it
   check((await c.page.locator('[data-part]').count()) === 0 && (await c.page.locator('#pinBox').count()) === 1, 'hold: a wrong PIN opened set-up');
   await tryPin(c.page, '2468');
   await c.page.locator('[data-part]').first().waitFor({ timeout: 6000 }).catch(() => failures.push('hold: the right PIN did not open set-up on the child\'s tablet'));
@@ -2643,10 +2660,10 @@ const visibleControls = (page) => page.evaluate(() => {
 async function homeAndLibrary(browser) {
   const names = { c_test: 'Zoë-Test' };
   const seed = { books: [{ uid: 'c_test', id: 'book-new', subject: 'space', title: 'Pip and the Star Map' }, { uid: 'c_test', id: 'book-read', subject: 'dinosaurs', title: 'Pip and the Big Bones', reads: 1, lastPage: 12 }, { uid: 'c_test', id: 'book-squirrel', title: 'Pip and the Acorn Thief', subject: 'nature', squirrel: true, reads: 1 }] };
-  const H = await openPageWith(browser, { opts: { names, dictation: true }, seed, hash: '#test', viewport: { width: 1100, height: 900 } });
+  const H = await openPageWith(browser, { opts: { names, dictation: true }, seed, hash: '#test-peek', viewport: { width: 1100, height: 900 } }); // #test-peek: the characters take turns at 25 times the speed
   const page = H.page;
   await page.locator('#q').waitFor();
-  await page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('home: the library button never showed the new books'));
   // Home: exactly these controls
   check(((await page.locator('#hello').textContent()) || '') === 'Hello, Zoë-Test', `home: the greeting is "${await page.locator('#hello').textContent().catch(() => '')}"`);
   check((await page.getByRole('img', { name: 'Your avatar' }).count()) === 1, 'home: no avatar named "Your avatar"');
@@ -2671,6 +2688,8 @@ async function homeAndLibrary(browser) {
   await noJunkText(page, 'home');
   const sw = () => page.evaluate(() => document.documentElement.scrollWidth);
   check((await sw()) <= 1100, `home: scrollWidth ${await sw()} > 1100`);
+  check(await page.evaluate(() => { const b = document.querySelector('#homeBox').getBoundingClientRect(), g = document.querySelector('.homestage').getBoundingClientRect(); return g.left <= b.left - 7 && g.right >= b.right + 7 && g.bottom >= b.bottom + 7; }), 'home: the stage around the question box is too tight for its glow');
+  check((await page.locator('#peekLayer').getAttribute('data-mode')) === 'top', 'peekers: at 1100 px the characters should all peek over the top edge');
   // the peeking characters: all thirteen, in order, never the same kind twice, decorative
   check(await page.evaluate(() => JSON.stringify(window.__peek && window.__peek.order)) === JSON.stringify(PEEKER_ORDER), 'peekers: window.__peek.order is not the thirteen characters');
   check((await page.locator('#peekLayer [data-peeker]').count()) === 13, `peekers: ${await page.locator('#peekLayer [data-peeker]').count()} characters in the layer, not 13`);
@@ -2693,7 +2712,7 @@ async function homeAndLibrary(browser) {
   await page.waitForTimeout(300);
   const f1 = await page.evaluate(() => ({ pip: document.querySelector('.pk-pip').classList.contains('pk-focus'), gone: [...document.querySelectorAll('#peekLayer .pk')].filter((n) => !n.classList.contains('pk-pip')).every((n) => n.classList.contains('pk-gone')), n: window.__peek.log.length }));
   check(f1.pip && f1.gone, 'peekers: with the cursor in the box only Pip should lean in');
-  await page.waitForTimeout(2400);
+  await page.waitForTimeout(700); // longer than three turns
   check((await page.evaluate(() => window.__peek.log.length)) === f1.n, 'peekers: the characters kept taking turns while the box had the focus');
   await shot(page, 'home-focus.png');
   await page.locator('#q').blur();
@@ -2732,7 +2751,7 @@ async function homeAndLibrary(browser) {
   check((await page.locator('#teacherBtn').isVisible()) === false && (await page.locator('#steps').count()) === 0, 'library: a step bar or teacher button is shown');
   await noJunkText(page, 'library');
   await shot(page, 'library.png', true);
-  for (const c of await visibleControls(page)) check(c.h >= 40, `library: "${c.name}" is ${c.h}px tall`);
+  for (const c of await visibleControls(page)) check(c.h >= 44, `library: "${c.name}" is ${c.h}px tall`);
   await btn(page, 'Start a topic').click(); // a placeholder until topics arrive: it must not break the page
   check(await page.locator('#libBody').isVisible(), 'library: "Start a topic" broke the screen');
   // the squirrel is in the cast (the scene draws it)
@@ -2776,13 +2795,13 @@ async function homeAndLibrary(browser) {
   failures.push(...H.errs); await page.close();
 
   // no microphone when there is no dictation
-  const nd = await openPageWith(browser, { opts: { names }, hash: '#test' });
+  const nd = await openPageWith(browser, { opts: { names }, hash: '#fast' });
   check((await nd.page.locator('#q').count()) === 1 && (await btn(nd.page, 'Say it out loud').count()) === 0, 'home: a microphone is shown with no dictation');
   failures.push(...nd.errs); await nd.page.close();
 
   // dark mode and phone width
-  const dk = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 1100, height: 900 }, ctx: { colorScheme: 'dark' }, hash: '#test' });
-  await dk.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => {});
+  const dk = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 1100, height: 900 }, ctx: { colorScheme: 'dark' }, hash: '#fast' });
+  await dk.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('home dark: the library button never showed the new books'));
   for (const [name, sel] of Object.entries({ greeting: '#hello', 'Change me': '#changeMe', 'question label': '#qLabel', 'Make my book': '#goBtn', 'My library': '#libLabel', 'new badge': '#newBadge', 'Tell a grown-up': '#tellHome span' })) {
     const c = await contrastOf(dk.page, sel); check(c !== null && c >= 4.5, `home dark: ${name} contrast ${c && c.toFixed(2)} < 4.5`);
   }
@@ -2793,8 +2812,8 @@ async function homeAndLibrary(browser) {
   }
   await shot(dk.page, 'library-dark.png', true);
   failures.push(...dk.errs); await dk.page.close();
-  const lt = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 1100, height: 900 }, hash: '#test' });
-  await lt.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => {});
+  const lt = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 1100, height: 900 }, hash: '#fast' });
+  await lt.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('home light: the library button never showed the new books'));
   for (const [name, sel] of Object.entries({ greeting: '#hello', 'Change me': '#changeMe', 'question label': '#qLabel', 'Make my book': '#goBtn', 'My library': '#libLabel', 'new badge': '#newBadge', 'Tell a grown-up': '#tellHome span' })) {
     const c = await contrastOf(lt.page, sel); check(c !== null && c >= 4.5, `home light: ${name} contrast ${c && c.toFixed(2)} < 4.5`);
   }
@@ -2803,16 +2822,17 @@ async function homeAndLibrary(browser) {
     const c = await contrastOf(lt.page, sel); check(c !== null && c >= 4.5, `library light: ${name} contrast ${c && c.toFixed(2)} < 4.5`);
   }
   failures.push(...lt.errs); await lt.page.close();
-  const ph = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 390, height: 844 }, hash: '#test' });
-  await ph.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => {});
+  const ph = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 390, height: 844 }, hash: '#test-peek' });
+  await ph.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('phone home: the library button never showed the new books'));
   const psw = () => ph.page.evaluate(() => document.documentElement.scrollWidth);
   check((await psw()) <= 390, `phone home: scrollWidth ${await psw()} > 390`);
   for (const c of await visibleControls(ph.page)) check(c.h >= 44 && c.w >= 44, `phone home: "${c.name}" is ${c.w}x${c.h}`);
-  await ph.page.waitForTimeout(2200);
+  await ph.page.waitForTimeout(800);
   check((await psw()) <= 390, `phone home (while the characters peek): scrollWidth ${await psw()} > 390`);
   await shot(ph.page, 'phone-home.png');
   await ph.page.locator('#q').focus(); await ph.page.waitForTimeout(400);
   check((await psw()) <= 390, `phone home (box focused): scrollWidth ${await psw()} > 390`);
+  check(await ph.page.evaluate(() => { const b = document.querySelector('#homeBox').getBoundingClientRect(), g = document.querySelector('.homestage').getBoundingClientRect(); return g.left <= b.left - 7 && g.right >= b.right + 7 && g.bottom >= b.bottom + 7 && getComputedStyle(document.querySelector('#homeBox')).boxShadow.includes('7px'); }), 'phone home: the glow round the focused box is cut off');
   await shot(ph.page, 'phone-home-focus.png');
   await openLib(ph.page);
   check((await psw()) <= 390, `phone library: scrollWidth ${await psw()} > 390`);
@@ -2827,7 +2847,7 @@ async function homeAndLibrary(browser) {
   failures.push(...ph.errs); await ph.page.close();
 
   // reduced motion: only a still Pip
-  const rm = await openPageWith(browser, { opts: { names }, hash: '#test', ctx: { reducedMotion: 'reduce' } });
+  const rm = await openPageWith(browser, { opts: { names }, hash: '#test-peek', ctx: { reducedMotion: 'reduce' } });
   await rm.page.waitForTimeout(1500);
   const rmi = await rm.page.evaluate(() => ({ kinds: [...document.querySelectorAll('#peekLayer [data-peeker]')].map((n) => n.dataset.peeker), running: document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#peekLayer')).length, log: window.__peek.log.length, vis: (() => { const n = document.querySelector('#peekLayer .pk-pip .slide'); return n ? new DOMMatrix(getComputedStyle(n).transform).m42 : null; })() }));
   check(JSON.stringify(rmi.kinds) === '["pip"]' && rmi.running === 0 && rmi.log === 0 && rmi.vis !== null && rmi.vis < 10, `reduced motion: not only a still Pip beside the box: ${JSON.stringify(rmi)}`);
@@ -2835,7 +2855,7 @@ async function homeAndLibrary(browser) {
   failures.push(...rm.errs); await rm.page.close();
 
   // the teacher's tablet: the same Home for trying it out, "Hello" with no name, age 7-9, a way back to the inbox
-  const tt = await openPageWith(browser, { opts: { tablet: 'teacher' }, hash: '#test' });
+  const tt = await openPageWith(browser, { opts: { tablet: 'teacher' }, hash: '#fast' });
   await tt.page.locator('#teacherBack').waitFor(); await tt.page.locator('#teacherBack').click(); await tt.page.locator('#q').waitFor();
   check(((await tt.page.locator('#helloPlain').textContent()) || '') === 'Hello' && (await tt.page.locator('[data-hold]').count()) === 0, 'teacher home: the greeting is not a plain "Hello"');
   check((await tt.page.locator('#toInbox').count()) === 1, 'teacher home: no way back to the inbox');
@@ -2848,7 +2868,7 @@ async function homeAndLibrary(browser) {
   failures.push(...tt.errs); await tt.page.close();
 
   // the age band follows the profile: a child aged 10-11
-  const old = await openPageWith(browser, { opts: { names, ages: { c_test: '10–11' } }, hash: '#test' });
+  const old = await openPageWith(browser, { opts: { names, ages: { c_test: '10–11' } }, hash: '#fast' });
   await old.page.locator('#q').fill('Why is the sea salty?'); await btn(old.page, 'Make my book').click();
   await old.page.locator('#waitH').waitFor();
   const op = await old.page.evaluate(() => window.__stub.log.prompts.slice());
@@ -2856,7 +2876,7 @@ async function homeAndLibrary(browser) {
   failures.push(...old.errs); await old.page.close();
 
   // the role becoming known keeps what the child typed, the focus and the status
-  const lo = await openPageWith(browser, { opts: { names, childrenGetDelay: 1200 }, hash: '#test', waitFor: '#q' });
+  const lo = await openPageWith(browser, { opts: { names, childrenGetDelay: 1200 }, hash: '#fast', waitFor: '#q' });
   await lo.page.locator('#q').focus(); await lo.page.keyboard.type('Why do owls');
   await btn(lo.page, 'Make my book').click().catch(() => {});
   await lo.page.waitForFunction(() => /Type or say|still|moment|Please/i.test(document.querySelector('#askStatus')?.textContent || ''), null, { timeout: 500 }).catch(() => {});
@@ -2880,12 +2900,65 @@ async function homeAndLibrary(browser) {
   failures.push(...lp.errs); await lp.page.close();
 }
 
+
+// the characters that peek from the sides come out from behind the box with no straight cut-off line, or peek over the top where there is no room; the box in focus keeps only Pip after a turn of the tablet
+async function peekEdges(browser) {
+  for (const [w, h, mode] of [[1280, 800, 'sides'], [1180, 820, 'sides'], [1100, 800, 'top'], [1024, 768, 'top'], [820, 1100, 'top']]) {
+    const { page, errs } = await openPageWith(browser, { opts: { names: { c_test: 'Zoë-Test' } }, hash: '#test-peek', viewport: { width: w, height: h }, ctx: { deviceScaleFactor: 2 } });
+    await page.locator('#peekLayer').waitFor();
+    check((await page.locator('#peekLayer').getAttribute('data-mode')) === mode, `peek edges (${w}): mode is ${await page.locator('#peekLayer').getAttribute('data-mode')}, not ${mode}`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= w, `peek edges (${w}): sideways scroll`);
+    for (const kind of ['fox', 'squirrel', 'robot', 'hedgehog']) {
+      await page.evaluate((k) => window.__peek.freeze(k, 0.5), kind);
+      await page.waitForTimeout(80);
+      const r = await page.evaluate((k) => { const n = document.querySelector(`#peekLayer [data-peeker="${k}"]`), c = n.parentElement.getBoundingClientRect(), l = document.querySelector('#peekLayer').getBoundingClientRect(); return { clip: n.parentElement.className, cp: getComputedStyle(n.parentElement).clipPath !== 'none', left: Math.round(c.left), right: Math.round(c.right), vw: innerWidth }; }, kind);
+      if (mode === 'sides') check(/clip[LR]/.test(r.clip) && r.cp, `peek edges (${w}): ${kind} is not in a shaped side clip (${JSON.stringify(r)})`);
+      else check(/clipT/.test(r.clip), `peek edges (${w}): ${kind} does not peek over the top edge (${r.clip})`);
+      if (['fox', 'squirrel'].includes(kind)) await page.screenshot({ path: path.join(outDir, `edge-${w}-${kind}.png`), clip: { x: 0, y: 120, width: w, height: Math.min(520, h - 120) } });
+      if (mode === 'sides' && ['fox', 'squirrel', 'robot', 'hedgehog'].includes(kind)) { const bx = await page.evaluate(() => { const r = document.querySelector('#homeBox').getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top }; }); const left = ['fox', 'squirrel'].includes(kind); await page.screenshot({ path: path.join(outDir, `edge-zoom-${w}-${kind}.png`), clip: { x: Math.max(0, left ? bx.l - 250 : bx.r - 70), y: Math.max(0, bx.t - 170), width: 320, height: 300 } }); }
+    }
+    if (w === 820) { // turn the tablet while the child types: only Pip stays in
+      await page.locator('#q').focus(); await page.waitForTimeout(150);
+      await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(500);
+      const f = await page.evaluate(() => ({ mode: document.querySelector('#peekLayer').dataset.mode, pip: !!document.querySelector('.pk-pip.pk-focus'), others: [...document.querySelectorAll('#peekLayer .pk:not(.pk-pip)')].every((n) => n.classList.contains('pk-gone')), n: window.__peek.log.length, q: document.activeElement.id }));
+      check(f.mode === 'sides' && f.pip && f.others && f.q === 'q', `peek edges: after turning the tablet with the box focused: ${JSON.stringify(f)}`);
+      await page.waitForTimeout(700);
+      check((await page.evaluate(() => window.__peek.log.length)) === f.n, 'peek edges: the characters took turns over a box being typed in after the tablet was turned');
+    }
+    failures.push(...errs); await page.close();
+  }
+}
+
+const ALL_PARTS = [tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
+// Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
+const PART_SECONDS = { tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, removeMine: 1, dictationStops: 1 };
+async function runInWorkers(names, jobs) {
+  const { spawn } = require('child_process');
+  const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
+  for (const n of [...names].sort((a, b) => (PART_SECONDS[b] || 5) - (PART_SECONDS[a] || 5))) { const g = groups.reduce((m, x) => (x.secs < m.secs ? x : m)); g.names.push(n); g.secs += PART_SECONDS[n] || 5; }
+  const outs = await Promise.all(groups.filter((g) => g.names.length).map((g) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [__filename, ...process.argv.slice(2)], { env: { ...process.env, SMOKE_CHILD: '1', SMOKE_ONLY: g.names.join(',') } });
+    let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+    c.on('close', (code) => resolve({ names: g.names, out, code }));
+  })));
+  const bad = [];
+  for (const o of outs) {
+    const lines = o.out.split('\n'), at = lines.lastIndexOf('FAIL');
+    if (o.out.trim().split('\n').pop() !== 'PASS' || o.code !== 0) bad.push(...(at >= 0 ? lines.slice(at + 1).filter(Boolean) : [`a worker running ${o.names.join(', ')} ended without PASS: ${lines.slice(-5).join(' | ')}`]));
+    const body = lines.filter((l, i) => !/^Screenshots: /.test(l) && l !== 'PASS' && !(at >= 0 && i >= at)).join('\n').trim();
+    if (body) console.log(body);
+  }
+  console.log(`Screenshots: ${outDir}`);
+  if (!bad.length) { console.log('PASS'); process.exitCode = 0; } else { console.log('FAIL'); for (const f of bad) console.log(f); process.exitCode = 1; }
+}
 (async () => {
   let browser;
+  if (!process.env.SMOKE_ONLY && !process.env.SMOKE_CHILD && Number(process.env.SMOKE_JOBS || 3) > 1) { await runInWorkers(ALL_PARTS.map((f) => f.name), Number(process.env.SMOKE_JOBS || 3)); return; }
   try {
     browser = await chromium.launch();
     const only = process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(',') : null; /* for working on one part: SMOKE_ONLY=riskFlow,inboxFlow */
-    for (const fn of [tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary]) if (!only || only.includes(fn.name)) await fn(browser);
+    for (const fn of ALL_PARTS) if (!only || only.includes(fn.name)) { const t0 = Date.now(); await fn(browser); if (process.env.SMOKE_TIMES) console.log(`time ${fn.name} ${Math.round((Date.now() - t0) / 1000)}s`); }
   } catch (e) {
     failures.push(`error: ${e && e.message ? e.message : e}`);
   } finally {
