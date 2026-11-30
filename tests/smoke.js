@@ -1241,7 +1241,7 @@ async function scrubFlow(browser) {
   for (const w of ['07700', '900123', 'zed@example.com', 'M1 4AB']) { check(!lg.p.concat(lg.c).some((x) => x.includes(w)), `scrub: "${w}" reached the AI`); }
   check(lg.p.length === 1 && /\[phone\]/.test(lg.p[0]) && /\[email\]/.test(lg.p[0]) && /\[postcode\]/.test(lg.p[0]), 'scrub: the book prompt does not hold the placeholders');
   check(((await page.locator('#safetyNote').count()) === 0), 'scrub: a note about running without AI was shown although the AI answered');
-  await page.waitForSelector('#page');
+  await page.locator('#approve').click(); await page.waitForSelector('#page');
   await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12);
   await btn(page, 'Tell Pip what you found out').click();
   await page.locator('#think').fill('I will tell nan on 07700 900123 or zed@example.com');
@@ -1397,6 +1397,8 @@ async function inboxFlow(browser) {
   check(gp2.length === 2 && /GENTLE VERSION/.test(gp2[1]) && /aged 4–6/.test(gp2[1]), `inbox: "Write a different version" lost the child's age band: ${(gp2[1] || '').slice(0, 90)}`);
   check(((await p2.locator('#panel .lead').first().textContent()) || '').includes('Ages 4–6'), 'inbox: the gentle book was not made for ages 4-6');
   check((await p2.locator('#approve').textContent()) === 'Approve and release to the child’s shelf', 'inbox: the check screen does not offer to release');
+  await p2.locator('#factList li[data-verdict]').first().waitFor({ timeout: 6000 }).catch(() => failures.push('inbox: the gentle book has no fact check'));
+  check((await p2.locator('#factList li[data-verdict]').count()) === 5 && (await p2.locator('#approveBtn, #notThis').count()) === 0, 'inbox: the gentle book check screen has no fact check, or offers "Approve"/"Not this one" for a book that is not a child\'s new book');
   check(!Object.keys(await stubStore(p2)).some((k) => k.startsWith('shelves/u_teacher/books/book-')), 'inbox: the gentle book was saved on the teacher\'s own shelf before release');
   await p2.locator('#approve').click();
   await p2.waitForSelector('#teacherStatus:has-text("Released")');
@@ -2943,7 +2945,7 @@ async function homeAndLibrary(browser) {
   check((await lp.page.evaluate(() => Object.keys(window.__stub.store).filter((k) => k.startsWith('shelves/')).length)) === 0, 'loading: a book was saved before the role was known');
   await lp.page.waitForFunction(() => window.__stub.store['shelves/c_test/books/sample-fox-camera'] && window.__stub.store['shelves/c_test/books/sample-fox-camera'].lastPage === 3, null, { timeout: 12000 }).catch(() => failures.push('loading: the sample-book progress made while the role was loading was not saved once it settled'));
   const sv = await lp.page.evaluate(() => window.__stub.store['shelves/c_test/books/sample-fox-camera'] || null);
-  check(sv && sv.approved === true && sv.lastPage === 3, `loading: the saved record is ${JSON.stringify(sv)}`);
+  check(sv && sv.sample === true && sv.lastPage === 3, `loading: the saved record is ${JSON.stringify(sv)}`);
   failures.push(...lp.errs); await lp.page.close();
 }
 

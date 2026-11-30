@@ -4351,6 +4351,7 @@ function pupilLabel(cid, names, at) {
 let bannerRun = 0;
 async function renderBanners() {
   const box = $("#banners"); if (!box) return;
+  if (Teacher.is && Store.role === "teacher" && !School.tried) { box.replaceChildren(); return; } /* the children's names have not been read yet: no banner says "Name not available" for a child who is in the records. It is drawn when they arrive (the Store listener). */
   const my = ++bannerRun, pend = Teacher.is ? pendRead() : [];
   let names = {};
   names = Teacher.nameMap();
@@ -4645,7 +4646,7 @@ function maskNames(text) { /* a child's first name never goes to the AI */
   let out = String(text ?? "");
   for (const c of School.children.values()) {
     const n = String(c.name || "").trim(); if (n.length < 2) continue;
-    out = out.replace(new RegExp("(?<![\\p{L}\\p{N}_])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}_])", "giu"), "[HERO]");
+    out = out.replace(new RegExp("(^|[^\\p{L}\\p{N}_])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}_])", "giu"), "$1[HERO]"); /* no look-behind: it breaks Safari before 16.4 */
   }
   return out;
 }
@@ -5429,10 +5430,9 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
 
 $("#teacherBtn").addEventListener("click", () => renderTeacher());
 async function teacherInit() {
-  const mine = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
-  if (mine && Store.schoolP) { let t; await Promise.race([Store.schoolP.catch(() => {}), new Promise((r) => { t = setTimeout(r, HASHFAST() ? 2500 : 10000); })]); clearTimeout(t); } /* the children's names are read before any banner or row is drawn (a slow read shows the page after a short wait, and the names fill in when they arrive) */
-  Teacher.is = mine;
+  Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
   if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }
+  if (Store.schoolP) { let t; await Promise.race([Store.schoolP.catch(() => {}), new Promise((r) => { t = setTimeout(r, HASHFAST() ? 2500 : 10000); })]); clearTimeout(t); } /* the children's names are read before the inbox or a banner is drawn (a slow read shows the page after a short wait, and the names fill in when they arrive) */
   if (state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
   await Teacher.refresh();
   clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
