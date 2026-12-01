@@ -4615,6 +4615,11 @@ async function followUpFixes(browser) {
     check(L.cls.length === 2 && inQuotes(L.cls[1]) === 'Why is a my friend red and a my friend sweet?' && noNames(L.cls) && noNames(L.books), `mask: a name that is an ordinary word was sent as "${inQuotes(L.cls[1] || '')}"`);
     const st = await stubStore(C.page), items = Object.entries(st).filter(([k, v]) => k.startsWith('reviews/c_amira/items/') && v.kind !== 'question').map(([, v]) => v.question);
     check(items.includes("Why does Maya's rabbit hop faster than Zoë's rabbit?") && items.includes('Why is a rose red and a ROSE sweet?'), `mask: the teacher's books to check do not hold the words as typed: ${JSON.stringify(items)}`);
+    // a name typed without its accent, or with a curly apostrophe, is still masked
+    await C.page.locator('#waitBack').click(); await C.page.locator('#q').waitFor();
+    await ask(C.page, 'Why does Zoe like rabbits and why does MAYA too?'); await C.page.locator('#waitH').waitFor({ timeout: 8000 });
+    L = await C.page.evaluate(() => ({ cls: window.__stub.log.classify.map((c) => c.prompt), books: window.__stub.log.prompts.slice() }));
+    check(inQuotes(L.cls[L.cls.length - 1]) === 'Why does [HERO] like rabbits and why does my friend too?' && !/zo[eë]\b/i.test(L.cls.join(' ') + L.books.join(' ')), `mask: an unaccented name was sent as "${inQuotes(L.cls[L.cls.length - 1] || '')}"`);
     await C.page.evaluate(() => window.__stub.log.classify.splice(0));
     await C.page.locator('#waitBack').click(); await C.page.locator('#q').waitFor();
     await ask(C.page, "Why did Maya's grandma die?");

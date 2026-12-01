@@ -4717,13 +4717,14 @@ const FACT_FAILED = "The fact check didn't work this time. Please check the fact
 const ASK_NONE = "Your assistant isn't available here; please check the facts yourself.";
 const oneLine = (t, n = 600) => cutWords(String(t ?? "").replace(/"{3,}/g, "'").replace(/\s+/g, " ").trim(), n); /* one line, no run of quote marks that could end the prompt's quoted block */
 function maskNames(text, heroCid = School.child()?.cid || null) { /* a child's first name never goes to the AI. Only the hero's name (this tablet's child, or the child a teacher is checking a book for) becomes [HERO]: every other child in the school's records becomes "my friend", so "Why is Ben sad?" on Zoë's tablet is not read as a question about Zoë. A name that is an ordinary word (Rose, Hope) is still masked: privacy wins. */
+  const fold = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’ʼ]/g, "'").normalize("NFC"); /* accents and curly apostrophes don't hide a name: "Zoe" and "D’Arcy" match "Zoë" and "D'Arcy" */
   const mine = School.child(), all = [...School.children.values()]; if (mine && !School.children.has(mine.cid)) all.unshift(mine);
   const words = new Map(); /* a name in lower case -> what replaces it */
   for (const c of all) {
     const n = String(c.name || "").trim(); if (n.length < 2) continue;
-    const k = n.toLowerCase(); if (c.cid === heroCid) words.set(k, "[HERO]"); else if (!words.has(k)) words.set(k, "my friend");
+    const k = fold(n).toLowerCase(); if (c.cid === heroCid) words.set(k, "[HERO]"); else if (!words.has(k)) words.set(k, "my friend");
   }
-  const out = String(text ?? ""); if (!words.size) return out;
+  const out = fold(text); if (!words.size) return out;
   const alt = [...words.keys()].sort((x, y) => y.length - x.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
   return out.replace(new RegExp("(^|[^\\p{L}\\p{N}_])(" + alt + ")(?![\\p{L}\\p{N}_])", "giu"), (m, pre, name) => pre + (words.get(name.toLowerCase()) || "my friend")); /* one pass, so [HERO] is never read again as a name; no look-behind: it breaks Safari before 16.4 */
 }
