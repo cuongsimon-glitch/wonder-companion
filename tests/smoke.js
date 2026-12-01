@@ -5016,11 +5016,11 @@ async function reportData(browser) {
   await T.page.evaluate(() => { delete window.__opts.reportAnswer; window.__opts.reportBad = true; });
   const M4 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
   const d4 = (await stubStore(T.page))['reports/c_amira1'];
-  check(M4.ok === true && d4.ai === 'none' && d4.paragraph === '' && d4.activities.length === 0 && d4.places.length === 0 && d4.aiBooks.length === 4 && d4.v === 1, `report: a bad answer stored ${JSON.stringify(d4).slice(0, 250)}`);
+  check(M4.ok === true && d4.ai === 'none' && d4.paragraph === '' && d4.activities.length === 0 && d4.places.length === 0 && Array.isArray(d4.aiBooks) && d4.aiBooks.length === 0 && d4.v === 1, `report: a bad answer stored ${JSON.stringify(d4).slice(0, 250)}`);
   await T.page.evaluate(() => { delete window.__opts.reportBad; window.__opts.reportFail = true; });
   const M5 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
   const d5 = (await stubStore(T.page))['reports/c_amira1'];
-  check(M5.ok === true && M5.report.ai === 'none' && d5.ai === 'none' && d5.paragraph === '' && d5.activities.length === 0, `report: a refusal stored ${JSON.stringify(d5).slice(0, 250)}`);
+  check(M5.ok === true && M5.report.ai === 'none' && d5.ai === 'none' && d5.paragraph === '' && d5.activities.length === 0 && JSON.stringify(d5.aiBooks) === '[]', `report: a refusal stored ${JSON.stringify(d5).slice(0, 250)}`);
   await T.page.evaluate(() => { delete window.__opts.reportFail; });
   // a child with no books (nothing is stored), a shelf that cannot be read, and a write that fails
   const M6 = await T.page.evaluate(() => window.__report.makeReport('c_nell01'));
@@ -5040,6 +5040,10 @@ async function reportData(browser) {
   const B = await T.page.evaluate(async () => { const r = window.__report, data = await window.__keep.keepLoad('c_ben01'), list = r.reportBooks('c_ben01', data, new Date(2026, 8, 1)), p = r.reportPrompt(list, { age: '7–9', area: 'York' }, 'c_ben01'); const long = Array.from({ length: 40 }, (_, i) => ({ id: 'x' + i, book: { title: 'T'.repeat(300) + i, subject: 'space', lessons: [1, 2, 3].map((n) => ({ id: 'l' + n, title: 'L'.repeat(200), fact: 'f' })) }, question: 'Q'.repeat(400), at: i + 1, finished: true, reads: 3, gentle: false, topic: 'P'.repeat(100) })), lp = r.reportPrompt(long, { age: '7–9', area: 'York' }, 'c_ben01'); return { n: list.length, len: p.length, p, leak: window.__leak.hits(p), lenLong: lp.length, longHasB1: /\bb1\b/.test(lp) }; });
   check(B.n === 40 && /\bb30\b/.test(B.p) && !/\bb31\b/.test(B.p) && B.len < 12000 && B.leak.length === 0, `report: 40 books gave n ${B.n}, length ${B.len}, leak ${JSON.stringify(B.leak)}`);
   check(/Book 40"/.test(B.p) && /Book 11"/.test(B.p) && !/Book 10"/.test(B.p) && /\[HERO\] Book 40/.test(B.p) && !/Ben/.test(B.p), 'report: the prompt does not hold the 30 newest books, or Ben\'s own name is in it');
+  const MB = await T.page.evaluate(() => window.__report.makeReport('c_ben01'));
+  const dB = (await stubStore(T.page))['reports/c_ben01'] || {}, newest30 = Array.from({ length: 30 }, (_, i) => 'book-b' + String(i + 10).padStart(2, '0'));
+  check(MB.ok && dB.ai === 'ok' && Array.isArray(dB.aiBooks) && dB.aiBooks.length === 30 && JSON.stringify(dB.aiBooks) === JSON.stringify(newest30), `report: for 40 books aiBooks is ${JSON.stringify(dB.aiBooks)} (expected the 30 newest, ${newest30[0]} to ${newest30[29]})`);
+  await T.page.evaluate(() => window.__report.reportDelete('c_ben01'));
   check(B.lenLong < 12000 && B.longHasB1, `report: very long texts gave a prompt of ${B.lenLong} characters`);
   // no area: kinds of places, no town
   const NA = await T.page.evaluate(async () => { const r = window.__report, data = await window.__keep.keepLoad('c_amira1'), list = r.reportBooks('c_amira1', data, new Date(2026, 8, 1)); return [r.reportPrompt(list, { age: '7–9', area: '' }, 'c_amira1'), r.reportPrompt(list, { age: '7–9', area: 'Ben' }, 'c_amira1')]; });

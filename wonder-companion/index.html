@@ -5514,7 +5514,7 @@ async function makeReport(cid, { off } = {}) {
     try { const v = validReport(await withTimeout(sampleFn.json(prompt, { signal: ctl.signal, modelTier: "default", cache: false }), REPORT_WAIT), refs); if (v) { parts = v; ai = "ok"; } }
     catch { ctl.abort(); }
   }
-  const report = { v: 1, madeAt: Date.now(), start: isoOf(start), aiBooks: counted.map((b) => b.id), off: out, ...parts, ai, checkedAt: null, checkedBy: null };
+  const report = { v: 1, madeAt: Date.now(), start: isoOf(start), aiBooks: ai === "ok" ? used.map((e) => e.id) : [], off: out, ...parts, ai, checkedAt: null, checkedBy: null };
   if (!(await dbTry(() => dbCap.doc(reportPath(cid)).set(report)))) return { ok: false, why: "write" };
   return { ok: true, report };
 }
