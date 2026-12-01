@@ -3090,7 +3090,7 @@ const Store = {
     }
     if (this.src.get(rid) !== "account") return false; /* only call it delivered once the child's own account holds it */
     const ref = dbCap.doc(`reviews/${this.cid}/items/${rid}`);
-    if ((await this.approval(rid)) !== "yes") { await this.retract(rid); return false; } /* the teacher pressed Undo while the copy was being made (or the item cannot be read: nothing is delivered on a guess) */
+    { const appr = await this.approval(rid); if (appr !== "yes") { if (appr === "no") await this.retract(rid); return false; } } /* "no": the teacher pressed Undo while the copy was being made, so take it away. "unknown" (the item can't be read just now): don't mark it delivered and don't take anything away on a guess; the next refresh tries again */
     const ok = await dbTry(() => ref.update({ delivered: true, deliveredAt: Date.now(), book: null }));
     if (ok && (await this.approval(rid)) === "no") { /* Undo landed between that look and this write: put the item back as the teacher left it, and take the copy away again */
       await dbTry(() => ref.update({ delivered: false, deliveredAt: null, book: v.book }));
