@@ -99,16 +99,22 @@
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
 
+- 2026-12-01: **Access proved on the live page with a test record** (new chat from handoff #4, user's
+  permission). One record `probe/access-check-2026-12-01` written as the owner: the owner could read it;
+  at `as_level: "interact"` and `"view"` a get and a list found nothing; at `"interact"` an update of it and
+  a new write were both refused, and the record was unchanged afterwards; then it was deleted and the
+  collection is empty. So only the teacher's account (the page's owner) can read or write the records.
+  Also found: one old test book from 2026-11-27 ("why do i have to do chores?", made on version 5) in the
+  owner's own private `data/users/` area. Version 8 does not read that area.
+- 2026-12-01: The user confirmed that a child has no Delete button (the open question from 2026-11-29).
+
 ## Next
-1. Optional: prove the admin-only rule with a probe record (write one as the owner, see nothing at
-   `as_level: "interact"`, delete it); it needs the user's permission for the write.
-2. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
+1. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
    voice typing, real downloads of a keepsake copy and a report copy, real teacher sign-in, Show on a real
    tablet with the screen pinned, and the DSL trying "Try the safety check".
-3. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods,
-   confirmation from Anthropic that teacher-led use with children on claude.ai is allowed, and whether a
-   child should ever delete a book (currently not).
-4. Then write `docs/school-app-plan.md`: the school-run version on the Claude API (and, later, the
+2. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
+   confirmation from Anthropic that teacher-led use with children on claude.ai is allowed.
+3. Then write `docs/school-app-plan.md`: the school-run version on the Claude API (and, later, the
    collective of schools and grown-up paths much later in a child's journey).
 
 ## Suggested, not agreed

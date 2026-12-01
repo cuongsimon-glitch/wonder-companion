@@ -124,7 +124,8 @@ Each entry gives the date, the decision and the reason.
   teacher as a question to read (or "Topic name to read") with reason "cancelled"; the teacher's own
   try-out files nothing.
 - 2026-12-01: **A child cannot delete a book** (the per-book Delete is gone from the child's
-  library; the teacher's own try-out keeps it). Books go only after a keepsake copy ("Given to the
+  library; the teacher's own try-out keeps it). Confirmed by the user on 2026-12-01: "The child
+  shouldn't have a delete button." Books go only after a keepsake copy ("Given to the
   child") or by "Delete without a copy" behind the PIN. "Given to the child" refuses while an approved
   (or released gentle) book has not reached the child's shelf, because the copy is made from the
   shelf and cannot hold it; the teacher opens the child's tablet once and makes the copy again.
