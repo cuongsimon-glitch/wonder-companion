@@ -5575,7 +5575,7 @@ function validReport(raw, refs) {
   return paragraph || activities.length || places.length ? { paragraph, activities, places } : null;
 }
 /* Make a child's report and store it, replacing any earlier one. `off`: the books the teacher took out (not given: every gentle version starts out). One AI call; if it is refused, fails, is late or gives an answer that cannot be used, the report is still stored, with ai: "none" and no suggestions. */
-async function makeReport(cid, { off } = {}) {
+async function makeReport(cid, { off, keepOnFail = false } = {}) { /* keepOnFail: when the AI gives nothing usable nothing is written and the answer is { ok: false, why: "ai" } (Make again on a report that has the AI's parts) */
   if (!dbCap || !keepAllowed()) return { ok: false, why: "write" };
   if (!School.ok) await schoolBounded(); if (!School.ok) return { ok: false, why: "read" }; /* every child's name must be known, or another child's name would reach the AI unmasked (keepLoad below reads only this child's record) */
   let data, raw; try { data = await keepLoad(cid); const sn = await dbCap.doc("staff/settings").get(); raw = sn.exists ? sn.data() : null; } catch { return { ok: false, why: "read" }; }
@@ -5590,6 +5590,7 @@ async function makeReport(cid, { off } = {}) {
     try { const v = validReport(await withTimeout(sampleFn.json(prompt, { signal: ctl.signal, modelTier: "default", cache: false }), REPORT_WAIT), refs); if (v) { parts = v; ai = "ok"; } }
     catch { ctl.abort(); }
   }
+  if (keepOnFail && ai === "none" && counted.length) return { ok: false, why: "ai" };
   const report = { v: 1, madeAt: Date.now(), start: isoOf(start), aiBooks: ai === "ok" ? used.map((e) => e.id) : [], off: out, ...parts, ai, checkedAt: null, checkedBy: null };
   if (!(await dbTry(() => dbCap.doc(reportPath(cid)).set(report)))) return { ok: false, why: "write" };
   return { ok: true, report };
@@ -5862,7 +5863,7 @@ async function renderReport(cid) {
   para.addEventListener("change", () => { doc.paragraph = para.value; save(); });
   const dNote = () => { note.hidden = !doc.aiBooks.some((id) => doc.off.includes(id)); };
   const d3 = () => { para.value = ht(doc.paragraph); P[3].replaceChildren(...(doc.ai === "ok" ? [note, el("label", { class: "rlabel", for: "repPara", text: "Edit this paragraph" }), para] : [none(REP_NO_AI)])); dNote(); };
-  const takeOut = (kind, id, n) => { doc[kind] = doc[kind].filter((x) => x.id !== id); save(); (n === 4 ? d4 : d5)(); const h = $(`#rp${n}`); if (h) h.focus(); };
+  const takeOut = (kind, id, n) => { if (busy) return; doc[kind] = doc[kind].filter((x) => x.id !== id); save(); (n === 4 ? d4 : d5)(); const h = $(`#rp${n}`); if (h) h.focus(); };
   const outBtn = (kind, id, n, what) => el("button", { class: "btn small ghost", type: "button", "data-act": "report-takeout", "aria-label": `Take out: ${what}`, text: "Take out", onclick: () => takeOut(kind, id, n) });
   /* 4. things to try at home */
   const d4 = () => {
@@ -5885,10 +5886,10 @@ async function renderReport(cid) {
   const again = async () => {
     confirming = false; busy = true; drawActs(); say("Making the report again…");
     await chain;
-    const r = await makeReport(cid, { off: [...doc.off] });
+    const r = await makeReport(cid, { off: [...doc.off], keepOnFail: doc.ai === "ok" }); /* a report with the AI's parts is never swapped for an empty one */
     if (!live()) return;
     busy = false;
-    if (!r.ok) { drawActs(); say(repWhy(r.why)); return; }
+    if (!r.ok) { drawActs(); say(r.why === "ai" ? "The suggestions couldn't be made just now. Your report is unchanged. Try Make again later." : repWhy(r.why)); return; }
     doc = readReport(r.report) || doc; books = reportBooks(cid, Keep.data.get(cid) || data, from); build(); say("Made again. Read it, then press Looks good.");
   };
   const good = async () => {
@@ -5907,8 +5908,11 @@ async function renderReport(cid) {
       el("button", { class: "btn", type: "button", "data-act": "report-show", text: "Show", disabled: !checked || busy }),
       el("button", { class: "btn ghost", type: "button", "data-act": "report-save", text: "Save a copy", disabled: !checked || busy }),
       el("p", { class: "rhint", text: "Saves one file to email from your school's account or print." })].filter(Boolean));
+    for (const x of $$("[data-report-tick], [data-act=report-takeout]", $("#reportScreen") || document)) x.disabled = busy; /* while it is being made again nothing else can be changed */
+    para.disabled = busy;
   }
   const toggle = (id, on) => {
+    if (busy) return;
     if (on) doc.off = doc.off.filter((x) => x !== id); else if (!doc.off.includes(id)) doc.off = [...doc.off, id];
     if (!on) { doc.activities = doc.activities.filter((a) => a.book !== id); doc.places = doc.places.filter((p) => p.book !== id); }
     save(); drawParts(); drawActs();

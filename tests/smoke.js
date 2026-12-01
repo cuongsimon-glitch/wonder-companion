@@ -5265,6 +5265,27 @@ async function reportScreens(browser) {
   check(JSON.stringify(s5.off) === JSON.stringify(['book-p2']) && !/Volcano/.test(await T.page.evaluate(() => window.__stub.log.reports.at(-1).prompt)) && s5.ai === 'ok', `make again: off ${JSON.stringify(s5.off)}`);
   await T.page.locator('#repPara').waitFor();
   check(/REPORTPARA/.test(await T.page.locator('#repPara').inputValue()) && !(await text(T.page.locator('#reportScreen [data-part="3"]'))).includes('A book was taken out') && await btn(T.page, 'Show').isDisabled() && /Made: please read/.test(await text(T.page.locator('#reportScreen .rctop'))), `make again: the screen did not show the new report as needing a read (paragraph "${(await T.page.locator('#repPara').inputValue()).slice(0, 60)}", part 3 "${(await text(T.page.locator('#reportScreen [data-part="3"]'))).slice(0, 120)}", Show ${await btn(T.page, 'Show').isDisabled() ? 'off' : 'on'}, top "${await text(T.page.locator('#reportScreen .rctop'))}")`);
+  // Make again with the AI refusing: the good, edited, checked report stays as it was
+  await T.page.locator('[data-act="report-good"]').click();
+  await T.page.waitForFunction(() => typeof window.__stub.store['reports/c_amira1'].checkedAt === 'number', null, { timeout: 6000 });
+  await T.page.locator('#repPara').fill('zzkeep'); await T.page.locator('#repPara').blur();
+  await T.page.waitForFunction(() => window.__stub.store['reports/c_amira1'].paragraph === 'zzkeep', null, { timeout: 6000 });
+  const kept = JSON.stringify((await stubStore(T.page))['reports/c_amira1']), callsK = await T.page.evaluate(() => window.__stub.log.reports.length);
+  await T.page.evaluate(() => { window.__opts.reportFail = true; });
+  await T.page.locator('[data-act="report-again"]').click(); await T.page.locator('[data-act="report-again-yes"]').click();
+  await T.page.waitForFunction(() => /couldn.t be made just now/.test(document.querySelector('#repStatus')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('make again (refused): no message'));
+  await T.page.evaluate(() => { window.__opts.reportFail = false; });
+  check(((await T.page.locator('#repStatus').textContent()) || '').trim() === "The suggestions couldn't be made just now. Your report is unchanged. Try Make again later." && (await T.page.evaluate(() => window.__stub.log.reports.length)) === callsK + 1, 'make again (refused): the message is wrong, or the AI was not asked once');
+  check(JSON.stringify((await stubStore(T.page))['reports/c_amira1']) === kept && (await T.page.locator('#repPara').inputValue()) === 'zzkeep' && (await btn(T.page, 'Show').isEnabled()) && (await btn(T.page, 'Save a copy').isEnabled()) && (await T.page.locator('#repPara').isEnabled()), 'make again (refused): the report changed, or Show and Save a copy went off');
+  // while it is being made again nothing can be edited
+  await T.page.evaluate(() => { window.__opts.reportDelay = 1200; });
+  await T.page.locator('[data-act="report-again"]').click(); await T.page.locator('[data-act="report-again-yes"]').click();
+  await T.page.waitForFunction(() => /Making the report again/.test(document.querySelector('#repStatus')?.textContent || ''), null, { timeout: 4000 });
+  const lockd = await T.page.evaluate(() => ({ ticks: [...document.querySelectorAll('[data-report-tick]')].map((x) => x.disabled), outs: [...document.querySelectorAll('[data-act="report-takeout"]')].map((x) => x.disabled), para: document.querySelector('#repPara').disabled }));
+  check(lockd.ticks.length === 4 && lockd.ticks.every(Boolean) && lockd.outs.length > 0 && lockd.outs.every(Boolean) && lockd.para, `make again (waiting): ticks, Take out or the paragraph are not off: ${JSON.stringify(lockd)}`);
+  await T.page.waitForFunction(() => window.__stub.store['reports/c_amira1'].checkedAt === null, null, { timeout: 8000 }).catch(() => failures.push('make again (waiting): it did not finish'));
+  await T.page.waitForFunction(() => !document.querySelector('[data-report-tick]')?.disabled, null, { timeout: 4000 }).catch(() => failures.push('make again (waiting): the ticks stayed off'));
+  await T.page.evaluate(() => { window.__opts.reportDelay = 0; });
   // Back to reports
   await btn(T.page, 'Back to reports').click();
   await T.page.waitForSelector('#reports [data-report-row="c_amira1"][data-state="made"]', { timeout: 10000 }).catch(() => failures.push('back to reports: Amira\'s row is not "made"'));
