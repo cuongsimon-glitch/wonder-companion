@@ -462,6 +462,7 @@ function installStubs() {
   const cidOpt = ss('uid') || opts.uid || 'c_test';
   const me = opts.signedOut ? null : (tabletOpt === 'teacher' ? (ss('uid') || opts.uid || 'u_teacher') : 'u_teacher');
   const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0, facts: [], asks: [] };
+  if (opts.undoMs) window.__undoMs = opts.undoMs; // how long Undo is there under #fast
   window.__stub = { store, log, me, role, failGets: opts.failGets || [], hangGets: opts.hangGets || [] }; // hangGets: reads that never answer // failGets: paths whose reads fail (a path or a collection), changeable while the page is open
   window.__saw = { q: false }; // has a question box ever been drawn? (the page must not draw one on a tablet it knows nobody has set up)
   try { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.id === 'q' || n.querySelector('#q'))) window.__saw.q = true; }).observe(document, { childList: true, subtree: true }); } catch {}
@@ -500,6 +501,7 @@ function installStubs() {
       await new Promise((r) => setTimeout(r, opts.writeDelay ?? 80)); store[p] = JSON.parse(JSON.stringify(d)); persist(); log.concurrent--; remember(); await push(p, store[p]);
     },
     update: async (d) => { guardWrite(p); if (opts.failChildUpdate && /^children\//.test(p)) throw { code: 'unavailable', message: 'offline' }; // the avatar cannot be saved just now
+       if (opts.finalUpdateDelay && /^reviews\/[^/]+\/items\//.test(p) && d.delivered === true) await new Promise((r) => setTimeout(r, opts.finalUpdateDelay)); // the child's page marks a book delivered late (a teacher can press Undo before it lands)
        await pull(); if (!(p in store)) throw { code: 'invalid_argument', message: 'missing' }; log.updates.push({ path: p, data: JSON.parse(JSON.stringify(d)) }); await new Promise((r) => setTimeout(r, 20)); store[p] = { ...store[p], ...JSON.parse(JSON.stringify(d)) }; remember(); persist(); await push(p, store[p]); },
     delete: async () => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument' }; if (opts.failReviewDelete && p.startsWith('reviews/')) throw { code: 'unavailable', message: 'offline' }; log.deletes.push(p); delete store[p]; persist(); await push(p, undefined); },
     collection: (c) => colRef(p + '/' + c) });
@@ -3838,10 +3840,139 @@ async function teacherTablet(browser) {
   }
 }
 
-const ALL_PARTS = [teacherTablet, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+
+// t7 fix 1) Undo really takes an approved book back from a child's tablet (two tablets, one store)
+const sharedCtx = async (browser, shared) => { const cx = await browser.newContext({ viewport: { width: 1100, height: 900 } }); await cx.exposeFunction('__shareGet', () => shared); await cx.exposeFunction('__shareSet', (pth, json) => { if (json === null) delete shared[pth]; else shared[pth] = JSON.parse(json); }); await cx.exposeFunction('__shareMerge', (json) => { for (const [k, x] of Object.entries(JSON.parse(json))) if (!(k in shared)) shared[k] = x; }); return cx; };
+async function undoReally(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test' };
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const base = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
+  const zoeKey = Object.keys(base).find((k) => /^reviews\/c_zoe01\/items\/book-r/.test(k)), zoeId = zoeKey.split('/').pop(), shelfKey = `shelves/c_zoe01/books/${zoeId}`;
+  const shared = {}, cxT = await sharedCtx(browser, shared);
+  const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+  const T = await openPageWith(browser, { context: cxT, opts: { shared: true, names: NAMES, undoMs: 40000 }, seed: { store: base }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
+  await T.page.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click(); await T.page.locator('#approveBtn').click(); await T.page.locator('#undoBtn').waitFor({ timeout: 6000 });
+  // two child tablets open after the approval: both take the book
+  const cxC1 = await sharedCtx(browser, shared), cxC2 = await sharedCtx(browser, shared);
+  const C1 = await openPageWith(browser, { context: cxC1, opts: { shared: true, names: NAMES }, session: { uid: 'c_zoe01' } }); const c1At = Date.now();
+  const C2 = await openPageWith(browser, { context: cxC2, opts: { shared: true, names: NAMES }, session: { uid: 'c_zoe01' } });
+  check(await until(() => shared[zoeKey] && shared[zoeKey].delivered === true && shared[shelfKey] && shared[shelfKey].approved === true), 'undo: the child\'s tablet did not take the approved book');
+  await openLib(C1.page); await openLib(C2.page);
+  await C1.page.waitForSelector(`[data-book-id="${zoeId}"]`, { timeout: 6000 }).catch(() => failures.push('undo: the approved book is not in the first child tablet'));
+  await C2.page.locator(`[data-book-id="${zoeId}"] [data-act="open"]`).click(); await C2.page.waitForSelector('#page');
+  await C2.page.waitForTimeout(2600); // everything from opening the book has been written
+  // Undo on the teacher's tablet
+  await T.page.locator('#undoBtn').click();
+  await T.page.locator('#decision:has-text("Taken back")').waitFor({ timeout: 6000 }).catch(() => failures.push('undo: the teacher was not told it was taken back'));
+  check(shared[zoeKey].status === 'pending' && !shared[zoeKey].delivered && shared[zoeKey].book && shared[zoeKey].book.pages.length === 13 && !(shelfKey in shared), `undo: the item or the shelf is wrong straight after Undo: ${JSON.stringify(shared[zoeKey]).slice(0, 160)} / shelf ${shelfKey in shared}`);
+  // path A, in the reader: the child turns a page; nothing is written back, and the child is taken out of the book calmly
+  await C2.page.locator('#nextBtn').click();
+  await C2.page.locator('#libBody').waitFor({ timeout: 8000 }).catch(() => failures.push('undo: the child was not taken out of the book that was taken back'));
+  await C2.page.waitForTimeout(3000); // the page turn would have been written after 2 seconds
+  check(!(shelfKey in shared), 'undo (reader): the child\'s page turn wrote the book back onto the shelf');
+  check(shared[zoeKey].status === 'pending' && !shared[zoeKey].delivered, `undo (reader): the item is ${JSON.stringify({ s: shared[zoeKey].status, d: shared[zoeKey].delivered })}`);
+  check((await C2.page.locator(`[data-book-id="${zoeId}"]`).count()) === 0 && /Your teacher is looking at this book again/.test((await C2.page.locator('#libStatus').textContent()) || ''), 'undo (reader): the book is still in the library, or the child is not told why they left it');
+  check((await C2.page.locator('#page').count()) === 0 || !(await C2.page.locator('#reader').isVisible()), 'undo (reader): the reader is still open');
+  await shot(C2.page, 'teacher-tablet-undo-child.png');
+  // path A, in the library: the book is still in that tablet's memory; its next refresh takes it away
+  check((await C1.page.locator(`[data-book-id="${zoeId}"]`).count()) === 1, 'undo (library): the test did not keep the book in the first tablet\'s memory');
+  await C1.page.waitForTimeout(Math.max(0, 20700 - (Date.now() - c1At))); // the page reads the teacher's decisions at most every 20 seconds
+  await C1.page.locator('#libBack').click(); await C1.page.locator('#libBtn').click(); await C1.page.locator('#libBody').waitFor();
+  await C1.page.waitForFunction((id) => !document.querySelector(`[data-book-id="${id}"]`), zoeId, { timeout: 6000 }).catch(() => failures.push('undo (library): the book stayed in the library after the refresh'));
+  check(!(shelfKey in shared) && shared[zoeKey].status === 'pending' && !shared[zoeKey].delivered, 'undo (library): the store is wrong after the refresh');
+  check((await C1.page.locator('.book-card.review[data-review="pending"]').count()) === 1, 'undo (library): the book is not shown as "With your teacher" again');
+  failures.push(...C1.errs, ...C2.errs); await C1.page.close(); await C2.page.close(); await cxC1.close(); await cxC2.close();
+
+  // path B: the child's tablet has made the copy but not yet marked it delivered, when the teacher presses Undo
+  await T.page.locator('#approveBtn').click(); await T.page.locator('#undoBtn').waitFor({ timeout: 6000 });
+  const cxC3 = await sharedCtx(browser, shared);
+  const C3 = await openPageWith(browser, { context: cxC3, opts: { shared: true, names: NAMES, finalUpdateDelay: 3000 }, session: { uid: 'c_zoe01' } });
+  check(await until(() => shelfKey in shared && !shared[zoeKey].delivered, 6000), 'undo (late): the test did not catch the copy before the delivery mark');
+  await T.page.locator('#undoBtn').click();
+  await T.page.locator('#decision:has-text("Taken back")').waitFor({ timeout: 6000 }).catch(() => failures.push('undo (late): the teacher was not told it was taken back'));
+  await C3.page.waitForTimeout(5500); // the late mark lands, and the child's page puts things right
+  check(shared[zoeKey].status === 'pending' && !shared[zoeKey].delivered && shared[zoeKey].book && shared[zoeKey].book.pages.length === 13, `undo (late): the item is ${JSON.stringify(shared[zoeKey]).slice(0, 200)}`);
+  check(!(shelfKey in shared), 'undo (late): the copy stayed on the shelf');
+  await openLib(C3.page);
+  check((await C3.page.locator(`[data-book-id="${zoeId}"]`).count()) === 0, 'undo (late): the book is in the child\'s library');
+  // and when the teacher approves it again, it does reach the child
+  await T.page.locator('#approveBtn').click(); await T.page.locator('#undoBtn').waitFor({ timeout: 6000 });
+  const cxC4 = await sharedCtx(browser, shared);
+  const C4 = await openPageWith(browser, { context: cxC4, opts: { shared: true, names: NAMES }, session: { uid: 'c_zoe01' } });
+  check(await until(() => shared[zoeKey].delivered === true && shared[shelfKey] && shared[shelfKey].approved === true), 'undo: a book approved again did not reach the child');
+  failures.push(...T.errs, ...C3.errs, ...C4.errs); await T.page.close(); await C3.page.close(); await C4.page.close(); await cxT.close(); await cxC3.close(); await cxC4.close();
+}
+
+// t7 fix 2) the urgent banner and the kept-alert banners never wait for the school's records for ever; no banner says "Name not available" while they are still being read; UK dates
+async function bannersFirst(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test', c_ben01: 'Ben Test' };
+  const seed = { 'flags/c_ben01': { count: 1, open: 1, latestAt: 5, highest: 'risk' }, 'flags/c_ben01/items/fb1': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'My uncle hurts me', age: '7–9', createdAt: 5, status: 'new', source: 'local' } };
+  const local = { 'wonder-alerts-pending': JSON.stringify([{ tier: 'risk', category: 'abuse_or_hurt', createdAt: 5, uid: 'c_zoe01' }]) };
+  const init = () => { window.__bn = []; new MutationObserver(() => { const b = document.querySelector('#banners'); if (b && b.textContent.trim()) window.__bn.push({ at: Math.round(performance.now()), text: b.textContent }); }).observe(document, { subtree: true, childList: true, characterData: true }); };
+  // the school's records never answer
+  const t = await openPageWith(browser, { opts: { names: NAMES, hangGets: ['children'] }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#urgentBanner', local, init });
+  const first = await t.page.evaluate(() => (window.__bn.find((b) => /urgent safety alert is waiting/.test(b.text)) || {}).at);
+  check(first != null && first < 2000, `banners: with the records hanging, the urgent banner came after ${first} ms (it has no name in it and must come at once)`);
+  check(await t.page.locator('#urgentBanner').isVisible() && await t.page.locator('#urgentOpen').isVisible(), 'banners: the urgent banner is not visible while the records hang');
+  await t.page.waitForSelector('[data-queued]', { timeout: 8000 }).catch(() => failures.push('banners: the kept alert\'s banner never showed while the records hang'));
+  const bq = await t.page.evaluate(() => ({ all: window.__bn.map((b) => b.text), q: document.querySelector('[data-queued]')?.textContent || '', at: (window.__bn.find((b) => /could not be sent from this tablet/.test(b.text)) || {}).at }));
+  check(/Pupil c_zoe0/.test(bq.q) && /Talk with the child now/.test(bq.q) && bq.at >= 2000, `banners: the kept alert's banner is "${bq.q}" at ${bq.at} ms (after the wait, with the pupil code)`);
+  check(!bq.all.some((x) => /Name not available/.test(x)), 'banners: a banner said "Name not available" while the records were still being read');
+  await t.page.waitForSelector('#inbox [data-flag-id]', { timeout: 10000 }).catch(() => failures.push('banners: the alerts never showed while the records hang'));
+  check(!/Name not available/.test((await t.page.locator('#inbox').textContent()) || '') && /Pupil c_ben0/.test((await t.page.locator('#inbox').textContent()) || ''), 'banners: an alert row says "Name not available" or has no pupil code while the records hang');
+  await shot(t.page, 'teacher-tablet-banners-hung.png');
+  failures.push(...t.errs); await t.page.close();
+  // the records answer late (not never): the name comes in
+  const s = await openPageWith(browser, { opts: { names: NAMES, childrenGetDelay: 1200 }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#urgentBanner', local, init });
+  await s.page.waitForFunction(() => /Pupil: Zoë-Test/.test(document.querySelector('[data-queued]')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('banners: the late records did not give the kept alert\'s banner a name'));
+  check(!(await s.page.evaluate(() => window.__bn.map((b) => b.text))).some((x) => /Name not available/.test(x)), 'banners: a late read showed "Name not available"');
+  failures.push(...s.errs); await s.page.close();
+  // UK dates and times, whatever the browser's language
+  const store = { ...seed, 'reviews/c_zoe01': { pending: 2, latestAt: Date.now() }, 'reviews/c_zoe01/items/book-rold': { title: 'Old', question: 'Why do owls hoot?', age: '7–9', createdAt: 5, status: 'pending', subject: 'other', book: null }, 'reviews/c_zoe01/items/qnow': { kind: 'question', question: 'Why is grass green?', age: '7–9', createdAt: Date.now(), status: 'pending', reason: 'ai_unavailable' } };
+  const u = await openPageWith(browser, { opts: { names: NAMES }, seed: { store }, session: { uid: 'u_teacher', tablet: 'teacher' }, ctx: { locale: 'en-US', timezoneId: 'UTC' }, local, waitFor: '#inbox [data-flag-id]' });
+  await u.page.waitForSelector('[data-queued]');
+  const alertText = (await u.page.locator('[data-flag-id="fb1"]').textContent()) || '', qText = (await u.page.locator('[data-queued]').textContent()) || '';
+  check(/1 Jan 1970, 00:00/.test(alertText) && /1 Jan 1970, 00:00/.test(qText), `dates: the alert shows "${alertText.slice(0, 90)}" and the banner "${qText.slice(0, 120)}" (expected 1 Jan 1970, 00:00)`);
+  await u.page.waitForSelector('#questionList [data-question-review]');
+  const qrow = (await u.page.locator('[data-question-review]').first().textContent()) || '';
+  check(!/\b(AM|PM)\b|Jan 1,/i.test((await u.page.locator('#panel').textContent()) || '') && !/\b(AM|PM)\b/.test(qrow), 'dates: US style or 12-hour times show on the inbox');
+  failures.push(...u.errs); await u.page.close();
+  const w = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: { ...seed, 'reviews/c_zoe01': { pending: 1, latestAt: Date.now() }, 'reviews/c_zoe01/items/book-rnow': { title: 'Now', question: 'Why is the sea salty?', age: '7–9', createdAt: Date.now(), status: 'pending', subject: 'other', book: null } } }, session: { uid: 'u_teacher', tablet: 'teacher' }, ctx: { locale: 'en-US', timezoneId: 'UTC' }, waitFor: '#bookList [data-book-review]' });
+  check(/^\d{2}:\d{2}$/.test(((await w.page.locator('[data-book-review] .rtime').first().textContent()) || '').trim()), `dates: a row from today shows "${await w.page.locator('[data-book-review] .rtime').first().textContent()}", not a 24-hour time`);
+  failures.push(...w.errs); await w.page.close();
+}
+
+// t7 fix 3) the check screen's decision bar never covers the book or the facts, at a tablet and a phone size, at the top, the middle and the bottom of the page
+async function checkLayout(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test' };
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const base = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
+  const zoeId = Object.keys(base).find((k) => /^reviews\/c_zoe01\/items\/book-r/.test(k)).split('/').pop();
+  for (const [label, vp] of [['1100', { width: 1100, height: 900 }], ['390', { width: 390, height: 844 }]]) {
+    const V = await openPageWith(browser, { opts: { names: NAMES, facts: FACT_PLAN }, seed: { store: base }, session: { uid: 'u_teacher', tablet: 'teacher' }, viewport: vp, waitFor: '#bookList [data-book-review]' });
+    await V.page.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click(); await V.page.locator('#factList li[data-verdict]').first().waitFor();
+    check(!['sticky', 'fixed'].includes(await V.page.locator('.tcdecide').evaluate((n) => getComputedStyle(n).position)), `check layout (${label}): the decision bar floats over the page`);
+    const sel = '#factList li, #tcBack, #tcNext, .tcdot, #assistQ, #assistGo, #fcAgain, #allDetails > summary, #tcText, .tcpic';
+    for (const [where, frac] of [['top', 0], ['middle', 0.5], ['bottom', 1]]) {
+      await V.page.evaluate((f) => window.scrollTo(0, f * (document.documentElement.scrollHeight - innerHeight)), frac);
+      const hit = await V.page.evaluate((q) => { const bar = document.querySelector('.tcdecide').getBoundingClientRect(); return [...document.querySelectorAll(q)].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > bar.top && r.top < bar.bottom && r.right > bar.left && r.left < bar.right && bar.bottom > 0 && bar.top < innerHeight; }).map((n) => n.id || n.className || n.tagName); }, sel);
+      check(hit.length === 0, `check layout (${label}, ${where}): the decision bar covers ${hit.slice(0, 4).join(', ')}`);
+      await V.page.screenshot({ path: path.join(outDir, `teacher-tablet-check-view-${label}-${where}.png`) });
+    }
+    // the last thing on the page can be reached, and Approve is in the viewport at the bottom
+    await V.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const ab = await V.page.locator('#approveBtn').boundingBox();
+    check(ab && ab.y >= 0 && ab.y + ab.height <= vp.height, `check layout (${label}): Approve is not in view at the bottom of the page`);
+    failures.push(...V.errs); await V.page.close();
+  }
+}
+
+const ALL_PARTS = [teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { teacherTablet: 90, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, removeMine: 1, dictationStops: 1 };
+const PART_SECONDS = { teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, removeMine: 1, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
@@ -3861,15 +3992,16 @@ async function runInWorkers(names, jobs) {
   console.log(`Screenshots: ${outDir}`);
   if (!bad.length) { console.log('PASS'); process.exitCode = 0; } else { console.log('FAIL'); for (const f of bad) console.log(f); process.exitCode = 1; }
 }
+let currentPart = ''; // the part that was running when an error stopped the run
 (async () => {
   let browser;
   if (!process.env.SMOKE_ONLY && !process.env.SMOKE_CHILD && Number(process.env.SMOKE_JOBS || 3) > 1) { await runInWorkers(ALL_PARTS.map((f) => f.name), Number(process.env.SMOKE_JOBS || 3)); return; }
   try {
     browser = await chromium.launch();
     const only = process.env.SMOKE_ONLY ? process.env.SMOKE_ONLY.split(',') : null; /* for working on one part: SMOKE_ONLY=riskFlow,inboxFlow */
-    for (const fn of ALL_PARTS) if (!only || only.includes(fn.name)) { const t0 = Date.now(); await fn(browser); if (process.env.SMOKE_TIMES) console.log(`time ${fn.name} ${Math.round((Date.now() - t0) / 1000)}s`); }
+    for (const fn of ALL_PARTS) if (!only || only.includes(fn.name)) { const t0 = Date.now(); currentPart = fn.name; await fn(browser); if (process.env.SMOKE_TIMES) console.log(`time ${fn.name} ${Math.round((Date.now() - t0) / 1000)}s`); }
   } catch (e) {
-    failures.push(`error: ${e && e.message ? e.message : e}`);
+    failures.push(`error${currentPart ? ` in ${currentPart}` : ''}: ${e && e.message ? e.message : e}`);
   } finally {
     if (browser) await browser.close();
   }

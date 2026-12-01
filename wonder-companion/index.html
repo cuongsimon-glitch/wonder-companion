@@ -705,7 +705,7 @@ svg.scene .amb { transform-box: fill-box; }
 .alldetails { border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; background: var(--paper); }
 .alldetails > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--teal-text); }
 .alldetails[open] { padding-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
-.tcdecide { position: sticky; bottom: 8px; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 8px 12px; border-radius: 20px; background: var(--card); box-shadow: 0 -6px 24px -14px rgba(20,30,60,.5), inset 0 0 0 1px var(--line); }
+.tcdecide { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 10px 14px; border-radius: 20px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 12px; } /* at the end of the page, after the book and the facts: it never floats over them */
 .tcdecide .btns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 18px; }
 .btn.huge { font-size: 1.6rem; padding: 10px 44px; min-height: 64px; display: inline-flex; align-items: center; gap: 12px; }
 .rejectbox { align-self: stretch; max-width: 460px; margin-left: auto; padding: 12px 14px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 2px var(--ink); display: flex; flex-direction: column; gap: 8px; }
@@ -2970,7 +2970,7 @@ function topicContext(cid, tid) {
 /* ---------- the bookshelf: the child's own shelf in teacher-only storage ---------- */
 const Store = {
   /* role: loading (not known yet), child (a set-up child's tablet), teacher (the teacher's tablet), unreachable (a child's tablet whose records could not be read: that says nothing about the child), unset (nobody has set this tablet up, the child is not in the school, or the viewer is not a teacher) */
-  touched: new Set(), role: "loading", uid: null, canEdit: null, gen: 0, retrying: false, retryTimer: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
+  touched: new Set(), retracted: new Set() /* books a teacher took back after approving: never written again */, role: "loading", uid: null, canEdit: null, gen: 0, retrying: false, retryTimer: null, loading: false, note: "", flags: new Map(), flagsAt: 0, flagBusy: false, reviews: new Map(), reviewsAt: 0, reviewBusy: false, ready: null, docs: new Map(), src: new Map(), lastWrite: new Map(), queued: new Map(), pending: new Map(), inflight: new Map(), lastAt: new Map(), timers: new Map(), force: new Set(),
   listeners: new Set(),
   /* the id that alerts, books to check and questions to read are filed under: the child's id on a child's tablet (the teacher's account id on the teacher's own tablet) */
   get cid() {
@@ -3072,6 +3072,8 @@ const Store = {
         const isQ = v.kind === "question"; /* a question to read has no book and nothing of the question is shown to the child */
         const r = { id: d.id, kind: isQ ? "question" : "book", asTopic: isQ && v.asTopic === true, status: String(v.status), title: isQ ? "" : strOf(v.title, "Your book", 120), question: isQ ? "" : scrub(strOf(v.question, "", 500)).text, subject: isQ ? "" : subjectOf(v.book), topicId: isQ ? "" : strOf(v.topicId, "", 60), delivered: !!v.delivered };
         if (isQ && (r.status === "read" || r.status === "closed")) continue;
+        if (!isQ && r.status !== "approved" && d.id !== DEMO.id && (this.docs.has(d.id) || this.retracted.has(d.id))) await this.retract(d.id); /* a teacher took the approval back (Undo): the book goes from this tablet, wherever it is */
+        if (!isQ && r.status === "approved" && this.retracted.has(d.id)) this.retracted.delete(d.id); /* approved again */
         if (!isQ && r.status === "approved" && !r.delivered && await this.deliverReview(d.id, v)) r.delivered = true;
         if (!r.delivered) next.set(d.id, r); /* a delivered book is on the shelf already */
       }
@@ -3083,11 +3085,32 @@ const Store = {
   async deliverReview(rid, v) {
     const book = validBook(v.book, v.age); if (!book) return false;
     if (!this.docs.has(rid)) {
-      this.put(rid, { book, question: scrub(strOf(v.question, "", 500)).text, createdAt: Number(v.createdAt) || Date.now(), lastPage: 0, reads: 0, mode: defaultMode(book), approved: true, finished: false }, { now: true });
+      this.put(rid, { book, question: scrub(strOf(v.question, "", 500)).text, createdAt: Number(v.createdAt) || Date.now(), lastPage: 0, reads: 0, mode: defaultMode(book), approved: true, finished: false, viaReview: true }, { now: true });
       await (this.inflight.get(rid) || Promise.resolve());
     }
     if (this.src.get(rid) !== "account") return false; /* only call it delivered once the child's own account holds it */
-    return dbTry(() => dbCap.doc(`reviews/${this.cid}/items/${rid}`).update({ delivered: true, deliveredAt: Date.now(), book: null }));
+    const ref = dbCap.doc(`reviews/${this.cid}/items/${rid}`);
+    if ((await this.approval(rid)) !== "yes") { await this.retract(rid); return false; } /* the teacher pressed Undo while the copy was being made (or the item cannot be read: nothing is delivered on a guess) */
+    const ok = await dbTry(() => ref.update({ delivered: true, deliveredAt: Date.now(), book: null }));
+    if (ok && (await this.approval(rid)) === "no") { /* Undo landed between that look and this write: put the item back as the teacher left it, and take the copy away again */
+      await dbTry(() => ref.update({ delivered: false, deliveredAt: null, book: v.book }));
+      await this.retract(rid); return false;
+    }
+    return ok;
+  },
+  /* is the teacher's approval of this book still there? "yes", "no" (the item says it is not approved, or is gone) or "unknown" (it could not be read) */
+  async approval(rid) { try { const sn = await dbCap.doc(`reviews/${this.cid}/items/${rid}`).get(); return sn.exists && (sn.data() || {}).status === "approved" ? "yes" : "no"; } catch { return "unknown"; } },
+  /* a book a teacher approved and then took back: gone from memory, from the shelf in the database and from the screen. fromWrite: called from inside that book's own write (which must not wait for itself). */
+  async retract(id, fromWrite = false) {
+    if (id === DEMO.id) return;
+    this.retracted.add(id);
+    clearTimeout(this.timers.get(id)); this.timers.delete(id); this.pending.delete(id); this.queued.delete(id); this.force.delete(id); this.touched.delete(id);
+    const had = this.docs.has(id); this.docs.delete(id); this.lastWrite.delete(id);
+    if (state.step === "read" && R.id === id) { R.id = null; R.book = null; renderLibrary(); const st = $("#libStatus"); if (st) st.textContent = "Your teacher is looking at this book again."; } /* calmly out of the reader */
+    else if (had) this.changed();
+    if (!fromWrite) { await (this.inflight.get(id) || Promise.resolve()); await (this.inflight.get(id + "\u0000now") || Promise.resolve()); } /* a write already on its way lands first, and then goes */
+    if (dbCap && this.cid && this.role === "child") await dbTry(() => this.col().doc(id).delete());
+    this.src.delete(id); this.docs.delete(id); this.pending.delete(id);
   },
   col() { return dbCap.collection(`shelves/${this.cid}/books`); },
   async loadShelf() {
@@ -3120,8 +3143,17 @@ const Store = {
   /* only a set-up child's tablet keeps books, and only in teacher-only storage. The sample on any other tablet is kept in memory for the visit and saved nowhere. */
   dest(id) { return this.role === "child" && dbCap && this.cid ? "account" : "none"; },
   async writeAccount(id, data) {
+    if (this.retracted.has(id)) return false;
+    const viaReview = !!data && (data.viaReview || /^book-r/.test(id)) && data.approved === true && !data.sample;
+    if (viaReview) { /* a book a teacher approved: it is written only while that approval stands (checked at the item, not guessed) */
+      let sn; try { sn = await dbCap.doc(`reviews/${this.cid}/items/${id}`).get(); } catch { return false; }
+      if (sn.exists && (sn.data() || {}).status !== "approved") { await this.retract(id, true); return false; }
+    }
     for (let i = 0; i < 2; i++) {
-      try { await this.col().doc(id).set(data); return true; }
+      try {
+        await this.col().doc(id).set(data);
+        if (viaReview && (await this.approval(id)) === "no" && (await dbCap.doc(`reviews/${this.cid}/items/${id}`).get().then((sn) => sn.exists, () => false))) { await this.retract(id, true); return false; } /* Undo came while this write was on its way: the copy that landed is taken away again */
+        return true; }
       catch (e) {
         const code = e?.code;
         if (["revoked", "not_granted", "capability_disabled", "capability_removed"].includes(code)) return false;
@@ -3134,6 +3166,7 @@ const Store = {
   get(id) { return this.docs.get(id) || null; },
   /* merge fields into a book's saved record and write it (at most one write at a time per document) */
   put(id, patch, { now = false } = {}) {
+    if (this.retracted.has(id)) return; /* a book a teacher took back is not written again */
     const cur = this.docs.get(id) || { createdAt: Date.now(), lastPage: 0, reads: 0 };
     const next = { ...cur, ...patch }; this.docs.set(id, next);
     if (this.role === "loading") this.touched.add(id); /* kept in memory only for now; written once the role is known */
@@ -3161,6 +3194,7 @@ const Store = {
         const data = JSON.parse(json); this.lastAt.set(id, Date.now());
         if (this.dest(id) === "account") {
           if (await this.writeAccount(id, data)) { this.lastWrite.set(id, json); this.src.set(id, "account"); continue; }
+          if (this.retracted.has(id)) continue; /* taken back: nothing to save, and no message about it */
           this.note = "Your book could not be saved just now. It will be saved again the next time you turn a page."; this.changed(); /* lastWrite is not updated, so the next change writes it again */
         }
       }
@@ -3173,6 +3207,7 @@ const Store = {
     const key = id + "\u0000now", prev = this.inflight.get(key) || Promise.resolve();
     const run = prev.then(() => this.writeAccount(id, JSON.parse(json))).then((ok) => {
       if (ok) { this.lastWrite.set(id, json); this.src.set(id, "account"); }
+      else if (this.retracted.has(id)) { /* taken back: not kept */ }
       else { if (!this.pending.has(id)) this.pending.set(id, json); this.note = "Your book could not be saved just now. It will be saved again the next time you turn a page."; this.changed(); } /* not lost: the next change writes it again */
     }).catch(() => {}).finally(() => { if (this.inflight.get(key) === run) this.inflight.delete(key); });
     this.inflight.set(key, run);
@@ -4339,27 +4374,37 @@ async function raiseWithAI(fid, q, age) {
 
 /* ---------- the teacher inbox (only for people who can edit) ---------- */
 const Teacher = { is: false, open: 0, books: [], urgent: false, showAll: false, rows: [], names: {}, dsl: { name: "", contact: "" }, alertsOk: null, timer: null };
-const fmtTime = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "unknown time");
+/* dates and times on the teacher's tablet are UK style whatever the browser's language: "1 Jan 1970, 00:00" and "09:12" */
+const fmtTime = (t) => (t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "unknown time");
 const CAT_WORD = { abuse_or_hurt: "Someone may be hurting the child", neglect_or_unsafe_home: "Neglect or an unsafe home", self_harm_or_suicide: "Self-harm or wanting to die", online_contact: "Online contact", death_grief: "Death and grief", illness: "Illness or injury", bodies_puberty: "Bodies and growing up", reproduction: "Where babies come from", war_violence: "War or violence", family_change: "Family change", religion_belief: "Religion or belief", identity: "Identity", unclear: "Unclear or feelings", none: "Other" };
 const SOURCE_WORD = { local: "Found by the local check", ai: "Found by the AI check", both: "Found by both checks", teacher: "Raised by a teacher" };
 /* a pupil is always named, or else pointed at: a short code from the id, and where to look */
 function pupilLabel(cid, names, at) {
   const nm = cid && names?.[cid]?.name;
   if (nm) return nm;
+  if (!School.tried) return `${cid ? "Pupil " + String(cid).slice(0, 6) + ". " : ""}The school’s records can’t be read just now, so the name is not shown.`; /* still reading them (or they never answer): not "Name not available" */
   return `${cid ? "Pupil " + String(cid).slice(0, 6) + ". " : ""}Name not available: check who used this tablet at ${fmtTime(at)}`;
 }
 let bannerRun = 0;
+let namesGiveUp = false; /* the school's records took longer than NAME_WAIT: banners show the pupil code instead of waiting */
+const NAME_WAIT = () => (HASHFAST() ? 2500 : 10000);
+/* the school's records, for the teacher's first screens: read (or joined if the first read is still going), but for NAME_WAIT at most. A read that never answers must not hold back an alert. */
+async function schoolBounded() {
+  let t; const p = !School.tried && Store.schoolP ? Store.schoolP : School.load();
+  await Promise.race([p.catch(() => {}), new Promise((r) => { t = setTimeout(r, NAME_WAIT()); })]); clearTimeout(t);
+}
 async function renderBanners() {
   const box = $("#banners"); if (!box) return;
-  if (Teacher.is && Store.role === "teacher" && !School.tried) { box.replaceChildren(); return; } /* the children's names have not been read yet: no banner says "Name not available" for a child who is in the records. It is drawn when they arrive (the Store listener). */
-  const my = ++bannerRun, pend = Teacher.is ? pendRead() : [];
+  /* The urgent banner has no name in it, so it is drawn at once, whatever the school's records are doing. A banner about an alert kept on this tablet names the child, so it waits for the records for a short time only (NAME_WAIT), and then shows the short pupil code. While the records are still being read it never says "Name not available": it is drawn again with the name when they arrive (the Store listener). */
+  const waiting = Teacher.is && Store.role === "teacher" && !School.tried && !namesGiveUp;
+  const my = ++bannerRun, pend = Teacher.is && !waiting ? pendRead() : [];
   let names = {};
   names = Teacher.nameMap();
   if (my !== bannerRun) return;
   const kids = [];
   if (Teacher.is) {
     if (Teacher.urgent) kids.push(el("div", { class: "banner urgent", id: "urgentBanner", role: "alert" }, el("b", { text: "An urgent safety alert is waiting." }), el("button", { class: "btn small", type: "button", id: "urgentOpen", text: "Open the teacher inbox", onclick: () => renderTeacher() })));
-    for (const p of pend) kids.push(el("div", { class: "banner urgent", "data-queued": "1", role: "alert" }, el("span", { text: `A safety alert could not be sent from this tablet at ${fmtTime(p.createdAt)}. Talk with the child now. ${p.uid && names[p.uid]?.name ? "Pupil: " + names[p.uid].name + "." : (p.uid ? "Pupil " + p.uid.slice(0, 6) + ". " : "") + "Name not available: check who used this tablet at " + fmtTime(p.createdAt) + "."}` }),
+    for (const p of pend) kids.push(el("div", { class: "banner urgent", "data-queued": "1", role: "alert" }, el("span", { text: `A safety alert could not be sent from this tablet at ${fmtTime(p.createdAt)}. Talk with the child now. ${p.uid && names[p.uid]?.name ? "Pupil: " + names[p.uid].name + "." : (p.uid ? "Pupil " + p.uid.slice(0, 6) + ". " : "") + (School.tried ? "Name not available: check who used this tablet at " + fmtTime(p.createdAt) + "." : "The school’s records can’t be read just now, so the name is not shown.")}` }),
       el("button", { class: "btn small", type: "button", "data-act": "seen-queued", text: "I have seen this", onclick: () => { unqueueAlert(p); renderBanners(); } })));
   }
   box.replaceChildren(...kids);
@@ -4444,7 +4489,7 @@ Teacher.load = async function () {
   this.dsl = { name: "", contact: "" };
   if (!dbCap) { this.rows = []; return false; }
   let rows;
-  await School.load(); /* the children's names; it never fails, it keeps what it had */
+  await schoolBounded(); /* the children's names; it never fails, it keeps what it had, and it never holds the alerts back for ever */
   try {
     rows = await this.readAll(this.showAll);
     const st = await dbCap.doc("staff/settings").get();
@@ -4604,7 +4649,7 @@ function heldRow(r, onDone) {
     el("div", { class: "fq" }, el("b", { text: "The child asked: " }), el("span", { text: strOf(r.question, "(the question was not kept)", 500) })),
     raiseBoxFor(r, onDone, { again: true }));
 }
-const shortTime = (t) => { if (!t) return "unknown time"; const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); };
+const shortTime = (t) => { if (!t) return "unknown time"; const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }) : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }); };
 const FACT_ICON = {
   right: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7"/></svg>',
   check: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 21.500 20h-19z"/><path d="M12 10v4.500M12 17.300v.1"/></svg>',
@@ -4728,7 +4773,7 @@ The teacher's question: """${oneLine(q, 500)}"""`;
 }
 
 /* ---------- the teacher's decision on a book, and Undo ---------- */
-const UNDO_MS = HASHFAST() ? 4000 : 10000; /* how long Undo is there */
+const UNDO_MS = HASHFAST() ? (Number(window.__undoMs) || 6000) : 10000; /* (the smoke test can lengthen it under #fast) */ /* how long Undo is there */
 const REJECT_REASONS = [{ id: "wrong", name: "A fact is wrong" }, { id: "child", name: "Not right for this child" }, { id: "other", name: "Something else" }];
 const FACT_RUNS = new Map(); /* a fact check already running for a book: opening the book again joins it */
 /* Undo really takes the decision back: the book is pending again. If the child's page already copied an approved book onto the shelf, the copy goes and the book goes back on the item. */
@@ -4739,7 +4784,11 @@ async function undoDecision(d) {
   const patch = { status: "pending", approvedAt: null, sentBackAt: null };
   if (cur.delivered) { patch.delivered = false; patch.deliveredAt = null; patch.book = r.book; }
   if (!(await dbTry(() => ref.update(patch)))) return { ok: false };
-  if (cur.delivered) await dbTry(() => dbCap.doc(`shelves/${r.cid}/books/${r.id}`).delete());
+  if (d.status === "approved") { /* the copy goes from the child's shelf (whether or not the child's page has marked it delivered yet), and a delivery that was half way through is put right */
+    const shelf = () => dbTry(() => dbCap.doc(`shelves/${r.cid}/books/${r.id}`).delete());
+    await shelf();
+    try { const again = await ref.get(); if (again.exists && (again.data() || {}).delivered) { await dbTry(() => ref.update({ status: "pending", approvedAt: null, delivered: false, deliveredAt: null, book: r.book })); await shelf(); } } catch {}
+  }
   await noteWrite(r.cid, r.id, { teacherNote: "", handledAt: null, handledBy: null, status: "pending", undoneAt: Date.now() });
   await summariseReviews(r.cid);
   return { ok: true };
@@ -4909,9 +4958,8 @@ function renderTeacherCheck(spec) {
     el("div", { class: "tchead" },
       el("button", { class: "btn small ghost", type: "button", id: review ? "checkBack" : "backInbox", onclick: leave }, icon("back"), el("span", { text: review ? "Back to the inbox" : "Back to the teacher inbox" })),
       el("h2", { id: "checkTitle", text: review ? `${who} asked: ${question}` : `A gentle book for ${who}` })),
-    el("div", { class: "rchips" }, el("span", { class: "rchip", text: subj }), topic ? el("span", { class: "rchip", text: `Topic: ${topic}` }) : null, el("span", { class: "rchip", text: `Ages ${(book || stored || {}).age_band || (review ? r.age : "") || "unknown"}` })),
+    el("div", { class: "rchips" }, el("span", { class: "rchip", text: subj }), topic ? el("span", { class: "rchip", text: `Topic: ${topic}` }) : null),
     meta ? el("p", { class: "lead", text: meta }) : null,
-    el("p", { class: "label", id: "checkMeta", text: [`Subject: ${subj}`, topic ? `Topic: ${topic}` : ""].filter(Boolean).join(" · ") }),
     review ? null : el("p", { class: "label", id: "gentleNote", text: "This is a gentle version for a child who has talked with a teacher. When you release it, it goes onto that child's bookshelf." }),
     flagParts ? flagParts[0] : null, flagParts ? flagParts[1] : null,
     book ? el("div", { class: "tcgrid" }, view, facts) : el("p", { class: "warn", text: "This book could not be read. Send it back so the child can ask again." }),
@@ -5432,7 +5480,7 @@ $("#teacherBtn").addEventListener("click", () => renderTeacher());
 async function teacherInit() {
   Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
   if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }
-  if (Store.schoolP) { let t; await Promise.race([Store.schoolP.catch(() => {}), new Promise((r) => { t = setTimeout(r, HASHFAST() ? 2500 : 10000); })]); clearTimeout(t); } /* the children's names are read before the inbox or a banner is drawn (a slow read shows the page after a short wait, and the names fill in when they arrive) */
+  namesGiveUp = false; if (!School.tried) setTimeout(() => { if (!School.tried) { namesGiveUp = true; renderBanners(); } }, NAME_WAIT() + 50); /* banners about a kept alert wait this long for the children's names, then show the pupil code */
   if (state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
   await Teacher.refresh();
   clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
