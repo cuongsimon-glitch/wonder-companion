@@ -4568,6 +4568,13 @@ async function schoolYear(browser) {
   check(JSON.stringify(e1.schoolYear) === JSON.stringify({ start: '2025-09-01', end: '2026-08-31' }) && e1.lastSweep === 2025, `school year: old settings pinned ${JSON.stringify(e1.schoolYear)}`);
   check(await dueK('2026-09-01T08:00', e1), 'school year: the pinned old year is not due the day after its end');
   failures.push(...E.errs); await E.page.close();
+  // (g) a small correction later in the same year sets no pending sweep: nothing is swept on 19 July
+  const G = await teacherPage(browser, { clock: '2027-07-01T10:00:00' }, withYear({ start: '2026-09-01', end: '2027-07-18' }, { lastSweep: 2026 }), { books: [] });
+  await setYear(G, '01/09/2026', '31/08/2027');
+  const g1 = await settingsOf2(G);
+  check(!g1.pendingSweepEnd && g1.schoolYear.end === '2027-08-31', `school year: moving the end 44 days later gave ${JSON.stringify({ p: g1.pendingSweepEnd, y: g1.schoolYear })}`);
+  check(!(await dueK('2027-07-19T08:00', g1)) && (await dueK('2027-09-01T08:00', g1)), 'school year: after a small move of the end date the sweep is due too early, or not due after the new end');
+  failures.push(...G.errs); await G.page.close();
   failures.push(...KP.errs); await KP.page.close();
 
   // 5) after the end date the inbox asks for new dates, until they are saved

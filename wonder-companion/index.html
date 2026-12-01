@@ -5170,6 +5170,7 @@ const yearEndDate = (y, ye) => { const [m, d] = String(ye).split("-").map(Number
 const asDate = (x) => { const d = x instanceof Date ? x : new Date(x); return isFinite(d.getTime()) ? d : new Date(); };
 const sweptYear = (S) => { const y = S.lastSweep == null ? null : (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep)); return y != null && y >= 2000 && y <= 2100 ? y : null; }; /* the year number of the end date last swept (settings an earlier build saved) */
 /* Has this school year (ending on `end`) been swept? Decided by date: the last swept end date is on or after it. Only when no swept end date is stored does the year number decide. */
+const laterThanTerm = (from, to) => { const f = dateOfIso(from); return dateOfIso(to).getTime() > new Date(f.getFullYear(), f.getMonth(), f.getDate() + 92).getTime(); }; /* is `to` more than 92 days after `from` (both YYYY-MM-DD)? */
 const isSwept = (S, end) => (S.lastSweepEnd != null ? S.lastSweepEnd >= isoOf(end) : sweptYear(S) != null && sweptYear(S) >= end.getFullYear());
 function yearContaining(t, ye) { /* the school year that holds day t and ends on the month and day `ye`; it starts the day after the one before */
   const day = new Date(t.getFullYear(), t.getMonth(), t.getDate()), y = yearEndDate(day.getFullYear(), ye).getTime() < day.getTime() ? day.getFullYear() + 1 : day.getFullYear();
@@ -5908,10 +5909,10 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
       if (!a || !b) { (a ? endIn : startIn).focus(); return "Check the dates: type each as day/month/year, like 01/09/2026."; }
       if (b <= a) { endIn.focus(); return "The school year has to end after it starts."; }
       if (!schoolYearOk({ start: a, end: b })) { endIn.focus(); return "A school year can be at most 13 months long."; }
-      /* An end date moved later while the saved year is not yet swept: the saved end is kept (the earliest one) as the date to sweep, so next year's dates never delay the clear-out. */
+      /* An end date moved to more than 92 days after the saved one (a new school year, or an attempt to dodge the sweep) while the saved year is not yet swept: the saved end is kept (the earliest one) as the date to sweep, so next year's dates never delay the clear-out. */
       let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch { return false; }
       const old = readSettings(cur), patch = { schoolYear: { start: a, end: b }, yearEndOkAt: Date.now() };
-      if (old.schoolYear && b > old.schoolYear.end && !isSwept(old, dateOfIso(old.schoolYear.end))) patch.pendingSweepEnd = old.pendingSweepEnd && old.pendingSweepEnd < old.schoolYear.end ? old.pendingSweepEnd : old.schoolYear.end;
+      if (old.schoolYear && laterThanTerm(old.schoolYear.end, b) && !isSwept(old, dateOfIso(old.schoolYear.end))) patch.pendingSweepEnd = old.pendingSweepEnd && old.pendingSweepEnd < old.schoolYear.end ? old.pendingSweepEnd : old.schoolYear.end;
       const ok = await saveSettings(patch);
       if (ok) { startIn.value = ukDate(a); endIn.value = ukDate(b); }
       return ok;
