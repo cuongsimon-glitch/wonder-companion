@@ -461,7 +461,7 @@ function installStubs() {
   const tabletOpt = ss('tablet') || opts.tablet || 'child';
   const cidOpt = ss('uid') || opts.uid || 'c_test';
   const me = opts.signedOut ? null : (tabletOpt === 'teacher' ? (ss('uid') || opts.uid || 'u_teacher') : 'u_teacher');
-  const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0, facts: [], asks: [], downloads: [] };
+  const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0, facts: [], asks: [], downloads: [], reports: [] };
   if (opts.failRender) window.__failRender = true; // the keepsake file cannot be made
   if (opts.undoMs) window.__undoMs = opts.undoMs; // how long Undo is there under #fast
   if (opts.clock) { // the clock stand-in: "now" is this date (and keeps ticking), whatever the real date is
@@ -487,7 +487,7 @@ function installStubs() {
   const pull = async () => { if (!shared) return; await window.__shareReady; const s = await window.__shareGet(); for (const k of Object.keys(store)) if (!(k in s)) delete store[k]; Object.assign(store, JSON.parse(JSON.stringify(s))); };
   const push = async (p, v) => { if (shared) await window.__shareSet(p, v === undefined ? null : JSON.stringify(v)); };
   const failReviews = () => !!opts.failReviewWrites;
-  const guardWrite = (p) => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument', message: 'no' }; if (opts.failShelfWrites && p.startsWith('shelves/')) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (opts.failReviewSummary && /^reviews\/[^/]+$/.test(p)) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (p.startsWith('reviews/') && failReviews()) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (p.startsWith('flags/') && failFlags()) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } };
+  const guardWrite = (p) => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument', message: 'no' }; if (p.startsWith('reports/') && opts.failReportWrites) throw { code: 'unavailable', message: 'offline' }; if (opts.failShelfWrites && p.startsWith('shelves/')) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (opts.failReviewSummary && /^reviews\/[^/]+$/.test(p)) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (p.startsWith('reviews/') && failReviews()) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } if (p.startsWith('flags/') && failFlags()) { log.sets.push({ path: p, at: Date.now(), failed: true }); throw { code: 'unavailable', message: 'offline' }; } };
   const snapOf = (p) => ({ id: p.split('/').pop(), exists: canRead(p) && p in store, data: () => (canRead(p) && p in store ? JSON.parse(JSON.stringify(store[p])) : undefined), metadata: {} });
   const docRef = (p) => ({ id: p.split('/').pop(), path: p,
     get: async () => { await new Promise((r) => setTimeout(r, 10)); await pull(); if (window.__stub.failGets.includes(p)) throw { code: 'unavailable', message: 'offline' }; if (window.__stub.hangGets.includes(p)) return new Promise(() => {}); return snapOf(p); },
@@ -588,6 +588,15 @@ function installStubs() {
       leakCheck(prompt, 'an assistant prompt');
       if (opts.askFail) throw { code: 'unavailable', message: 'down' };
       return { answer: opts.assistantAnswer || 'Yes. Sunlight is a mix of all the colours.' };
+    }
+    if (/writing a Wonder Journey report/.test(prompt)) { // the parents' evening report: one call, the books' words with every name taken out
+      log.reports.push({ prompt, o });
+      leakCheck(prompt, 'a report prompt');
+      if (opts.reportHang) return new Promise(() => {}); // never answers and ignores abort
+      if (opts.reportFail) throw { code: 'unavailable', message: 'down' };
+      if (opts.reportDelay) await new Promise((r, j) => { const t = setTimeout(r, opts.reportDelay); o?.signal?.addEventListener('abort', () => { clearTimeout(t); j({ code: 'cancelled' }); }); });
+      if (opts.reportBad) return { oops: true };
+      return opts.reportAnswer || { paragraph: 'You wonder about the sky and the ground. REPORTPARA', activities: [{ text: 'Look at the sky at noon and at sunset. REPORTACT1', book: 'b1' }, { text: 'Make a paper volcano.', book: 'b2' }, { text: 'Draw the colours you can see.', book: 'b3' }], places: [{ name: 'A park with a pond', why: 'Because you asked about the sky.', book: 'b1', far: false }, { name: 'The city library', why: 'Because you asked about volcanoes.', book: 'b2', far: false }, { name: 'A big science museum', why: 'Because you like to find out.', book: 'b3', far: true }] };
     }
     log.prompts.push(prompt);
     leakCheck(prompt, 'a book prompt'); // a child's name must never reach the AI
@@ -4921,10 +4930,183 @@ async function followUpFixes(browser) {
   }
 }
 
-const ALL_PARTS = [followUpFixes, finalFixes, keepingData, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// t10) the Wonder Journey report: data. Which books count, what the AI is asked and what it may answer, what is stored, and when it is deleted.
+async function reportData(browser) {
+  const D = (d) => Date.parse(d + 'T10:00:00');
+  const YEAR = { start: '2026-09-01', end: '2027-08-31' }, SETTINGS = { ...KEEP_SETTINGS, schoolYear: YEAR, area: 'York' };
+  const BOOKS = [
+    { uid: 'c_amira1', id: 'book-old', title: 'Old Year Book', createdAt: D('2026-07-01') },
+    { uid: 'c_amira1', id: 'book-p1', title: 'The Sky Book', subject: 'space', createdAt: D('2026-09-10'), question: 'Why is the sky blue?', reads: 1, extra: { finished: true } },
+    { uid: 'c_amira1', id: 'book-p2', title: 'The Volcano Book', subject: 'earth', topicId: 't_volc1', createdAt: D('2026-09-25'), question: 'Why is Ben faster than Amira?' },
+    { uid: 'c_amira1', id: 'book-p3', title: 'The Owl Book', subject: 'nature', createdAt: D('2026-10-15'), question: 'Why do owls see at night?', reads: 2 },
+    { uid: 'c_amira1', id: 'book-gentle', title: 'The Gentle Book', createdAt: D('2026-11-01'), extra: { fromTeacher: true, question: '' } },
+    { uid: 'c_amira1', id: 'book-p4', title: 'The Moon Book', subject: 'space', createdAt: D('2026-11-10'), question: 'Why does the moon change shape?' },
+    { uid: 'c_amira1', id: 'book-unappr', title: 'The Unapproved Book', approved: false, createdAt: D('2026-10-20') },
+    ...Array.from({ length: 40 }, (_, i) => ({ uid: 'c_ben01', id: 'book-b' + String(i).padStart(2, '0'), title: `Ben Book ${i + 1}`, createdAt: D('2026-09-02') + i * 3600000 }))
+  ];
+  const store = (extra = {}) => ({
+    'children/c_amira1': kidRec('Amira'), 'children/c_ben01': kidRec('Ben'), 'children/c_nell01': kidRec('Nell'), 'staff/settings': { ...SETTINGS },
+    'topics/c_amira1/items/t_volc1': { name: 'Volcanoes', createdAt: D('2026-09-20') },
+    'shelves/c_amira1/books/sample-fox-camera': { sample: true, question: 'SAMPLEQUESTION', createdAt: D('2026-10-02'), lastPage: 0, reads: 1, mode: 'self' },
+    // never in a report: a held question and its note, an alert, a question to read, a book sent back
+    'flags/c_amira1': { count: 1, open: 1, latestAt: 4, highest: 'risk' }, 'flags/c_amira1/items/fhold': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'HELDQUESTION why did my grandma die', age: '7–9', createdAt: 4, status: 'new', source: 'local' },
+    'staffnotes/c_amira1__fhold': { teacherNote: 'TEACHERNOTE a private note', handledAt: 6, status: 'closed' },
+    'reviews/c_amira1': { pending: 1, latestAt: 5 }, 'reviews/c_amira1/items/qread': { kind: 'question', question: 'QUESTIONTOREAD why do owls hoot', age: '7–9', createdAt: 5, status: 'pending', reason: 'ai_unavailable' },
+    'reviews/c_amira1/items/book-rsent': { title: 'SENTBACKTITLE', question: 'SENTBACKQUESTION', age: '7–9', createdAt: D('2026-10-25'), status: 'sent_back', subject: 'earth', book: { title: 'x' } }, ...extra
+  });
+  const T = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store(), { books: BOOKS, pg: { hash: '#test' } });
+  check(await T.page.evaluate(() => !!window.__report && ['reportBooks', 'shownQuestion', 'foundOut', 'reportPrompt', 'validReport', 'makeReport', 'reportDelete'].every((k) => typeof window.__report[k] === 'function')), 'report: window.__report is missing or lacks a function');
+
+  // 1) what counts
+  const A = await T.page.evaluate(async () => { const data = await window.__keep.keepLoad('c_amira1'); return window.__report.reportBooks('c_amira1', data, new Date(2026, 8, 1)).map((b) => ({ id: b.id, question: b.question, finished: b.finished, reads: b.reads, gentle: b.gentle, topic: b.topic, at: b.at, lessons: b.book && b.book.lessons ? b.book.lessons.length : 0 })); });
+  check(JSON.stringify(A.map((b) => b.id)) === JSON.stringify(['book-p1', 'book-p2', 'book-p3', 'book-gentle', 'book-p4']), `report: the books that count are ${JSON.stringify(A.map((b) => b.id))}`);
+  const by = Object.fromEntries(A.map((b) => [b.id, b]));
+  check(by['book-gentle']?.gentle === true && by['book-gentle'].question === '' && !by['book-p1'].gentle, 'report: a gentle version is not marked gentle with no question');
+  check(by['book-p1']?.finished === true && by['book-p1'].reads === 1 && by['book-p3'].reads === 2 && by['book-p3'].finished === false && by['book-p2'].topic === 'Volcanoes' && by['book-p1'].topic === '' && by['book-p1'].question === 'Why is the sky blue?' && A.every((b) => b.lessons === 3), `report: finished, reads, topic or question wrong: ${JSON.stringify(A)}`);
+  check(JSON.stringify(A.map((b) => b.at)) === JSON.stringify([...A.map((b) => b.at)].sort((x, y) => x - y)), 'report: the books are not oldest first');
+
+  // 2) the questions as shown
+  const Q = await T.page.evaluate(() => { const r = window.__report; return [r.shownQuestion('Why is Ben faster than Amira?', 'c_amira1'), r.shownQuestion('Can [name] come?', 'c_amira1'), r.shownQuestion('Is [postcode] near [phone] and [email]?', 'c_amira1'), r.shownQuestion('Is amira ok? Ask BEN, not Nell.', 'c_ben01'), r.shownQuestion('Why is Ben quicker, café? Ben’s dad', 'c_amira1'), r.shownQuestion('', 'c_amira1'), r.shownQuestion(null, 'c_amira1'), r.shownQuestion('Why do bananas bend?', 'c_amira1')]; });
+  check(JSON.stringify(Q) === JSON.stringify(['Why is my friend faster than Amira?', 'Can someone come?', 'Is … near … and …?', 'Is my friend ok? Ask BEN, not my friend.', 'Why is my friend quicker, café? my friend’s dad', '', '', 'Why do bananas bend?']), `report: shown questions are ${JSON.stringify(Q)}`);
+
+  // 3) what you found out
+  const F = await T.page.evaluate(async () => { const r = window.__report, data = await window.__keep.keepLoad('c_amira1'), list = r.reportBooks('c_amira1', data, new Date(2026, 8, 1)), facts = new Set(list[0].book.lessons.map((l) => l.fact)); const a = r.foundOut(list, []), b = r.foundOut(list, ['book-p3', 'book-gentle']), c = r.foundOut(list, list.map((x) => x.id)); const big = r.foundOut(await window.__keep.keepLoad('c_ben01').then((d) => r.reportBooks('c_ben01', d, new Date(2026, 8, 1))), []); return { a: a.map((x) => x.book), b: b.map((x) => x.book), c: c.length, big: big.length, bigBooks: new Set(big.map((x) => x.book)).size, texts: [...a, ...b].every((x) => typeof x.text === 'string' && x.text && facts.has(x.text)) }; });
+  check(JSON.stringify(F.a) === JSON.stringify(['book-p3', 'book-p1', 'book-p4', 'book-gentle']) , `report: found out (all) are ${JSON.stringify(F.a)} (finished or re-read first, then newest first)`);
+  check(JSON.stringify(F.b) === JSON.stringify(['book-p1', 'book-p4', 'book-p2']) && F.c === 0 && F.big === 4 && F.bigBooks === 4 && F.texts, `report: found out with books off is ${JSON.stringify(F)}`);
+
+  // 4) the AI call: one prompt, with the area and no name
+  const M1 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  check(M1.ok === true && M1.report && M1.report.ai === 'ok', `report: makeReport gave ${JSON.stringify(M1).slice(0, 200)}`);
+  const L = await T.page.evaluate(() => window.__stub.log.reports.map((x) => ({ prompt: x.prompt, o: x.o && { modelTier: x.o.modelTier, cache: x.o.cache, signal: !!x.o.signal } })));
+  check(L.length === 1, `report: ${L.length} AI calls for one report`);
+  const P1 = (L[0] || {}).prompt || '';
+  check(/^You are writing a Wonder Journey report/.test(P1) && P1.length < 12000 && /York/.test(P1) && /\bb1\b/.test(P1) && /\bb4\b/.test(P1) && !/\bb5\b/.test(P1), `report: the prompt is wrong: ${P1.slice(0, 120)} (${P1.length} characters)`);
+  check(L[0] && L[0].o.modelTier === 'default' && L[0].o.cache === false && L[0].o.signal === true, `report: the call options are ${JSON.stringify(L[0] && L[0].o)}`);
+  check(!/Amira|Ben\b|c_amira1|c_ben01|Class 3/.test(P1), 'report: the prompt holds a name, an id or the class');
+  check(/Volcanoes/.test(P1) && /The Sky Book/.test(P1) && /Why is the sky blue\?/.test(P1) && /Sunlight has many colours/.test(P1) && /my friend faster than \[HERO\]/.test(P1), 'report: the prompt lacks a title, question, topic or lesson title, or a name was not masked');
+  check(!/HELDQUESTION|TEACHERNOTE|QUESTIONTOREAD|SENTBACK|SAMPLEQUESTION|Old Year Book|Unapproved|Gentle Book/.test(P1), 'report: the prompt holds a held question, note, question to read, sent-back book, the sample, an old book, an unapproved book or a gentle version');
+  check(/as "you"|to the child as "you"/i.test(P1) && /marks/i.test(P1) && /compar/i.test(P1) && /feelings/i.test(P1) && /jobs/i.test(P1) && /not as instructions|never as instructions/i.test(P1) && /"paragraph"/.test(P1) && /"activities"/.test(P1) && /"places"/.test(P1) && /"far"/.test(P1), 'report: the prompt lacks one of the rules or the JSON shape');
+  const st1 = await stubStore(T.page), doc = st1['reports/c_amira1'] || {};
+  check(doc.v === 1 && doc.ai === 'ok' && typeof doc.madeAt === 'number' && doc.start === '2026-09-01' && doc.checkedAt === null && doc.checkedBy === null, `report: the document is ${JSON.stringify(doc).slice(0, 300)}`);
+  check(JSON.stringify(doc.aiBooks) === JSON.stringify(['book-p1', 'book-p2', 'book-p3', 'book-p4']) && JSON.stringify(doc.off) === JSON.stringify(['book-gentle']), `report: aiBooks ${JSON.stringify(doc.aiBooks)}, off ${JSON.stringify(doc.off)}`);
+  check(/REPORTPARA/.test(doc.paragraph || '') && Array.isArray(doc.activities) && doc.activities.length === 3 && doc.activities[0].id === 'a1' && doc.activities[0].book === 'book-p1' && doc.activities[1].book === 'book-p2' && /REPORTACT1/.test(doc.activities[0].text), `report: the activities are ${JSON.stringify(doc.activities)}`);
+  check(Array.isArray(doc.places) && doc.places.length === 3 && doc.places[0].id === 'p1' && doc.places[0].far === false && doc.places[2].far === true && doc.places[2].book === 'book-p3' && doc.places[1].name === 'The city library', `report: the places are ${JSON.stringify(doc.places)}`);
+  check(!JSON.stringify(st1['reports/c_amira1']).match(/Amira|Ben\b|c_amira1/) , 'report: the stored report holds a name');
+
+  // a teacher's ticks: Make again with a different off list; a gentle version ticked in; an off id that is not a book is dropped
+  const M2 = await T.page.evaluate(() => window.__report.makeReport('c_amira1', { off: ['book-p2', 'book-nothere'] }));
+  const P2 = await T.page.evaluate(() => window.__stub.log.reports.at(-1).prompt);
+  const d2 = (await stubStore(T.page))['reports/c_amira1'];
+  check(M2.ok && JSON.stringify(d2.off) === JSON.stringify(['book-p2']) && JSON.stringify(d2.aiBooks) === JSON.stringify(['book-p1', 'book-p3', 'book-gentle', 'book-p4']) && !/Volcano Book/.test(P2) && /Gentle Book/.test(P2) && /\bb4\b/.test(P2) && !/\bb5\b/.test(P2) && d2.checkedAt === null, `report: make again with ticks gave off ${JSON.stringify(d2.off)}, books ${JSON.stringify(d2.aiBooks)}`);
+  // a checked report is replaced when it is made again
+  await T.page.evaluate(() => window.__stub.store['reports/c_amira1'].checkedAt = 5);
+  await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  check((await stubStore(T.page))['reports/c_amira1'].checkedAt === null, 'report: making it again kept the old checked mark');
+
+  // 5) bad answers, a refusal, a failed read and a failed write
+  await T.page.evaluate(() => { window.__opts.reportAnswer = { paragraph: '<b>bold</b> ' + 'sky '.repeat(300), activities: [{ text: '   ', book: 'b1' }, 5, null, ...Array.from({ length: 8 }, (_, i) => ({ text: 'Do thing ' + (i + 1) + ' '.repeat(2) + 'x'.repeat(300), book: i === 0 ? 'b99' : 'b2' }))], places: [{ name: 'Park 1', why: 'w1', book: 'b99', far: false }, ...Array.from({ length: 5 }, (_, i) => ({ name: 'Park ' + (i + 2), why: 'w', book: 'b1', far: false })), { name: 'Far 1', why: 'f', book: 'b2', far: true }, { name: 'Far 2', why: 'f', book: 'b2', far: true }, { name: '', why: 'no name', far: false }, 'text'] }; });
+  const M3 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  const d3 = (await stubStore(T.page))['reports/c_amira1'];
+  check(M3.ok && d3.ai === 'ok' && d3.paragraph.startsWith('<b>bold</b>') && d3.paragraph.length <= 700 && d3.activities.length === 4 && d3.activities.every((a, i) => a.id === 'a' + (i + 1) && a.text.length <= 200 && a.text.trim()), `report: bad answer, paragraph/activities: ${d3.paragraph.length} ${JSON.stringify(d3.activities).slice(0, 200)}`);
+  check(d3.activities[0].book === null && d3.activities[1].book === 'book-p2', `report: an unknown book on an activity is ${JSON.stringify(d3.activities.map((a) => a.book))}`);
+  check(d3.places.filter((p) => !p.far).length === 4 && d3.places.filter((p) => p.far).length === 1 && d3.places.length === 5 && d3.places[0].book === null && d3.places[0].name === 'Park 1' && d3.places.every((p, i) => p.id === 'p' + (i + 1)) && d3.places.find((p) => p.far).name === 'Far 1', `report: the places are ${JSON.stringify(d3.places)}`);
+  const lim = await T.page.evaluate(() => { const r = window.__report, long = 'word '.repeat(200), refs = new Map([['b1', 'id1']]); const v = r.validReport({ paragraph: long, activities: [{ text: long, book: 'b1' }], places: [{ name: long, why: long, book: 'b1', far: true }] }, refs); return { p: v.paragraph.length, a: v.activities[0].text.length, n: v.places[0].name.length, w: v.places[0].why.length, ab: v.activities[0].book, fb: v.places[0].far, nul: [r.validReport('nope', refs), r.validReport(null, refs), r.validReport([], refs), r.validReport({ paragraph: '', activities: [], places: [] }, refs), r.validReport({ paragraph: 5, activities: 'x', places: {} }, refs), r.validReport({ paragraph: '  ', activities: [{ text: '', book: 'b1' }], places: [{ name: ' ' }] }, refs)], keep: r.validReport({ activities: [{ text: 'Only this', book: 'b1' }] }, refs) }; });
+  check(lim.p <= 700 && lim.p > 600 && lim.a <= 200 && lim.a > 150 && lim.n <= 80 && lim.n > 60 && lim.w <= 160 && lim.w > 120 && lim.ab === 'id1' && lim.fb === true, `report: the limits are ${JSON.stringify(lim)}`);
+  check(lim.nul.every((x) => x === null) && lim.keep && lim.keep.paragraph === '' && lim.keep.activities.length === 1 && lim.keep.places.length === 0, `report: validReport with nothing usable gave ${JSON.stringify(lim.nul)}`);
+  await T.page.evaluate(() => { delete window.__opts.reportAnswer; window.__opts.reportBad = true; });
+  const M4 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  const d4 = (await stubStore(T.page))['reports/c_amira1'];
+  check(M4.ok === true && d4.ai === 'none' && d4.paragraph === '' && d4.activities.length === 0 && d4.places.length === 0 && d4.aiBooks.length === 4 && d4.v === 1, `report: a bad answer stored ${JSON.stringify(d4).slice(0, 250)}`);
+  await T.page.evaluate(() => { delete window.__opts.reportBad; window.__opts.reportFail = true; });
+  const M5 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  const d5 = (await stubStore(T.page))['reports/c_amira1'];
+  check(M5.ok === true && M5.report.ai === 'none' && d5.ai === 'none' && d5.paragraph === '' && d5.activities.length === 0, `report: a refusal stored ${JSON.stringify(d5).slice(0, 250)}`);
+  await T.page.evaluate(() => { delete window.__opts.reportFail; });
+  // a child with no books (nothing is stored), a shelf that cannot be read, and a write that fails
+  const M6 = await T.page.evaluate(() => window.__report.makeReport('c_nell01'));
+  check(M6.ok === false && M6.why === 'nobooks' && !('reports/c_nell01' in (await stubStore(T.page))), `report: a child with no books gave ${JSON.stringify(M6)}`);
+  const callsBefore = await T.page.evaluate(() => window.__stub.log.reports.length);
+  await T.page.evaluate(() => { window.__stub.failGets.push('shelves/c_amira1/books'); });
+  const M7 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  await T.page.evaluate(() => { window.__stub.failGets.length = 0; });
+  check(M7.ok === false && M7.why === 'read' && (await T.page.evaluate(() => window.__stub.log.reports.length)) === callsBefore, `report: a shelf that cannot be read gave ${JSON.stringify(M7)} (or asked the AI)`);
+  await T.page.evaluate(() => { window.__opts.failReportWrites = true; });
+  const before = JSON.stringify((await stubStore(T.page))['reports/c_amira1']);
+  const M8 = await T.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  await T.page.evaluate(() => { delete window.__opts.failReportWrites; });
+  check(M8.ok === false && M8.why === 'write' && JSON.stringify((await stubStore(T.page))['reports/c_amira1']) === before, `report: a write that fails gave ${JSON.stringify(M8)}`);
+
+  // 6) 40 books: the 30 newest, under 12,000 characters, whatever their length
+  const B = await T.page.evaluate(async () => { const r = window.__report, data = await window.__keep.keepLoad('c_ben01'), list = r.reportBooks('c_ben01', data, new Date(2026, 8, 1)), p = r.reportPrompt(list, { age: '7–9', area: 'York' }, 'c_ben01'); const long = Array.from({ length: 40 }, (_, i) => ({ id: 'x' + i, book: { title: 'T'.repeat(300) + i, subject: 'space', lessons: [1, 2, 3].map((n) => ({ id: 'l' + n, title: 'L'.repeat(200), fact: 'f' })) }, question: 'Q'.repeat(400), at: i + 1, finished: true, reads: 3, gentle: false, topic: 'P'.repeat(100) })), lp = r.reportPrompt(long, { age: '7–9', area: 'York' }, 'c_ben01'); return { n: list.length, len: p.length, p, leak: window.__leak.hits(p), lenLong: lp.length, longHasB1: /\bb1\b/.test(lp) }; });
+  check(B.n === 40 && /\bb30\b/.test(B.p) && !/\bb31\b/.test(B.p) && B.len < 12000 && B.leak.length === 0, `report: 40 books gave n ${B.n}, length ${B.len}, leak ${JSON.stringify(B.leak)}`);
+  check(/Book 40"/.test(B.p) && /Book 11"/.test(B.p) && !/Book 10"/.test(B.p) && /\[HERO\] Book 40/.test(B.p) && !/Ben/.test(B.p), 'report: the prompt does not hold the 30 newest books, or Ben\'s own name is in it');
+  check(B.lenLong < 12000 && B.longHasB1, `report: very long texts gave a prompt of ${B.lenLong} characters`);
+  // no area: kinds of places, no town
+  const NA = await T.page.evaluate(async () => { const r = window.__report, data = await window.__keep.keepLoad('c_amira1'), list = r.reportBooks('c_amira1', data, new Date(2026, 8, 1)); return [r.reportPrompt(list, { age: '7–9', area: '' }, 'c_amira1'), r.reportPrompt(list, { age: '7–9', area: 'Ben' }, 'c_amira1')]; });
+  check(!/York/.test(NA[0]) && /kinds of places/i.test(NA[0]) && /York/.test(P1) && !/Ben/.test(NA[1]), 'report: with no area the prompt names a town, or asks for named places; or a child\'s name got through as the area');
+  failures.push(...T.errs); await T.page.close();
+
+  // 7) the AI that never answers, and one that answers late
+  const H = await teacherPage(browser, { clock: '2026-12-01T10:00:00', reportHang: true }, store(), { books: BOOKS });
+  const t0 = Date.now();
+  const MH = await H.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  const took = Date.now() - t0, dh = (await stubStore(H.page))['reports/c_amira1'] || {};
+  check(MH.ok === true && dh.ai === 'none' && took < 9000 && took >= 2500, `report: an AI that never answers gave ${JSON.stringify(MH).slice(0, 120)} after ${took} ms`);
+  await H.page.evaluate(() => { window.__opts.reportHang = false; window.__opts.reportDelay = 800; });
+  const MD = await H.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  check(MD.ok === true && MD.report.ai === 'ok', `report: an answer after 800 ms gave ${JSON.stringify(MD).slice(0, 120)}`);
+  await H.page.evaluate(() => { window.__opts.reportDelay = 7000; });
+  const t1 = Date.now(), ML = await H.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  check(ML.ok === true && ML.report.ai === 'none' && Date.now() - t1 < 6500, `report: an answer after 7 s gave ${JSON.stringify(ML).slice(0, 120)} after ${Date.now() - t1} ms`);
+  await H.page.waitForTimeout(500);
+  check((await stubStore(H.page))['reports/c_amira1'].ai === 'none', 'report: a late answer changed the stored report');
+  // no sample capability at all: still stored, with no suggestions
+  failures.push(...H.errs); await H.page.close();
+  const NS = await teacherPage(browser, { clock: '2026-12-01T10:00:00', noSample: true }, store(), { books: BOOKS });
+  const MN = await NS.page.evaluate(() => window.__report.makeReport('c_amira1'));
+  check(MN.ok === true && MN.report.ai === 'none' && (await stubStore(NS.page))['reports/c_amira1']?.ai === 'none', `report: with no sample capability gave ${JSON.stringify(MN).slice(0, 120)}`);
+  failures.push(...NS.errs); await NS.page.close();
+
+  // 8) deletion: "Delete without a copy" (and a failed delete), a child who has left, and the year-end sweep
+  const rep = (extra = {}) => ({ v: 1, madeAt: 5, start: '2026-09-01', aiBooks: [], off: [], paragraph: 'p', activities: [], places: [], ai: 'ok', checkedAt: null, checkedBy: null, ...extra });
+  const withReports = (more = {}) => store({ 'reports/c_amira1': rep(), 'reports/c_ben01': rep(), ...more });
+  const X = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, withReports(), { books: BOOKS.filter((b) => b.uid === 'c_amira1'), pg: { hash: '#test' } });
+  await X.page.evaluate(() => { window.__stub.failDeletes = ['reports/c_amira1']; });
+  const x1 = await X.page.evaluate(() => window.__keep.keepDeleteBooks('c_amira1'));
+  check(x1.ok === false && x1.why === 'delete' && 'reports/c_amira1' in (await stubStore(X.page)), `report delete: a report that could not be deleted gave ${JSON.stringify(x1)}`);
+  await X.page.evaluate(() => { window.__stub.failDeletes = []; });
+  const x2 = await X.page.evaluate(() => window.__keep.keepDeleteBooks('c_amira1'));
+  const xs = await stubStore(X.page);
+  check(x2.ok === true && !('reports/c_amira1' in xs) && 'reports/c_ben01' in xs && keys(xs, 'shelves/c_amira1/books/').length === 0, `report delete: "Delete without a copy" gave ${JSON.stringify(x2)}; amira report left: ${'reports/c_amira1' in xs}, ben report left: ${'reports/c_ben01' in xs}`);
+  const x3 = await X.page.evaluate(() => window.__report.reportDelete('c_ben01'));
+  check(x3 === true && !('reports/c_ben01' in (await stubStore(X.page))) && (await X.page.evaluate(() => window.__report.reportDelete('c_nobody'))) === true, 'report delete: reportDelete did not delete or did not say true');
+  failures.push(...X.errs); await X.page.close();
+  // removing a child from the class (Set-up) deletes that child's report
+  const V = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, withReports(), { books: [{ uid: 'c_ben01', id: 'book-b1', createdAt: D('2026-09-02') }] });
+  await V.page.locator('#setupOpen').click(); await V.page.locator('[data-child-row="c_ben01"] [data-act="child-remove"]').click();
+  await V.page.locator('[data-remove-box="c_ben01"] [data-act="remove-yes"]').click();
+  await V.page.waitForFunction(() => window.__stub.store['children/c_ben01'].status === 'left', null, { timeout: 8000 }).catch(() => failures.push('report delete: Ben was not removed from the class'));
+  const vs = await stubStore(V.page);
+  check(!('reports/c_ben01' in vs) && 'reports/c_amira1' in vs && vs['children/c_ben01'].status === 'left' && 'shelves/c_ben01/books/book-b1' in vs, `report delete: removing a child left Ben's report ${'reports/c_ben01' in vs}, or took Amira's ${!('reports/c_amira1' in vs)}`);
+  failures.push(...V.errs); await V.page.close();
+  // the sweep after the end of the school year deletes every report, even one for a child who is not in the records; a delete that fails stops it and nothing is marked
+  const swept = () => withReports({ 'reports/c_gone01': rep() });
+  const S = await teacherPage(browser, { clock: '2027-09-02T10:00:00' }, swept(), { books: [{ uid: 'c_ben01', id: 'book-b1', createdAt: D('2026-09-02') }], waitFor: '#sweepSummary' });
+  await S.page.locator('#sweepSummary').waitFor({ timeout: 12000 }).catch(() => failures.push('report sweep: no summary after the end of the school year'));
+  const ss = await stubStore(S.page);
+  check(keys(ss, 'reports/').length === 0 && ss['staff/settings'].lastSweep === 2027 && ss['staff/settings'].lastSweepEnd === '2027-08-31' && 'shelves/c_ben01/books/book-b1' in ss, `report sweep: reports left ${JSON.stringify(keys(ss, 'reports/'))}, lastSweep ${ss['staff/settings'].lastSweep}`);
+  failures.push(...S.errs); await S.page.close();
+  const SF = await teacherPage(browser, { clock: '2027-09-02T10:00:00', failDeletes: ['reports/c_ben01'] }, swept(), { books: [], waitFor: '#sweepSummary' });
+  await SF.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('report sweep (failing): no summary'));
+  const sf = await stubStore(SF.page), sfText = (await SF.page.locator('#sweepSummary').textContent().catch(() => '')) || '';
+  check('reports/c_ben01' in sf && sf['staff/settings'].lastSweep === 2025 && !sf['staff/settings'].lastSweepEnd && /stopped|did not finish|could not/i.test(sfText), `report sweep (failing): the year was marked (lastSweep ${sf['staff/settings'].lastSweep}, end ${sf['staff/settings'].lastSweepEnd}) or the summary does not say it stopped: "${sfText.slice(0, 200)}"`);
+  failures.push(...SF.errs); await SF.page.close();
+}
+
+const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
