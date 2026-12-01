@@ -5135,7 +5135,7 @@ async function reportData(browser) {
 }
 
 // t9) the Wonder Journey report: the Reports section on the teacher's screen and the check screen
-async function reportScreens(browser) {
+function reportFixtures() { // the school, its books and the reports the report screens and the show share
   const D = (d) => Date.parse(d + 'T10:00:00');
   const SETTINGS = { ...KEEP_SETTINGS, schoolYear: { start: '2026-09-01', end: '2027-08-31' }, area: 'York' };
   const rec = (name, extra = {}) => kidRec(name, { cls: 'Robins', avatar: KEEP_AV, ...extra });
@@ -5159,6 +5159,10 @@ async function reportScreens(browser) {
     'staff/settings': { ...SETTINGS }, 'topics/c_amira1/items/t_volc1': { name: 'Volcanoes', createdAt: D('2026-09-20') },
     'reports/c_amira1': amiraDoc(), 'reports/c_ben01': rep(['book-b1', 'book-b2'], { checkedAt: D('2026-11-30'), checkedBy: 'u_teacher' }), 'reports/c_dev001': rep(['book-d1'], { checkedAt: D('2026-11-27'), checkedBy: 'u_teacher' }), ...extra
   });
+  return { D, SETTINGS, rec, rep, amiraDoc, BOOKS, store };
+}
+async function reportScreens(browser) {
+  const { D, SETTINGS, rec, rep, amiraDoc, BOOKS, store } = reportFixtures();
   const text = async (loc) => ((await loc.innerText()) || '').replace(/\s+/g, ' ').trim();
   const rowOf = (page, cid) => page.locator(`#reports [data-report-row="${cid}"]`);
   const ready = (page, n) => page.waitForFunction((k) => { const rs = [...document.querySelectorAll('#reports [data-report-row]')]; return rs.length === k && !rs.some((r) => r.dataset.state === 'loading'); }, n, { timeout: 12000 }).catch(() => failures.push('report screens: the rows did not finish loading'));
@@ -5349,10 +5353,183 @@ async function reportScreens(browser) {
   failures.push(...K.errs); await K.page.close();
 }
 
-const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, reportScreens, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// t10) the Wonder Journey report on the evening: Show (paged, locked behind the PIN, kept over a reload) and Save a copy
+async function reportShow(browser) {
+  const { D, rec, rep, amiraDoc, BOOKS, store } = reportFixtures();
+  const checked = (doc, extra = {}) => ({ ...doc, checkedAt: D('2026-12-01'), checkedBy: 'u_teacher', ...extra });
+  const SHOWN_BOOKS = BOOKS.map((b) => (b.id === 'book-p4' ? { ...b, question: 'Why does the moon change shape, Ben?' } : b)).concat([{ uid: 'c_arcy1', id: 'book-a1', title: 'Arcy One', createdAt: D('2026-10-01'), question: 'Why do owls hoot?' }]);
+  const planted = { 'flags/c_amira1/items/fh': { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'HELDQ why did my grandma die', age: '7–9', createdAt: D('2026-11-05'), status: 'closed', source: 'local' }, 'staffnotes/c_amira1__fh': { teacherNote: 'TEACHERNOTE a private note', handledAt: 6, status: 'closed' }, 'children/c_arcy1': rec("D'Arcy"), 'reports/c_arcy1': checked(rep(['book-a1'])) };
+  const mine = (extra = {}) => store({ ...planted, ...extra });
+  const text = async (loc) => ((await loc.innerText()) || '').replace(/\s+/g, ' ').trim();
+  const rowOf = (page, cid) => page.locator(`#reports [data-report-row="${cid}"]`);
+  const ready = (page) => page.waitForFunction(() => { const rs = [...document.querySelectorAll('#reports [data-report-row]')]; return rs.length > 0 && !rs.some((r) => r.dataset.state === 'loading'); }, null, { timeout: 12000 }).catch(() => failures.push('report show: the rows did not finish loading'));
+  const open = async (page, cid) => { await ready(page); await rowOf(page, cid).locator('[data-act="report-open"]').click(); await page.locator('#reportTitle').waitFor({ timeout: 8000 }); };
+  const mark = (page) => page.evaluate(() => localStorage.getItem('wonder-showing'));
+  const pageNo = (page) => page.locator('#repPageNo').textContent().then((t) => (t || '').trim());
+  const NAMES = /\b(Ben|Chloe|Dev|Ella|Femi|Zoe|D'Arcy)\b/;
+  const pv = { viewport: { width: 1280, height: 800 } };
+  const leaveWithPin = async (page) => { // the PIN check reads the settings with a short limit, which a very busy machine can miss: type it again
+    let back = false, msg = '';
+    for (let tries = 0; tries < 3 && !back; tries++) {
+      await page.locator('#pinInput:not([disabled])').waitFor({ timeout: 8000 }).catch(() => {});
+      await page.locator('#pinInput').fill('2468').catch(() => {}); await page.keyboard.press('Enter');
+      back = await page.locator('#reportTitle').waitFor({ timeout: 6000 }).then(() => true, () => false);
+      if (!back) msg = (await page.locator('#pinBoxMsg').textContent().catch(() => '')) || '';
+    }
+    return { back, msg };
+  };
+
+  // 1) make a report ready to show: untick a book, take an activity out, edit the paragraph, Looks good
+  const T = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine(), { books: SHOWN_BOOKS, pg: pv });
+  await open(T.page, 'c_amira1');
+  await T.page.locator('#reportSide [data-report-tick="book-p2"]').uncheck();
+  await T.page.locator('#reportScreen [data-part="4"] .ritem').first().locator('[data-act="report-takeout"]').click();
+  await T.page.locator('#repPara').fill("zzedited <b>bold</b> it's mine"); await T.page.locator('#repPara').blur();
+  await T.page.waitForFunction(() => /zzedited/.test(window.__stub.store['reports/c_amira1'].paragraph), null, { timeout: 6000 }).catch(() => failures.push('report show: the edit was not stored'));
+  check(await btn(T.page, 'Show').isDisabled() && await btn(T.page, 'Save a copy').isDisabled(), 'report show: Show or Save a copy is on before Looks good');
+  check((await T.page.evaluate(() => window.__report.showReport('c_amira1'))) === false && (await T.page.locator('#repShow').count()) === 0 && (await mark(T.page)) === null, 'report show: an unchecked report could be shown');
+  await T.page.locator('[data-act="report-good"]').click();
+  await T.page.waitForFunction(() => typeof window.__stub.store['reports/c_amira1'].checkedAt === 'number', null, { timeout: 6000 });
+  check((await T.page.locator('#repLockWarn').count()) === 0, 'report show: the storage warning shows although storage works');
+
+  // 2) Save a copy
+  await btn(T.page, 'Save a copy').click();
+  await T.page.waitForFunction(() => window.__stub.log.downloads.length > 0, null, { timeout: 8000 }).catch(() => failures.push('save a copy: nothing was saved'));
+  const dls = await T.page.evaluate(() => window.__stub.log.downloads);
+  check(dls.length === 1 && dls[0].filename === "Amira's Wonder Journey.html", `save a copy: ${dls.length} saves, file "${dls[0] && dls[0].filename}"`);
+  const html = (dls[0] || {}).data || '', body = html.replace(/<style[\s\S]*?<\/style>/g, '');
+  fs.mkdirSync(outDir, { recursive: true }); fs.writeFileSync(path.join(outDir, "Amira's Wonder Journey.html"), html);
+  check(!/<script/i.test(html) && !/\son[a-z]+\s*=/i.test(body) && !/https?:\/\/(?!www\.w3\.org)/.test(body), 'save a copy: the file has a script, an event handler or an outside address');
+  check(body.includes("Amira's Wonder Journey") && body.includes('You asked:') && body.includes('zzedited &lt;b&gt;bold&lt;/b&gt; it') && !/<b>bold/.test(body), `save a copy: the title, "You asked:" or the edited paragraph is missing or not escaped`);
+  check(['The Sky Book', 'The Owl Book', 'The Moon Book'].every((t) => body.includes(t)) && body.includes('Why is the sky blue?') && body.includes('Why does the moon change shape, my friend?'), 'save a copy: a ticked book, its question or "my friend" is missing');
+  check(!body.includes('The Volcano Book') && !body.includes('ACTONE') && !body.includes('ACTTWO') && !body.includes('The city library') && !body.includes('HELDQ') && !body.includes('TEACHERNOTE') && !body.includes('grandma') && !NAMES.test(body.replace(/Amira/g, '')) && !body.includes('Why is Ben'), `save a copy: it holds a book that was unticked, an item taken out, a held question, a note or another child's name (${(body.match(NAMES) || [''])[0]})`);
+  check(/ACTTHREE/.test(body) && /A big science museum/.test(body) && /Check opening times and prices before you go\./.test(body) && /<svg/.test(body) && /font-face/.test(html), 'save a copy: an activity or a place is missing, or no pictures or fonts');
+  const nsave = dls.length;
+
+  // 3) Show: page 1 of 6, then to Places to visit
+  await btn(T.page, 'Show').click();
+  await T.page.locator('#repShow').waitFor({ timeout: 8000 }).catch(() => failures.push('report show: Show did not open the report'));
+  check((await pageNo(T.page)) === 'Page 1 of 6' && /Amira's Wonder Journey/.test(await text(T.page.locator('#repShow'))) && (await mark(T.page)) === '1', `report show: first page "${await pageNo(T.page)}", mark ${await mark(T.page)}`);
+  const vis = await T.page.evaluate(() => document.body.innerText);
+  check(!/#inbox|Teacher|Tell a grown-up|Reports for parents|Books in this report|Looks good/.test(vis) && !NAMES.test(vis) && (await T.page.locator('#inbox:visible, #reports:visible, header:visible, #teacherBtn:visible, #tellBtn:visible').count()) === 0, `report show: the page shows more than the report: "${vis.slice(0, 160).replace(/\s+/g, ' ')}"`);
+  check(await btn(T.page, 'Back').isDisabled() && await btn(T.page, 'Close').isVisible() && (await T.page.locator('#repShow .rs-dot').count()) === 6, 'report show: Back is not off on the first page, there is no Close, or there are not 6 dots');
+  await noJunkText(T.page, 'report show (cover)');
+  await shot(T.page, 'reportshow-0.png');
+  for (let i = 1; i <= 5; i++) {
+    await btn(T.page, 'Next').click();
+    check((await pageNo(T.page)) === `Page ${i + 1} of 6`, `report show: after Next ${i} the page is "${await pageNo(T.page)}"`);
+    if (i === 1) { const t = await text(T.page.locator('#repShow')); check(/Where your wonder went/.test(t) && /You asked: Why is the sky blue\?/.test(t) && /You asked: Why does the moon change shape, my friend\?/.test(t) && !/The Volcano Book/.test(t) && (await T.page.locator('#repShow .rcover svg').count()) === 3, `report show: part 1 is "${t.slice(0, 200)}"`); }
+    if (i === 2) check(/What you found out/.test(await text(T.page.locator('#repShow'))) && (await T.page.locator('#repShow .rs-lesson').count()) >= 3, 'report show: part 2 has no lessons');
+    if (i === 3) check(/What your questions show/.test(await text(T.page.locator('#repShow'))) && /zzedited <b>bold<\/b> it's mine/.test(await text(T.page.locator('#repShow'))), 'report show: part 3 does not hold the paragraph as edited');
+    if (i === 4) { const t = await text(T.page.locator('#repShow')); check(/Things to try at home/.test(t) && /ACTTHREE/.test(t) && !/ACTONE|ACTTWO/.test(t) && /From: The Owl Book/.test(t), `report show: part 4 is "${t.slice(0, 200)}"`); }
+    await noJunkText(T.page, `report show (page ${i + 1})`);
+    await shot(T.page, `reportshow-${i}.png`);
+  }
+  const last = await text(T.page.locator('#repShow'));
+  check(/Places to visit/.test(last) && /Check opening times and prices before you go\./.test(last) && /A big science museum/.test(last) && /One day/.test(last) && !/The city library/.test(last) && await btn(T.page, 'Next').isDisabled(), `report show: the last page is "${last.slice(0, 200)}" (or Next is on)`);
+  await T.page.keyboard.press('ArrowLeft'); check((await pageNo(T.page)) === 'Page 5 of 6', `report show: ArrowLeft gave "${await pageNo(T.page)}"`);
+  await T.page.keyboard.press('ArrowRight'); check((await pageNo(T.page)) === 'Page 6 of 6', 'report show: ArrowRight did not go forward');
+  await T.page.locator('.rs-dot').nth(1).click(); check((await pageNo(T.page)) === 'Page 2 of 6', 'report show: a dot did not go to its page');
+  const box = await T.page.locator('#repShow .rs-card').boundingBox(), cy = box.y + box.height / 2;
+  await T.page.mouse.move(box.x + box.width * 0.7, cy); await T.page.mouse.down(); await T.page.mouse.move(box.x + box.width * 0.2, cy + 5, { steps: 6 }); await T.page.mouse.up();
+  check((await pageNo(T.page)) === 'Page 3 of 6', `report show: a swipe left gave "${await pageNo(T.page)}"`);
+  await T.page.mouse.move(box.x + box.width * 0.2, cy); await T.page.mouse.down(); await T.page.mouse.move(box.x + box.width * 0.7, cy + 5, { steps: 6 }); await T.page.mouse.up();
+  check((await pageNo(T.page)) === 'Page 2 of 6', `report show: a swipe right gave "${await pageNo(T.page)}"`);
+  check((await T.page.evaluate(() => window.__stub.log.downloads.length)) === nsave, 'report show: showing saved a file');
+
+  // 4) Close asks for the PIN: a wrong one leaves the box up, Cancel goes back to the report
+  await btn(T.page, 'Close').click();
+  await T.page.locator('#pinBox').waitFor();
+  check(/Enter the teacher PIN to leave/.test(await text(T.page.locator('#pinBox'))), 'report show: the box does not say "Enter the teacher PIN to leave"');
+  await T.page.locator('#pinInput').fill('1111'); await T.page.keyboard.press('Enter');
+  await T.page.waitForFunction(() => /4 tries left/.test(document.querySelector('#pinBoxMsg')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('report show: a wrong PIN did not say "4 tries left"'));
+  check(await T.page.locator('#pinBox').isVisible() && (await mark(T.page)) === '1' && await T.page.locator('#repShow').isVisible(), 'report show: a wrong PIN closed the box or left the report');
+  await shot(T.page, 'reportshow-pin.png');
+  await btn(T.page, 'Cancel').click();
+  check((await T.page.locator('#pinBox').count()) === 0 && await T.page.locator('#repShow').isVisible() && (await mark(T.page)) === '1' && (await pageNo(T.page)) === 'Page 2 of 6', 'report show: Cancel did not return to the same page of the report');
+
+  // 5) a reload opens on the PIN box only
+  await T.page.reload(); await T.page.waitForFunction(() => window.__stub);
+  await T.page.locator('#pinBox').waitFor({ timeout: 8000 }).catch(() => failures.push('report show: after a reload there is no PIN box'));
+  await T.page.waitForTimeout(600);
+  const lockText = await T.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').trim());
+  check(/Enter the teacher PIN to leave/.test(lockText) && !/Teacher|inbox|Reports for parents|Tell a grown-up|Hello/.test(lockText.replace(/Enter the teacher PIN to leave/, '')) && !NAMES.test(lockText) && (await T.page.locator('#inbox:visible, #reports:visible, #teacherBack:visible, header:visible').count()) === 0, `report show: after a reload the screen shows "${lockText.slice(0, 200)}"`);
+  check((await T.page.locator('#pinCancel').count()) === 0 && (await mark(T.page)) === '1', 'report show: the reload PIN box can be cancelled, or the mark was lost');
+  await T.page.keyboard.press('Escape'); await T.page.mouse.click(5, 5); await T.page.waitForTimeout(150);
+  check((await T.page.locator('#pinBox').count()) === 1, 'report show: Escape or a tap outside closed the reload PIN box');
+  await shot(T.page, 'reportshow-reload.png');
+  await T.page.locator('#pinInput').fill('1111'); await T.page.keyboard.press('Enter');
+  await T.page.waitForFunction(() => /3 tries left/.test(document.querySelector('#pinBoxMsg')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('report show: after a reload a wrong PIN did not say "3 tries left" (the count is kept)'));
+  check((await T.page.locator('#pinBox').isVisible()) && (await mark(T.page)) === '1', 'report show: a wrong PIN after a reload let go');
+  const { back, msg } = await leaveWithPin(T.page);
+  if (!back) failures.push(`report show: the right PIN did not return to the check screen (the box said "${msg}")`);
+  check((await mark(T.page)) === null && (await T.page.locator('#pinBox').count()) === 0 && (await T.page.locator('#repShow').count()) === 0 && (await T.page.locator('header').isVisible()), 'report show: after the right PIN the mark is still set, the box or the report is still there, or the header is gone');
+  failures.push(...T.errs); await T.page.close();
+
+  // 6) five wrong tries lock the box; it stays, with nothing else showing
+  const L = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: pv });
+  await open(L.page, 'c_amira1'); await btn(L.page, 'Show').click(); await L.page.locator('#repShow').waitFor();
+  await L.page.reload(); await L.page.waitForFunction(() => window.__stub); await L.page.locator('#pinBox').waitFor({ timeout: 8000 });
+  for (let i = 0; i < 5; i++) { await L.page.locator('#pinInput').fill('0000'); await L.page.keyboard.press('Enter'); await L.page.waitForFunction((n) => (document.querySelector('#pinBoxMsg')?.textContent || '').length > 0 && !/Checking/.test(document.querySelector('#pinBoxMsg').textContent) && (n < 4 ? new RegExp(`${4 - n} tr`).test(document.querySelector('#pinBoxMsg').textContent) : /Too many wrong tries/.test(document.querySelector('#pinBoxMsg').textContent)), i, { timeout: 6000 }).catch(() => failures.push(`report show: wrong try ${i + 1} gave "no message"`)); }
+  const lockMsg = (await L.page.locator('#pinBoxMsg').textContent()) || '';
+  check(/Too many wrong tries\. Set-up is locked for 5 minutes\./.test(lockMsg) && await L.page.locator('#pinBox').isVisible() && await L.page.locator('#pinInput').isDisabled() && (await mark(L.page)) === '1', `report show: after five wrong tries the box says "${lockMsg}", or it went`);
+  check(!/Teacher|inbox|Reports for parents/.test(await L.page.evaluate(() => document.body.innerText)), 'report show: the lock-out shows other screens');
+  failures.push(...L.errs); await L.page.close();
+
+  // 7) a report with no AI parts shows the cover and parts 1 and 2 only
+  const N = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': checked(rep([], { ai: 'none', paragraph: '' })) }), { books: SHOWN_BOOKS, pg: pv });
+  await open(N.page, 'c_amira1'); await btn(N.page, 'Show').click(); await N.page.locator('#repShow').waitFor();
+  check((await pageNo(N.page)) === 'Page 1 of 3' && (await N.page.locator('#repShow .rs-dot').count()) === 3, `report show (no AI): ${await pageNo(N.page)}`);
+  await btn(N.page, 'Next').click(); await btn(N.page, 'Next').click();
+  check(!/need this page open in Claude/.test(await text(N.page.locator('#repShow'))) && await btn(N.page, 'Next').isDisabled(), 'report show (no AI): a page shows the teacher message, or Next is on at the end');
+  failures.push(...N.errs); await N.page.close();
+
+  // 8) storage that cannot keep the mark: a warning, and Show and the PIN still work
+  const B = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: { ...pv, init: () => { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'wonder-showing') throw new Error('blocked'); return o.call(this, k, v); }; } } });
+  await open(B.page, 'c_amira1');
+  const warn = "This tablet can't keep the report locked after a reload. Pin the screen first.";
+  check(((await text(B.page.locator('#reportSide'))).indexOf(warn) >= 0) && (await B.page.evaluate(() => { const w = document.querySelector('#repLockWarn'), s = document.querySelector('[data-act="report-show"]'); return !!w && !!(w.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING); })), 'blocked storage: the warning is missing or not above Show');
+  await shot(B.page, 'reportshow-blocked.png');
+  await btn(B.page, 'Show').click(); await B.page.locator('#repShow').waitFor();
+  check((await mark(B.page)) === null && (await pageNo(B.page)) === 'Page 1 of 6', 'blocked storage: Show did not work');
+  await btn(B.page, 'Close').click();
+  if (!(await leaveWithPin(B.page)).back) failures.push('blocked storage: the PIN did not leave the report');
+  check((await B.page.locator('#repShow').count()) === 0, 'blocked storage: the report is still showing');
+  failures.push(...B.errs); await B.page.close();
+
+  // 9) the copy for a child with an apostrophe, a refusal, and no downloads capability
+  const A = await teacherPage(browser, { clock: '2026-12-01T10:00:00', downloadFail: 'declined' }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: pv });
+  await open(A.page, 'c_arcy1'); await btn(A.page, 'Save a copy').click();
+  await A.page.waitForFunction(() => /wasn.t saved/.test(document.querySelector('#repStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('save a copy (declined): no message'));
+  check(((await A.page.locator('#repStatus').textContent()) || '').trim() === 'The copy wasn’t saved. Press Save a copy again when you’re ready.' && (await A.page.evaluate(() => window.__stub.log.downloads.length)) === 0, `save a copy (declined): "${await A.page.locator('#repStatus').textContent()}"`);
+  await A.page.evaluate(() => { window.__opts.downloadFail = false; });
+  await btn(A.page, 'Save a copy').click();
+  await A.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 }).catch(() => failures.push("save a copy (D'Arcy): nothing was saved"));
+  const dl2 = await A.page.evaluate(() => window.__stub.log.downloads);
+  check(dl2.length === 1 && dl2[0].filename === "D'Arcy's Wonder Journey.html" && dl2[0].data.replace(/<style[\s\S]*?<\/style>/g, '').includes("D'Arcy's Wonder Journey") && !/Amira/.test(dl2[0].data.replace(/<style[\s\S]*?<\/style>/g, '')), `save a copy (D'Arcy): file "${dl2[0] && dl2[0].filename}"`);
+  failures.push(...A.errs); await A.page.close();
+  const Z = await teacherPage(browser, { clock: '2026-12-01T10:00:00', noDownloads: true }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: pv });
+  await open(Z.page, 'c_amira1'); await btn(Z.page, 'Save a copy').click();
+  await Z.page.waitForFunction(() => /only be saved when this page is open in Chrome/.test(document.querySelector('#repStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('save a copy (no downloads): no message'));
+  check(((await Z.page.locator('#repStatus').textContent()) || '').trim() === 'A copy can only be saved when this page is open in Chrome on a computer. Open the page in Chrome on a computer and try again.', 'save a copy (no downloads): the message is wrong');
+  failures.push(...Z.errs); await Z.page.close();
+
+  // 10) a phone width and dark mode: the shown report fits, and its text can be read
+  const P = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: { viewport: { width: 390, height: 800 }, ctx: { colorScheme: 'dark' } } });
+  await open(P.page, 'c_amira1'); await btn(P.page, 'Show').click(); await P.page.locator('#repShow').waitFor();
+  for (let i = 0; i < 6; i++) {
+    check(await P.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1) && await btn(P.page, 'Next').boundingBox().then((b) => !!b && b.y + b.height <= 800 && b.x >= 0 && b.x + b.width <= 390 + 1).catch(() => i === 5), `report show (phone): page ${i + 1} is wider than the window, or Next is off the screen`);
+    for (const [name, sel] of Object.entries({ title: '#repShow .rs-title', text: '#repShow .rs-text' })) { const c = await contrastOf(P.page, sel); if (c !== null) check(c >= 4.5, `report show (dark): page ${i + 1} ${name} contrast ${c.toFixed(2)}`); }
+    await shot(P.page, `reportshow-phone-dark-${i}.png`);
+    if (i < 5) await btn(P.page, 'Next').click();
+  }
+  failures.push(...P.errs); await P.page.close();
+}
+
+const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));

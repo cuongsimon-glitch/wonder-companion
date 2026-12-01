@@ -487,6 +487,60 @@ textarea.rpara { flex: none; width: 100%; min-height: 9.5em; font-family: var(--
 .pinbox input { font: inherit; font-size: 1.5rem; letter-spacing: .35em; text-align: center; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
 .pinbox input:focus { outline: none; border-color: var(--teal); }
 .pinbox input:disabled { opacity: .5; }
+/* the Wonder Journey report, shown on the evening: one part to a page, on warm paper with soft washes of colour. Nothing else is on the screen. */
+body[data-showing] { overflow: hidden; }
+body[data-showing] > .wrap { display: none; }
+.repshow { --showbg: #f2e9d2; --wash1: #d8e5ee; --wash2: #f7d9d4; --wash3: #fbe3ae; --wash4: #c6e3d3; position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); background: var(--showbg); color: var(--ink); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .repshow { --showbg: #111627; --wash1: #25324c; --wash2: #44293a; --wash3: #3d3523; --wash4: #1f3d38; } }
+:root[data-theme="dark"] .repshow { --showbg: #111627; --wash1: #25324c; --wash2: #44293a; --wash3: #3d3523; --wash4: #1f3d38; }
+.rs-top { display: flex; justify-content: flex-end; flex: none; }
+.rs-card { position: relative; flex: 1; min-height: 0; border-radius: 28px; overflow: hidden; background: var(--leaf); border: 1px solid var(--line); box-shadow: 0 16px 36px -22px rgba(40,30,10,.55); }
+.rs-card::before, .rs-card::after, .rs-wash { content: ""; position: absolute; border-radius: 56% 44% 52% 48% / 52% 48% 56% 44%; filter: blur(10px); opacity: .95; pointer-events: none; }
+.rs-card::before { width: 44%; height: 36%; left: -6%; top: -8%; background: var(--wash1); }
+.rs-card::after { width: 40%; height: 40%; right: -8%; bottom: -12%; background: var(--wash4); }
+.rs-wash.a { width: 38%; height: 40%; right: -6%; top: -10%; background: var(--wash3); }
+.rs-wash.b { width: 34%; height: 30%; left: 18%; bottom: -14%; background: var(--wash2); }
+.rs-card[data-v="1"]::before { left: auto; right: 6%; top: -12%; background: var(--wash3); } .rs-card[data-v="1"] .rs-wash.a { right: auto; left: -8%; top: -6%; background: var(--wash1); }
+.rs-card[data-v="2"]::after { right: auto; left: -8%; bottom: -14%; background: var(--wash2); } .rs-card[data-v="2"] .rs-wash.b { left: auto; right: 4%; bottom: -12%; background: var(--wash4); }
+.rs-scroll { position: relative; z-index: 1; height: 100%; overflow: auto; padding: clamp(18px, 4vw, 46px) clamp(18px, 5vw, 56px); display: flex; flex-direction: column; gap: clamp(14px, 3vh, 30px); }
+.rs-scroll:focus { outline: none; }
+.rs-head { display: flex; align-items: center; gap: 16px; flex: none; }
+.rs-num { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--saffron); color: #2a1d05; font-family: var(--display); font-weight: 700; font-size: 1.8rem; display: grid; place-items: center; }
+.rs-title { margin: 0; font-family: var(--display); font-weight: 600; font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.1; overflow-wrap: anywhere; }
+.rs-cover { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px clamp(24px, 6vw, 80px); margin: auto 0; }
+.rs-avatar { width: min(300px, 62vw); aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 45%, var(--wash3) 0 62%, transparent 63%); }
+.rs-avatar svg { width: 100%; height: 100%; }
+.rs-cover .rs-title { font-size: clamp(2.3rem, 6.4vw, 4.4rem); }
+.rs-cover > div:last-child { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.rs-sub { margin: 0; font-family: var(--read); font-size: clamp(1.15rem, 2.4vw, 1.6rem); color: var(--ink-soft); }
+.rs-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0; }
+.rs-body .rgroups { gap: 26px 34px; }
+.rs-body .rgchip { font-size: 1.05rem; }
+.rs-body .rcard { width: clamp(150px, 20vw, 230px); }
+.rs-body .rgrow::before { top: 80px; }
+.rs-body .rctitle { font-size: 1.1rem; }
+.rs-body .rcask { font-size: 1.1rem; }
+.rs-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.rs-lesson, .rs-item { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 16px 22px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 18px -16px rgba(40,30,10,.6); min-width: 0; }
+.rs-lesson { flex-direction: row; align-items: flex-start; gap: 14px; }
+.rs-lesson::before { content: attr(data-n); flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-soft); box-shadow: inset 0 0 0 2px var(--saffron-deep); font-family: var(--display); font-weight: 700; color: var(--ink); }
+.rs-text { margin: 0; font-family: var(--read); font-size: clamp(1.25rem, 2.7vw, 1.7rem); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.rs-para { padding: clamp(18px, 3vw, 34px) clamp(20px, 4vw, 44px); border-radius: 26px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 18px -16px rgba(40,30,10,.6); }
+.rs-para .rs-text { font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.55; white-space: pre-wrap; }
+.rs-from { align-self: flex-start; margin: 0; padding: 2px 12px; border-radius: 99px; background: var(--teal-soft); color: var(--ink); font-weight: 700; font-size: .95rem; overflow-wrap: anywhere; }
+.rs-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-family: var(--display); font-weight: 600; font-size: clamp(1.3rem, 2.8vw, 1.8rem); overflow-wrap: anywhere; }
+.rs-name .rchip { font-family: var(--body); font-size: .9rem; font-weight: 700; padding: 1px 12px; border-radius: 99px; background: var(--gold-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--saffron-deep); }
+.rs-item.far { grid-column: 1 / -1; }
+.rs-foot { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink-soft); font-size: 1.1rem; flex: none; }
+.rs-nav { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rs-nav .btn { min-height: 56px; min-width: 7.5rem; font-size: 1.25rem; padding: 10px 26px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.rs-nav .btn.ghost { background: var(--leaf); }
+.rs-nav .btn:disabled { opacity: .45; }
+.rs-dots { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+.rs-dot { width: 40px; height: 44px; background: none; display: grid; place-items: center; padding: 0; }
+.rs-dot::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--leaf); box-shadow: inset 0 0 0 2px var(--ink-soft); }
+.rs-dot[aria-current="page"]::before { width: 22px; height: 22px; background: var(--ink); box-shadow: 0 0 0 4px var(--saffron); }
+@media (max-width: 560px) { .rs-nav .btn { min-width: 0; padding: 10px 16px; } .rs-dots { flex-wrap: nowrap; min-width: 0; } .rs-dot { width: 22px; flex: none; } .rs-num { width: 42px; height: 42px; font-size: 1.4rem; } }
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .checks li { display: flex; gap: 12px; align-items: flex-start; }
 .mark { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; flex: none; border-radius: 50%; font-weight: 700; background: var(--line); color: var(--ink); }
@@ -3638,7 +3692,9 @@ const ICON = {
   pencil: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
   heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg>',
   plus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'
+  back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  info: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
 };
 const icon = (name) => { const s = el("span", { class: "ic", "aria-hidden": "true" }); s.innerHTML = ICON[name]; return s; };
 
@@ -5386,8 +5442,9 @@ function sweepBox() { /* the summary, with counts and reasons only: never a chil
 
 /* A keepsake copy: one .html file that opens in any browser with no internet and no sign-in. It holds the books the child could read (a teacher approved them, or the built-in sample), their paintings with the child's avatar as it is now, and their words with the first name. Never a question the child typed, a held or flagged question, an alert, a note, a question to read, a topic name to read or a fact check: only the child's own shelf and the names of their own topics are read for it. */
 const KEEP_NAME_OUT = /[^\p{L}\p{M}\p{N} '’-]/gu;
-function keepsakeName(name) { /* "D'Arcy's books.html"; anything but letters, digits, a space, an apostrophe or a hyphen is dropped */
-  const n = Array.from(String(name ?? "").normalize("NFC").replace(KEEP_NAME_OUT, "").replace(/\s+/g, " ").trim()).slice(0, 60).join("").trim();
+const keepCleanName = (name) => Array.from(String(name ?? "").normalize("NFC").replace(KEEP_NAME_OUT, "").replace(/\s+/g, " ").trim()).slice(0, 60).join("").trim(); /* anything but letters, digits, a space, an apostrophe or a hyphen is dropped */
+function keepsakeName(name) { /* "D'Arcy's books.html" */
+  const n = keepCleanName(name);
   return n ? `${n}'s books.html` : "Books.html";
 }
 const Keep = { data: new Map() /* cid -> { books, topics }: the last read of that child's shelf */, made: new Map() /* cid -> a copy that was saved in this visit, and the books on the shelf then */ };
@@ -5598,9 +5655,9 @@ async function makeReport(cid, { off, keepOnFail = false } = {}) { /* keepOnFail
 async function reportDelete(cid) { return !!dbCap && (await dbTry(() => dbCap.doc(reportPath(cid)).delete())); } /* true when it is gone (or was never there) */
 
 /* what the downloads capability rejects with (its .code), in words a teacher can use. An unknown code counts as "unavailable". */
-function saveMessage(e) {
+function saveMessage(e, button = "Make copy") { /* button: the name of the button that was pressed */
   const c = e && typeof e.code === "string" ? e.code : "";
-  if (c === "declined") return "The copy wasn’t saved. Press Make copy again when you’re ready.";
+  if (c === "declined") return `The copy wasn’t saved. Press ${button} again when you’re ready.`;
   if (c === "rate_limited") return "Another save is open; finish it, then try again.";
   if (c === "too_large") return "That’s too big to save in one go; untick some books and make two copies.";
   if (["bad_request", "transform_error", "rejected_extension", "extension_not_enabled", "request_unknown"].includes(c)) return "The copy could not be saved. Nothing was deleted. Please tell whoever looks after this page.";
@@ -5830,7 +5887,8 @@ async function renderReport(cid) {
   const child = School.children.get(cid);
   if (!ok || !child || !doc) { shell(el("p", { class: ok && child ? "label" : "warn", text: !ok ? "The report could not be read. Check the connection and try again." : !child ? "This child is not in the class any more." : "There is no report for this child yet. Go back and press Make report." })); return; }
   const from = doc.start ? dateOfIso(doc.start) : schoolYearOf(School.settings).start, T = keepTopics(data.topics);
-  let books = reportBooks(cid, data, from), busy = false, confirming = false, chain = Promise.resolve();
+  let books = reportBooks(cid, data, from), busy = false, confirming = false, copying = false, chain = Promise.resolve();
+  const lockOk = showMarkWorks(); /* can this tablet keep "a report is showing" over a reload? */
   const ht = (t) => heroText(t, child), titleOf = (id) => { const b = books.find((x) => x.id === id); return b ? ht(b.book.title) : ""; };
   const isOn = (id) => !doc.off.includes(id), live = () => RC.tok === tok && !!$("#reportScreen");
   const status = el("p", { class: "status", role: "status", id: "repStatus" }), say = (t) => { status.textContent = t; };
@@ -5844,17 +5902,14 @@ async function renderReport(cid) {
   const none = (t) => el("p", { class: "label", text: t });
   /* 1. where your wonder went: the covers, a topic first and then the subjects, oldest first */
   const d1 = () => {
-    const mine = books.filter((b) => isOn(b.id)), byTopic = new Map(), bySubject = new Map(), sj = (b) => SUBJECTS.findIndex((x) => x.id === subjectOf(b.book));
+    const mine = books.filter((b) => isOn(b.id));
     if (!mine.length) { P[1].replaceChildren(none("No books are ticked.")); return; }
-    for (const b of mine) { const t = keepTopicOf({ book: b.book }, T), m = t ? byTopic : bySubject, k = t || subjectOf(b.book); if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
     const card = (b) => {
       const hb = heroBook(b.book, child), cover = el("div", { class: "rcover" }); cover.innerHTML = thumbHtml(hb, hb.pages[0]);
       return el("div", { class: "rcard", "data-report-book": b.id }, cover, el("p", { class: "rctitle", text: hb.title }), b.question ? el("p", { class: "rcask" }, el("b", { text: "You asked:" }), document.createTextNode(" " + ht(shownQuestion(b.question, cid)))) : null);
     };
     const grp = (title, list, topic) => el("div", { class: "rgroup" }, el("span", { class: `rgchip${topic ? " topic" : ""}`, text: title }), el("div", { class: "rgrow" }, ...list.map(card)));
-    P[1].replaceChildren(el("div", { class: "rgroups" },
-      ...T.list.filter((t) => byTopic.has(t.id)).map((t) => grp(t.name, byTopic.get(t.id).sort((a, b) => sj(a) - sj(b) || byAtThenId(a, b)), true)),
-      ...SUBJECTS.filter((x) => bySubject.has(x.id)).map((x) => grp(x.name, bySubject.get(x.id), false))));
+    P[1].replaceChildren(el("div", { class: "rgroups" }, ...reportGroups(mine, T).map((g) => grp(g.title, g.books, g.topic))));
   };
   /* 2. what you found out */
   const d2 = () => { const f = foundOut(books, doc.off); P[2].replaceChildren(f.length ? el("ul", { class: "rlist" }, ...f.map((x) => el("li", { class: "rlesson", "data-book": x.book, text: ht(x.text) }))) : none("No lessons to show.")); };
@@ -5898,6 +5953,25 @@ async function renderReport(cid) {
     if (!(await save())) { doc.checkedAt = was.at; doc.checkedBy = was.by; if (live()) { drawTop(); drawActs(); say("That did not save, so it is not marked as checked. Try again."); } return; }
     if (live()) { const d = $("#repDone"); if (d) d.focus(); }
   };
+  const showNow = async () => { /* what the teacher has read is what is shown: wait for every edit to be saved first */
+    if (busy || !doc.checkedAt) return;
+    await chain; if (!live() || busy || !doc.checkedAt) return;
+    if (!(await showReport(cid, { doc: JSON.parse(JSON.stringify(doc)), data: Keep.data.get(cid) || data, from })) && live()) say("The report could not be shown. Try again.");
+  };
+  const saveCopy = async () => {
+    if (busy || copying || !doc.checkedAt) return;
+    if (!dlCap || typeof dlCap.save !== "function") { say(NO_DOWNLOADS); return; }
+    copying = true; say("Making the copy…"); drawActs();
+    try {
+      await chain;
+      const file = reportName(child.name); let html = "";
+      try { html = reportHtml(cid, JSON.parse(JSON.stringify(doc)), Keep.data.get(cid) || data); } catch {}
+      if (!html) { say("The copy couldn’t be made. Try again."); return; }
+      let res; try { res = await dlCap.save({ filename: file, data: html }); } catch (e) { say(saveMessage(e, "Save a copy")); return; }
+      if (!res || (res.status !== "saved" && res.status !== "delivered")) { say(saveMessage({ code: "bad_request" })); return; }
+      say(`The copy is saved as “${file}”. Email it from your school’s account or print it.`);
+    } finally { copying = false; if (live()) drawActs(); }
+  };
   function drawActs() {
     const checked = !!doc.checkedAt, allOff = !books.length || books.every((b) => !isOn(b.id));
     const mk = el("button", { class: "btn ghost", type: "button", "data-act": "report-again", "aria-expanded": String(confirming), text: "Make again", disabled: busy || allOff, onclick: () => { if (checked) { confirming = !confirming; drawActs(); } else again(); } });
@@ -5905,8 +5979,9 @@ async function renderReport(cid) {
     acts.replaceChildren(...[mk, ask,
       checked ? el("div", { class: "rdone", id: "repDone", role: "status", tabindex: "-1", text: "Checked" }) : el("button", { class: "btn teal", type: "button", "data-act": "report-good", text: "Looks good", disabled: busy, onclick: good }),
       checked ? null : el("p", { class: "rhint", text: "Press Looks good when you've read it" }),
-      el("button", { class: "btn", type: "button", "data-act": "report-show", text: "Show", disabled: !checked || busy }),
-      el("button", { class: "btn ghost", type: "button", "data-act": "report-save", text: "Save a copy", disabled: !checked || busy }),
+      lockOk ? null : el("p", { class: "rhint warn", id: "repLockWarn", text: REP_LOCK_WARN }),
+      el("button", { class: "btn", type: "button", "data-act": "report-show", text: "Show", disabled: !checked || busy, onclick: showNow }),
+      el("button", { class: "btn ghost", type: "button", "data-act": "report-save", text: "Save a copy", disabled: !checked || busy || copying, onclick: saveCopy }),
       el("p", { class: "rhint", text: "Saves one file to email from your school's account or print." })].filter(Boolean));
     for (const x of $$("[data-report-tick], [data-act=report-takeout]", $("#reportScreen") || document)) x.disabled = busy; /* while it is being made again nothing else can be changed */
     para.disabled = busy;
@@ -5920,8 +5995,7 @@ async function renderReport(cid) {
   function build() {
     drawTop();
     const hero = el("div", { class: "repavatar" }); hero.innerHTML = avatarArt(child.avatar, "stand", { label: `${child.name}'s avatar` }).svg;
-    const y0 = (doc.start ? dateOfIso(doc.start) : from).getFullYear(), y1 = schoolYearOf(School.settings).end.getFullYear();
-    const year = y1 > y0 ? `School year ${y0} to ${y1}, so far` : `School year ${y0}, so far`;
+    const year = reportYearLine(doc, from);
     const paper = el("section", { class: "rcpaper", id: "reportPaper", "aria-label": `${child.name}'s Wonder Journey, for reading`, tabindex: "0" },
       el("div", { class: "rchero" }, hero, el("div", {}, el("h3", { id: "reportTitle", text: `${child.name}'s Wonder Journey` }), el("p", { text: `${year} · made ${repFull(doc.madeAt || Date.now())}` }))),
       part(1, "Where your wonder went"), part(2, "What you found out"), part(3, "What your questions show"), part(4, "Things to try at home"), part(5, "Places to visit"));
@@ -5932,6 +6006,156 @@ async function renderReport(cid) {
     d1(); d2(); d3(); d4(); d5(); drawActs();
   }
   build();
+}
+/* ---------- the Wonder Journey report: showing and the copy ---------- */
+/* On the evening the teacher shows a checked report on the teacher's tablet, and can save one file of it for a family. Only what the checked report holds is ever shown or saved: the ticked books' covers with the child's own questions (another child's first name is "my friend"), some lessons, the paragraph as the teacher left it, the activities and places still in it. While it shows, the page holds nothing else on the screen (no inbox, no header, no other names), and leaving asks for the teacher PIN. A small mark in this browser's storage ("1", no words and no name) makes a reload open on the PIN box alone; the child's id for the way back is kept only in this tab's session storage. */
+const SHOW_KEY = "wonder-showing", SHOW_FOR = "wonder-showing-for";
+const REP_LOCK_WARN = "This tablet can't keep the report locked after a reload. Pin the screen first.";
+const REP_TITLES = { went: "Where your wonder went", found: "What you found out", asks: "What your questions show", try: "Things to try at home", visit: "Places to visit" };
+const REP_LEAVE = "Enter the teacher PIN to leave";
+const Showing = { on: false, cid: null, node: null, keys: null };
+const showMarkIs = () => { try { return localStorage.getItem(SHOW_KEY) === "1"; } catch { return false; } };
+const showMarkSet = () => { try { localStorage.setItem(SHOW_KEY, "1"); return localStorage.getItem(SHOW_KEY) === "1"; } catch { return false; } };
+const showMarkClear = () => { try { localStorage.removeItem(SHOW_KEY); } catch {} try { sessionStorage.removeItem(SHOW_FOR); } catch {} };
+function showMarkWorks() { /* can this tablet keep the mark? The same key is written with another value and taken away again. */
+  if (showMarkIs()) return true;
+  try { localStorage.setItem(SHOW_KEY, "0"); const ok = localStorage.getItem(SHOW_KEY) === "0"; localStorage.removeItem(SHOW_KEY); return ok; } catch { return false; }
+}
+const reportYearLine = (doc, from) => { const y0 = (doc.start ? dateOfIso(doc.start) : from).getFullYear(), y1 = schoolYearOf(School.settings).end.getFullYear(); return y1 > y0 ? `School year ${y0} to ${y1}, so far` : `School year ${y0}, so far`; };
+/* the ticked books in groups: a topic first (its books by subject), then the subjects; oldest first within a group */
+function reportGroups(mine, T) {
+  const byTopic = new Map(), bySubject = new Map(), sj = (b) => SUBJECTS.findIndex((x) => x.id === subjectOf(b.book));
+  for (const b of mine) { const t = keepTopicOf({ book: b.book }, T), m = t ? byTopic : bySubject, k = t || subjectOf(b.book); if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
+  return [
+    ...T.list.filter((t) => byTopic.has(t.id)).map((t) => ({ title: t.name, topic: true, books: byTopic.get(t.id).sort((a, b) => sj(a) - sj(b) || byAtThenId(a, b)) })),
+    ...SUBJECTS.filter((x) => bySubject.has(x.id)).map((x) => ({ title: x.name, topic: false, books: bySubject.get(x.id) }))
+  ];
+}
+/* everything a checked report says, as plain text (the child's name already in place of [HERO]), for the shown report and the copy alike */
+function reportContent(child, doc, books, T, from) {
+  const ht = (t) => heroText(t, child), mine = books.filter((b) => !doc.off.includes(b.id)), ai = doc.ai === "ok";
+  const titleOf = (id) => { const b = books.find((x) => x.id === id); return b ? ht(b.book.title) : ""; };
+  const groups = reportGroups(mine, T).map((g) => ({ title: g.title, topic: g.topic, cards: g.books.map((b) => { const hb = heroBook(b.book, child); return { id: b.id, title: hb.title, cover: thumbHtml(hb, hb.pages[0]), ask: b.question ? ht(shownQuestion(b.question, child.cid)) : "" }; }) }));
+  return {
+    title: `${child.name}'s Wonder Journey`, year: reportYearLine(doc, from), made: `Made ${repFull(doc.madeAt || Date.now())}`, avatar: child.avatar, name: child.name, groups,
+    found: foundOut(books, doc.off).map((x) => ht(x.text)),
+    paragraph: ai ? ht(doc.paragraph).trim() : "",
+    activities: ai ? doc.activities.map((a) => ({ text: ht(a.text), from: a.book ? titleOf(a.book) : "" })) : [],
+    places: ai ? doc.places.map((p) => ({ name: ht(p.name), why: p.why ? ht(p.why) : "", far: p.far })) : []
+  };
+}
+/* the parts that have something in them, in order; the parts are numbered by their place, so a part left empty leaves no gap */
+function reportParts(c) {
+  return [c.groups.length ? "went" : null, c.found.length ? "found" : null, c.paragraph ? "asks" : null, c.activities.length ? "try" : null, c.places.length ? "visit" : null].filter(Boolean);
+}
+function showPart(c, key) { /* the body of one shown page; every word is set with textContent */
+  if (key === "went") return el("div", { class: "rgroups" }, c.groups.map((g) => el("div", { class: "rgroup" }, el("span", { class: `rgchip${g.topic ? " topic" : ""}`, text: g.title }), el("div", { class: "rgrow" }, g.cards.map((k) => {
+    const cover = el("div", { class: "rcover" }); cover.innerHTML = k.cover; /* a painted scene from this page's own drawing code, never typed text */
+    return el("div", { class: "rcard", "data-report-book": k.id }, cover, el("p", { class: "rctitle", text: k.title }), k.ask ? el("p", { class: "rcask" }, el("b", { text: "You asked:" }), document.createTextNode(" " + k.ask)) : null);
+  })))));
+  if (key === "found") return el("ul", { class: "rs-grid" }, c.found.map((t, i) => el("li", { class: "rs-lesson", "data-n": String(i + 1) }, el("p", { class: "rs-text", text: t }))));
+  if (key === "asks") return el("div", { class: "rs-para" }, el("p", { class: "rs-text", text: c.paragraph }));
+  if (key === "try") return el("ul", { class: "rs-grid" }, c.activities.map((a) => el("li", { class: "rs-item" }, el("p", { class: "rs-text", text: a.text }), a.from ? el("p", { class: "rs-from", text: `From: ${a.from}` }) : null)));
+  return [el("ul", { class: "rs-grid" }, c.places.map((p) => el("li", { class: `rs-item${p.far ? " far" : ""}` }, el("p", { class: "rs-name" }, el("span", { text: p.name }), p.far ? el("span", { class: "rchip", text: "One day" }) : null), p.why ? el("p", { class: "rs-text", text: p.why }) : null))), el("p", { class: "rs-foot" }, icon("info"), el("span", { text: "Check opening times and prices before you go." }))];
+}
+function endShow() { /* the screen goes back to what the page was doing; the mark is cleared */
+  showMarkClear(); Showing.on = false; Showing.cid = null;
+  if (Showing.keys) document.removeEventListener("keydown", Showing.keys, true); Showing.keys = null;
+  if (Showing.node) Showing.node.remove(); Showing.node = null;
+  delete document.body.dataset.showing;
+}
+const avatarFull = (av, name) => avatarArt(av, "stand", { label: `${name}'s avatar` }).svg.replace('viewBox="-54 -152 108 108"', 'viewBox="-62 -150 124 158"'); /* the whole child, head to boots (the usual picture is cropped to the head and coat) */
+const wash = () => [el("span", { class: "rs-wash a", "aria-hidden": "true" }), el("span", { class: "rs-wash b", "aria-hidden": "true" })];
+/* the PIN box that ends a show. leave: what to do once the PIN is right. required: it cannot be cancelled (after a reload). */
+function askToLeave(leave, { required = false, opener = null } = {}) { openPinBox({ title: REP_LEAVE, why: "", goText: "Leave", required, opener, onOk: leave }); }
+/* Show a checked report: full screen, one part to a page. src: { doc, data, from } as the check screen has them; without it everything is read again. false when nothing is shown. */
+async function showReport(cid, src = null) {
+  if (!Teacher.is || Showing.on) return false;
+  let doc, data, from;
+  if (src) ({ doc, data, from } = src);
+  else { try { if (!School.ok) await schoolBounded(); const sn = await dbCap.doc(reportPath(cid)).get(); doc = sn.exists ? readReport(sn.data()) : null; data = await keepLoad(cid); } catch { return false; } }
+  const child = School.children.get(cid);
+  if (!doc || !doc.checkedAt || !child || !data) return false; /* only a report a teacher has marked as checked */
+  from = from || (doc.start ? dateOfIso(doc.start) : schoolYearOf(School.settings).start);
+  const c = reportContent(child, doc, reportBooks(cid, data, from), keepTopics(data.topics), from), keys = reportParts(c);
+  showMarkSet(); try { if (CID_RE.test(cid)) sessionStorage.setItem(SHOW_FOR, cid); } catch {} /* if the mark can't be kept the report still shows (the check screen warned about it) */
+  Showing.on = true; Showing.cid = cid;
+  const hero = el("div", { class: "rs-avatar" }); hero.innerHTML = avatarFull(c.avatar, c.name);
+  const pages = [{ title: c.title, body: () => el("div", { class: "rs-cover" }, hero, el("div", {}, el("h1", { class: "rs-title", text: c.title }), el("p", { class: "rs-sub", text: c.year }), el("p", { class: "rs-sub", text: c.made }))) },
+    ...keys.map((k, i) => ({ title: REP_TITLES[k], body: () => [el("div", { class: "rs-head" }, el("span", { class: "rs-num", "aria-hidden": "true", text: String(i + 1) }), el("h2", { class: "rs-title", text: REP_TITLES[k] })), el("div", { class: "rs-body" }, ...[showPart(c, k)].flat())] }))];
+  let idx = 0;
+  const scroll = el("div", { class: "rs-scroll", id: "repPage", tabindex: "-1" }), card = el("div", { class: "rs-card", "data-v": "0" }, wash(), scroll), no = el("span", { class: "vh", id: "repPageNo", role: "status" });
+  const prev = el("button", { class: "btn ghost", type: "button", id: "repPrev", onclick: () => go(idx - 1) }, icon("back"), el("span", { text: "Back" }));
+  const next = el("button", { class: "btn", type: "button", id: "repNext", onclick: () => go(idx + 1) }, el("span", { text: "Next" }), icon("next"));
+  const dots = pages.map((p, i) => el("button", { class: "rs-dot", type: "button", "aria-label": `Page ${i + 1} of ${pages.length}: ${p.title}`, onclick: () => go(i) }));
+  function go(i) {
+    if (i < 0 || i >= pages.length) return;
+    idx = i; scroll.replaceChildren(...[pages[i].body()].flat()); scroll.scrollTop = 0; card.dataset.v = String(i % 3);
+    prev.disabled = i === 0; next.disabled = i === pages.length - 1; no.textContent = `Page ${i + 1} of ${pages.length}`;
+    dots.forEach((d, j) => { if (j === i) d.setAttribute("aria-current", "page"); else d.removeAttribute("aria-current"); });
+  }
+  const close = el("button", { class: "btn small ghost", type: "button", id: "repClose", text: "Close", onclick: () => askToLeave(async () => { endShow(); await renderReport(cid); }, { opener: close }) });
+  const node = el("div", { class: "repshow", id: "repShow", role: "region", "aria-label": c.title }, el("div", { class: "rs-top" }, close), card, el("div", { class: "rs-nav" }, prev, el("div", { class: "rs-dots" }, dots), next), no);
+  let sx = 0, sy = 0, st = 0, down = false; /* swipe, as in the reader */
+  card.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); });
+  card.addEventListener("pointerup", (e) => { if (!down) return; down = false; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && Date.now() - st < 1200) go(idx + (dx < 0 ? 1 : -1)); });
+  card.addEventListener("pointercancel", () => { down = false; });
+  Showing.keys = (e) => { if ($("#pinBox") || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return; if (e.key === "ArrowRight") { e.preventDefault(); go(idx + 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); go(idx - 1); } };
+  document.addEventListener("keydown", Showing.keys, true);
+  setStep("check"); setPanel(); /* nothing of the check screen stays on the page */
+  Showing.node = node; document.body.dataset.showing = "1"; document.body.append(node);
+  go(0); scroll.focus({ preventScroll: true });
+  return true;
+}
+/* the page was loaded while a report was showing: the paper and the PIN box, and nothing else, until the PIN is right. ready: the page has found out whose tablet this is (teacherInit starts straight after it, so Teacher.is is set by then). */
+function lockAtStart(ready) {
+  let cid = null; try { const v = sessionStorage.getItem(SHOW_FOR); if (v && CID_RE.test(v)) cid = v; } catch {}
+  Showing.on = true; Showing.cid = cid;
+  Showing.node = el("div", { class: "repshow", id: "repShow", "data-lock": "1" }, el("div", { class: "rs-card", "data-v": "1" }, wash()));
+  document.body.dataset.showing = "1"; document.body.append(Showing.node);
+  capsReady.then(() => askToLeave(async () => {
+    await withTimeout(Promise.resolve(ready), 10000).catch(() => {}); /* the screen behind stays covered until the page knows what to draw */
+    const back = Showing.cid; endShow();
+    if (!Teacher.is) { renderAsk(""); return; }
+    if (back) await renderReport(back); else renderTeacher();
+    sweepIfDue().catch(() => {}); /* what the start-up held back */
+  }, { required: true }));
+}
+/* the copy for a family: one .html file, built like the keepsake copy (built-in fonts, the avatar and the covers as pictures, no scripts, simple print styles, it opens with no internet). It holds exactly what the checked report holds. */
+const reportName = (name) => { const n = keepCleanName(name); return n ? `${n}'s Wonder Journey.html` : "Wonder Journey.html"; };
+const rt = (s) => kt(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"'); /* escaped for the text of a page: & < > only, so an apostrophe stays an apostrophe */
+const REP_CSS = `:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f2e9d2;color:#26314f;font:18px/1.55 "Andika","Atkinson Hyperlegible",Verdana,sans-serif}
+.wrap{max-width:62rem;margin:0 auto;padding:1rem}h1,h2,h3{font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:600;line-height:1.15;margin:0}
+.cover,.part{background:#fbf7ec;border:1px solid #d8d4c6;border-radius:26px;margin:1.2rem 0}.cover{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem 3rem;padding:2rem}
+.av{width:210px;height:210px;flex:none;border-radius:50%;background:radial-gradient(circle at 50% 45%,#fbe3ae 0 62%,transparent 63%)}.av svg{display:block;width:100%;height:100%}
+h1{font-size:clamp(2.2rem,6vw,3.6rem)}.sub{margin:.3rem 0;color:#4a5272;font-size:1.2rem}.part{padding:1.5rem 2rem}
+h2{display:flex;align-items:center;gap:.8rem;font-size:1.9rem;margin-bottom:1rem}.num{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;background:#f2a93b;color:#2a1d05;display:grid;place-items:center;font-size:1.5rem}
+.grp{margin:1rem 0}.chip{display:inline-block;margin:0 0 .5rem;padding:.1rem .9rem;border-radius:99px;background:#dcefec;font-size:1rem}.chip.topic{background:#fdf1d6;box-shadow:inset 0 0 0 1px #b86d0e}
+.row{display:flex;flex-wrap:wrap;gap:1rem}.card{margin:0;width:13rem;max-width:100%;break-inside:avoid}.cv{aspect-ratio:4/3;border-radius:14px;overflow:hidden;border:1px solid #d8d4c6;background:#fff}.cv svg{display:block;width:100%;height:100%}
+.card b{font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:600}.card p{margin:.25rem 0 0;font-size:1rem;line-height:1.35}.ask b{color:#1f6e6a;font-family:inherit;font-weight:700}
+ol,ul{margin:0;padding:0;list-style:none;display:grid;gap:.8rem}li{background:#fff;border:1px solid #e3dfd2;border-radius:18px;padding:.8rem 1.2rem;break-inside:avoid}li p{margin:0;font-size:1.25rem}
+.les{counter-reset:n}.les li{display:flex;gap:.6rem;align-items:baseline}.les li::before{flex:none;counter-increment:n;content:counter(n) ". ";font-weight:700;color:#b86d0e}.para{background:#fff;border:1px solid #e3dfd2;border-radius:20px;padding:1.2rem 1.6rem;font-size:1.4rem;white-space:pre-wrap;margin:0}
+.from{display:inline-block;margin-top:.4rem;padding:0 .8rem;border-radius:99px;background:#dcefec;font-size:.95rem!important;font-weight:700}.nm{font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:600;font-size:1.35rem!important}
+.far-tag{margin-left:.6rem;padding:0 .8rem;border-radius:99px;background:#fdf1d6;box-shadow:inset 0 0 0 1px #b86d0e;font-family:"Andika",Verdana,sans-serif;font-size:.9rem;font-weight:700}.note{margin:1rem 0 0;color:#4a5272}.made{text-align:center;color:#4a5272;font-size:.9rem}
+@page{margin:14mm}@media print{body{background:#fff;font-size:15px}.wrap{max-width:none;padding:0}.cover{break-after:page}.part{break-inside:auto}svg.scene [filter],svg.scene [mask]{filter:none!important;mask:none!important}}`; /* on paper the watercolour filters are left out: with them a printout is hundreds of megabytes */
+function reportHtml(cid, report, data) {
+  const child = School.children.get(cid); if (!child || !report || !data) return "";
+  const from = report.start ? dateOfIso(report.start) : schoolYearOf(School.settings).start;
+  const c = reportContent(child, report, reportBooks(cid, data, from), keepTopics(data.topics), from), keys = reportParts(c);
+  const av = avatarFull(c.avatar, c.name);
+  const part = (k, i, inner) => `<section class="part" data-part="${k}"><h2><span class="num">${i + 1}</span>${rt(REP_TITLES[k])}</h2>\n${inner}\n</section>`;
+  const inner = {
+    went: () => c.groups.map((g) => `<div class="grp"><h3 class="chip${g.topic ? " topic" : ""}">${rt(g.title)}</h3><div class="row">${g.cards.map((k) => `<figure class="card"><div class="cv">${k.cover}</div><figcaption><b>${rt(k.title)}</b>${k.ask ? `<p class="ask"><b>You asked:</b> ${rt(k.ask)}</p>` : ""}</figcaption></figure>`).join("")}</div></div>`).join("\n"),
+    found: () => `<ol class="les">${c.found.map((t) => `<li><p>${rt(t)}</p></li>`).join("")}</ol>`,
+    asks: () => `<p class="para">${rt(c.paragraph)}</p>`,
+    try: () => `<ul>${c.activities.map((a) => `<li><p>${rt(a.text)}</p>${a.from ? `<p class="from">From: ${rt(a.from)}</p>` : ""}</li>`).join("")}</ul>`,
+    visit: () => `<ul>${c.places.map((p) => `<li><p class="nm">${rt(p.name)}${p.far ? `<span class="far-tag">One day</span>` : ""}</p>${p.why ? `<p>${rt(p.why)}</p>` : ""}</li>`).join("")}</ul><p class="note">Check opening times and prices before you go.</p>`
+  };
+  const body = keys.map((k, i) => part(k, i, inner[k]())).join("\n");
+  const used = new Set(["Andika 400", "Andika 700", "Fredoka 600"]), scenes = c.groups.flatMap((g) => g.cards.map((k) => k.cover)).join("") + av;
+  for (const m of scenes.matchAll(/font-family="([^",]+)[^"]*"[^>]*?font-weight="(\d+)"/g)) used.add(`${m[1].trim()} ${m[2]}`);
+  const defs = ($("#paintdefs") || {}).innerHTML || "";
+  return `<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${rt(c.title)}</title>\n<style>\n${keepFonts(used)}\n</style>\n<style>\n${REP_CSS}\n</style></head>\n<body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">${defs}</svg>\n<div class="wrap"><header class="cover"><div class="av">${av}</div><div><h1>${rt(c.title)}</h1><p class="sub">${rt(c.year)}</p><p class="sub">${rt(c.made)}</p></div></header>\n<main>\n${body}\n</main>\n<p class="made">Made with Wonder Companion. This file opens on any computer or tablet with no internet and no sign-in, and you can print it.</p></div></body></html>\n`;
 }
 /* ---------- set-up: once a year, on the teacher's tablet (and, with the PIN, on a child's) ---------- */
 /* Set-up can change the school's settings, the class and whose tablet this is, so it is only ever open on the teacher's own tablet or after the teacher PIN. */
@@ -6009,15 +6233,16 @@ async function saveSettings(patch) {
 }
 
 /* the PIN box. onOk runs once the right PIN has been typed. Keyboard: the box takes the focus, Enter sends it, Escape closes it. */
-let pinOpener = null;
+let pinOpener = null, pinRequired = false, pinWatch = null; /* pinRequired: a box that cannot be cancelled (the tablet is showing a report) */
 function closePinBox() {
   const b = $("#pinBox"); if (!b) return;
   b.closest(".pinback").remove(); document.removeEventListener("keydown", pinKeys, true);
+  clearInterval(pinWatch); pinWatch = null; pinRequired = false;
   try { if (pinOpener && pinOpener.isConnected) pinOpener.focus(); } catch {}
   pinOpener = null;
 }
 function pinKeys(e) {
-  if (e.key === "Escape") { e.preventDefault(); closePinBox(); return; }
+  if (e.key === "Escape") { e.preventDefault(); if (!pinRequired) closePinBox(); return; }
   if (e.key !== "Tab") return;
   const f = $$("input, button", $("#pinBox")).filter((n) => !n.disabled); if (!f.length) { e.preventDefault(); return; }
   const first = f[0], last = f[f.length - 1];
@@ -6025,11 +6250,11 @@ function pinKeys(e) {
   else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 }
-function openPinBox({ title = "Teacher PIN", why = "Enter the teacher PIN.", onOk, opener = null }) {
-  closePinBox(); pinOpener = opener || document.activeElement;
+function openPinBox({ title = "Teacher PIN", why = "Enter the teacher PIN.", goText = "Continue", required = false, onOk, opener = null }) { /* required: no Cancel, and Escape or a tap outside do nothing; the box looks again by itself if the PIN could not be checked or was locked */
+  closePinBox(); pinOpener = opener || document.activeElement; pinRequired = required;
   const msg = el("p", { class: "status", id: "pinBoxMsg", role: "alert" });
   const input = el("input", { id: "pinInput", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: "6", "aria-label": "Teacher PIN", "aria-describedby": "pinBoxMsg" });
-  const go = el("button", { class: "btn", type: "submit", id: "pinGo", text: "Continue" });
+  const go = el("button", { class: "btn", type: "submit", id: "pinGo", text: goText });
   const state = (g) => { /* the box follows what pinStatus found */
     const shut = g.state !== "ok"; input.disabled = shut; go.disabled = shut;
     msg.textContent = { checking: "Checking…", ok: "", locked: `Too many wrong tries. Set-up is locked for ${g.mins} ${g.mins === 1 ? "minute" : "minutes"}.`, unreadable: "Set-up can't be opened right now. The school's settings can't be read. Try again in a little while.", nopin: "No PIN has been set yet. Set one in Set-up on the teacher's tablet first.", nocrypto: "This tablet can't check a PIN safely. Use the teacher's tablet." }[g.state] || "";
@@ -6051,12 +6276,13 @@ function openPinBox({ title = "Teacher PIN", why = "Enter the teacher PIN.", onO
     if (r.why === "wrong") { msg.textContent = `That PIN isn’t right. ${r.left} ${r.left === 1 ? "try" : "tries"} left.`; input.focus(); }
     else state({ state: r.why, mins: r.mins });
   } },
-    el("h3", { id: "pinH", text: title }), el("p", { class: "label", text: why }), input, msg,
-    el("div", { class: "row" }, go, el("button", { class: "btn ghost", type: "button", id: "pinCancel", text: "Cancel", onclick: closePinBox })));
-  const back = el("div", { class: "pinback", onclick: (e) => { if (e.target === back) closePinBox(); } }, form);
+    el("h3", { id: "pinH", text: title }), why ? el("p", { class: "label", text: why }) : null, input, msg,
+    el("div", { class: "row" }, go, required ? null : el("button", { class: "btn ghost", type: "button", id: "pinCancel", text: "Cancel", onclick: closePinBox })));
+  const back = el("div", { class: "pinback", onclick: (e) => { if (e.target === back && !required) closePinBox(); } }, form);
   document.body.append(back); document.addEventListener("keydown", pinKeys, true);
   state({ state: "checking" }); form.tabIndex = -1; form.focus();
   pinStatus().then((g) => { if ($("#pinBox") === form) state(g); });
+  if (required) pinWatch = setInterval(() => { if ($("#pinBox") !== form) { clearInterval(pinWatch); return; } if (input.disabled && !busy) pinStatus().then((g) => { if ($("#pinBox") === form && input.disabled && !busy) state(g); }); }, HASHFAST() ? 1500 : 5000);
 }
 /* "Hello, <name>" on a child's Home: pressing and holding it for 3 seconds opens the PIN box (a tap does nothing). From the keyboard, Tab to the name and hold Enter or Space. Any new Home must keep this: helloLine(name) draws the greeting with the hold on it. */
 const HOLD_MS = 3000;
@@ -6122,7 +6348,7 @@ async function setChildAge(cid, age) {
 }
 if (location.hash === "#test") window.__shelfTest = { vanish: (id) => Store.vanish(id), retract: (id) => Store.retract(id), ids: () => Store.shelf().map((e) => e.id) }; /* for tests only: take a book away, and list the shelf */
 if (location.hash === "#test") window.__keep = { yearEndDue, parseUkDate, ukDate, schoolYearOf, newYearDue, areaOk, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
-if (location.hash === "#test" || HASHFAST()) window.__report = { reportBooks, shownQuestion, foundOut, reportPrompt, validReport, makeReport, reportDelete }; /* for tests only (#fast too: the AI's time limit is short there) */
+if (location.hash === "#test" || HASHFAST()) window.__report = { reportBooks, shownQuestion, foundOut, reportPrompt, validReport, makeReport, reportDelete, showReport, reportHtml, reportName }; /* for tests only (#fast too: the AI's time limit is short there) */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 
 /* the list of children to pick from, on a tablet nobody has set up (the PIN is asked after the pick) and in set-up (the PIN is already in) */
@@ -6175,6 +6401,7 @@ function renderTabletChecks(kind, cid) {
     kind === "child" ? `Put ${nm}’s name on the tablet’s lock screen in its settings (on Android: lock screen message).` : null,
     "Add this page to the home screen so it opens in one tap.",
     "Pin the screen so the child stays on this page and can’t open your other claude.ai chats (on Android: Settings, Security, App pinning).",
+    kind === "teacher" ? "For parents' evening, pin this tablet's screen too." : null,
     "Read-aloud and voice typing need Chrome (an Android tablet or a Chromebook) or the Claude desktop app."
   ].filter(Boolean);
   const again = el("button", { class: "btn small ghost", type: "button", id: "checksAgain", text: "Check again", onclick: () => run() });
@@ -6371,14 +6598,16 @@ async function teacherInit() {
   Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
   if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }
   namesGiveUp = false; if (!School.tried) setTimeout(() => { if (!School.tried) { namesGiveUp = true; renderBanners(); } }, NAME_WAIT() + 50); /* banners about a kept alert wait this long for the children's names, then show the pupil code */
-  if (state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
+  const held = Showing.on; /* a report is showing (or waiting for its PIN): the inbox and the sweep wait until the PIN has been typed */
+  if (!held && state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
   await Teacher.refresh();
-  sweepIfDue().catch(() => {}); /* the first visit on or after the end-of-year date: clear what teachers have handled, then show what it did */
+  if (!held) sweepIfDue().catch(() => {}); /* the first visit on or after the end-of-year date: clear what teachers have handled, then show what it did */
   clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
 }
 
 Store.ready = Store.init();
 Store.ready.then(teacherInit).catch(() => {});
 renderAsk();
+if (showMarkIs()) lockAtStart(Store.ready); /* the page was reloaded while a report was showing: only the PIN box */
 })();
 </script>
