@@ -5176,13 +5176,14 @@ function schoolYearOf(settings, now = new Date()) {
   const y = yearEndDate(day.getFullYear(), S.yearEnd).getTime() < day.getTime() ? day.getFullYear() + 1 : day.getFullYear();
   return { start: dayAfter(yearEndDate(y - 1, S.yearEnd)), end: yearEndDate(y, S.yearEnd) };
 }
+const sweptYear = (S) => (S.lastSweep == null ? null : (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep))); /* the year number of the end date last swept */
 /* Is the sweep due? True from the day after the school year's end date, until the end date's year has been swept (settings.lastSweep is that year number). */
 function yearEndDue(now, settings) {
   const S = readSettings(settings), n = now instanceof Date ? now : new Date(now);
   if (!isFinite(n.getTime())) return false;
   const end = schoolYearOf(S, n).end;
   if (n.getTime() < dayAfter(end).getTime()) return false;
-  const last = S.lastSweep == null ? null : (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep));
+  const last = sweptYear(S);
   return last == null || last < end.getFullYear();
 }
 /* Has the school year ended? (The inbox then asks for new dates.) */
@@ -5901,6 +5902,10 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
       if (!a || !b) { (a ? endIn : startIn).focus(); return "Check the dates: type each as day/month/year, like 01/09/2026."; }
       if (b <= a) { endIn.focus(); return "The school year has to end after it starts."; }
       if (!schoolYearOk({ start: a, end: b })) { endIn.focus(); return "A school year can be at most 13 months long."; }
+      /* dates for a NEW school year (a start after the saved end) wait until the saved year has been swept, or its handled data would be kept a year too long */
+      let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch { return false; }
+      const saved = readSettings(cur).schoolYear;
+      if (saved && a > saved.end && (sweptYear(readSettings(cur)) ?? -1) < +saved.end.slice(0, 4)) { startIn.focus(); return `Next year’s dates can be set after ${ukDate(saved.end)}, once this year’s clear-out has run.`; }
       const ok = await saveSettings({ schoolYear: { start: a, end: b }, yearEndOkAt: Date.now() });
       if (ok) { startIn.value = ukDate(a); endIn.value = ukDate(b); }
       return ok;

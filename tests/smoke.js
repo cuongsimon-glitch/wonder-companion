@@ -4508,6 +4508,24 @@ async function schoolYear(browser) {
     failures.push(...K.errs); await K.page.close();
   }
 
+  // 4b) dates for a new school year are refused until the saved year has been swept; correcting this year's dates is always allowed
+  const SY26 = { start: '2026-09-01', end: '2027-08-31' };
+  const setYear = async (K, a, b) => { await K.page.locator('#setupOpen').click(); await K.page.locator('#schoolStart').waitFor(); await K.page.locator('#schoolStart').fill(a); await K.page.locator('#schoolEnd').fill(b); await K.page.locator('[data-item="yearEnd"] [data-act="good"]').click(); };
+  const R1 = await teacherPage(browser, { clock: '2027-07-01T10:00:00' }, withYear(SY26, { lastSweep: 2026 }), { books: [] });
+  const r1before = JSON.stringify((await stubStore(R1.page))['staff/settings']);
+  await setYear(R1, '01/09/2027', '31/08/2028');
+  await R1.page.waitForFunction(() => /Next year.s dates can be set after 31\/08\/2027, once this year.s clear-out has run\./.test(document.querySelector('#setupStatus').textContent), null, { timeout: 5000 }).catch(() => failures.push('school year: new dates before the sweep got no refusal'));
+  check(JSON.stringify((await stubStore(R1.page))['staff/settings']) === r1before && !(await R1.page.locator('[data-item="yearEnd"] .tick').isVisible()), 'school year: new dates before the sweep were saved');
+  await R1.page.locator('#schoolStart').fill('01/09/2026'); await R1.page.locator('#schoolEnd').fill('18/07/2027'); await R1.page.locator('[data-item="yearEnd"] [data-act="good"]').click();
+  await R1.page.locator('[data-item="yearEnd"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('school year: correcting this year\'s end date was refused'));
+  check(JSON.stringify((await stubStore(R1.page))['staff/settings'].schoolYear) === JSON.stringify({ start: '2026-09-01', end: '2027-07-18' }), 'school year: the corrected end date was not saved');
+  failures.push(...R1.errs); await R1.page.close();
+  const R2 = await teacherPage(browser, { clock: '2027-09-02T10:00:00' }, withYear(SY26, { lastSweep: 2027 }), { books: [] });
+  await setYear(R2, '01/09/2027', '31/08/2028');
+  await R2.page.locator('[data-item="yearEnd"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('school year: new dates after the sweep were refused'));
+  check(JSON.stringify((await stubStore(R2.page))['staff/settings'].schoolYear) === JSON.stringify({ start: '2027-09-01', end: '2028-08-31' }), 'school year: the new dates after the sweep were not saved');
+  failures.push(...R2.errs); await R2.page.close();
+
   // 5) after the end date the inbox asks for new dates, until they are saved
   const NY = withYear(Y26);
   const before0 = await teacherPage(browser, { clock: '2027-07-18T15:00:00' }, NY, { books: [] });
