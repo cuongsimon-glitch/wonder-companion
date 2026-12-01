@@ -89,17 +89,19 @@
     run, fonts check and screenshots; screening code unchanged throughout (no held-out screening test was
     needed). The final code (after the final review's fixes) passed the full smoke twice in a row,
     FONTS PASS, and the screening code is byte-identical.
-  - Not yet published or merged.
+  - Published 2026-12-01 as artifact Version 8 (version id 1796156700-c457, same URL, runtime contract
+    0.2.99) with `downloads`. Live check: every collection empty and nothing visible at `as_level: "interact"`;
+    the stored rule is read and write admin only. A probe-record write was blocked by the session's
+    permission check, so the rule is not yet proven with a record in it.
+  - Merged into `main` (fast-forward to 0762825) after a full smoke PASS and FONTS PASS on the merged result.
 
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
 
 ## Next
-1. With the user's go-ahead: publish to the same URL with `capabilities: { sample: {}, tts: {},
-   dictation: {}, user: { scopes: ["profile"] }, db: { rules: [{ path: "", read: "admin", write: "admin" }] },
-   downloads: true }`, then the live storage check (`children`, `shelves`, `flags`, `reviews`, `reports`
-   as the owner, and nothing at `as_level: "interact"`), then merge to `main`.
+1. Optional: prove the admin-only rule with a probe record (write one as the owner, see nothing at
+   `as_level: "interact"`, delete it); it needs the user's permission for the write.
 2. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
    voice typing, real downloads of a keepsake copy and a report copy, real teacher sign-in, Show on a real
    tablet with the screen pinned, and the DSL trying "Try the safety check".
