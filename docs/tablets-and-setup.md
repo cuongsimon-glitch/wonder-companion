@@ -100,10 +100,13 @@ user can change.
 One screen, three short parts, with sensible defaults already filled in:
 1. **Your class**: type or paste the children's first names (one per line) and choose the age range
    for the class (4–6, 7–9 or 10–11). Any child's range can be changed later.
+   Also (2026-12-01) an optional "Your school's town or area (for places to visit)" line for the
+   Wonder Journey report.
 2. **Safety** (already done if another teacher set it up): safety lead (DSL) name and contact, and a
    test alert; sensitive topics (all ticked, with the locked row "Harm and disclosures are always
-   checked"); Childline (our recommendation, with one "Approve" button); the end-of-year date
-   (31 August). Each has a single "Looks good".
+   checked"); Childline (our recommendation, with one "Approve" button); the school year's start
+   and end dates (DD/MM/YYYY, default 01/09 to 31/08; updated 2026-12-01, replacing a month-and-day
+   end date). Each has a single "Looks good".
 3. **Teacher PIN**: 4–6 digits, entered twice. It is only used to set up or change a child's tablet.
 
 Then, on each child's tablet, once: sign in with the teacher's account, open the page, tap the
@@ -209,6 +212,8 @@ child per tablet).
 ### 6g. Keeping data and keepsake copies
 The year-end sweep runs on the teacher's tablet, on the first visit after the end-of-year date, and
 shows a summary of what it deleted.
+(Updated 2026-12-01: it runs from the day after the school year's end date and also deletes every
+Wonder Journey report; see `docs/decisions.md` for how a year is never skipped when dates change.)
 - **Deleted:** held questions, questions to read, books to check and alerts that a teacher has
   already handled, with their teacher notes.
 - **Never deleted by the sweep:** anything no teacher has handled yet. It stays, with a reminder.

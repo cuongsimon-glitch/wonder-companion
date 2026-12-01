@@ -92,7 +92,7 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
 - The AI's cover line can echo the question in a keepsake copy (it is the book's text, not the typed
   question). A topic name heads a keepsake group even while its "Topic name to read" is waiting.
 - If a note was deleted but its alert failed to delete, the alert loses its "Recorded" mark and stays.
-- A year-end date before 1 July gives a very long keepsake window (untested). Children marked as left
+- A school year that ends before 1 July opens "Give keepsake copies" 30 days before its end date (tested with stand-in dates only). Children marked as left
   stay listed in Set-up for ever.
 - A failed read of a child's shelf hides that child's keepsake row in the inbox silently (Set-up
   still shows the error).
@@ -111,6 +111,32 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
 - The page asks for the `downloads` capability at start-up; consent is asked at the first save.
   Rejections (declined, rate limited, unavailable) show calm messages, tested only with stand-ins.
 
+## Wonder Journey reports
+- Live AI report words and places, a real download of the copy, real touch swiping and a pinned
+  screen were only tested with stand-ins or in a test browser. The places the AI names can be wrong,
+  closed or far away: the teacher reads them, and every report says "Check opening times and prices
+  before you go."
+- The start-up PIN box after a reload during Show stays locked while the settings, the database or
+  the browser's crypto can't be reached (fail closed). It re-checks every 5 seconds; otherwise only
+  clearing the site's data in the browser frees the tablet. Show is disabled until a teacher PIN exists.
+- An alert that arrives while a report is shown is hidden until the teacher leaves the report.
+- Two tabs showing a report: the PIN in one clears the shared mark, so the other reloads to the inbox.
+- Repeated small moves of the end date (each 92 days or fewer) can postpone the year-end sweep; each
+  is a deliberate PIN-gated change in Set-up. A move of more than 92 days sweeps from the old end.
+- A report made after the end date but before the new dates are saved survives until the next sweep.
+- A town or area that contains a child's first name (for example "Ben Rhydding") is dropped from the
+  AI request without telling the teacher, so places are suggested as kinds of places.
+- A book that leaves the shelf (Undo) keeps its linked activities and places in the report until
+  Make again.
+- The Reports row's book count uses the current school year's start date, not the report's own.
+- A failed save after the teacher leaves the check screen is not reported; Looks good can roll back
+  on screen while a Take out made at the same moment stores it as checked.
+- "Make all" ignores a failed delete of a report it made without suggestions (the row then shows
+  "Made: please read"). The "Stopped at…" line is not kept after leaving the screen.
+- A database read that never answers during Make again keeps the check screen locked until the
+  teacher goes back (only the AI call has its own time limit).
+- New on-screen copy uses straight apostrophes ("Amira's"); much older copy uses curly ones.
+
 ## Look and feel
 - Animals are simplified rather than realistic in detail; "forty photos" and "again and again"
   are shown as single still moments.
@@ -123,6 +149,11 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   the checks, not fixed.
 
 ## Tests
+- Under load in a full run, `resuming`, `alertFailure`, the report PIN step and the reduced-motion
+  page-turn timing have each failed once and passed when run alone. Run a failing part alone before
+  assuming a bug.
+- The swipe on the shown report is tested with real touch events (a `hasTouch` context and CDP), not
+  on a real tablet.
 - Timing bugs can hide in a passing smoke test: the save race passed `SMOKE_ONLY` runs and failed
   only in full runs. A direct check that forces the timing (a save started, then a change 40 ms
   later) found it every time.

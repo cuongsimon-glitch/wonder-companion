@@ -69,21 +69,44 @@
     failure in any worker fails the run. `SMOKE_JOBS=1` runs one after another.
   - Not yet published. This version needs the `downloads` capability.
 
+- 2026-12-01: **Wonder Journey report for parents' evening** (new chat from handoff #3; branch
+  `claude/pensive-albattani-xoj130`, which carries the whole teacher-led tablets build).
+  - Brainstormed with the user, design approved (draft 3, after a builder check and two answers), mockup
+    approved (canvas Version 10: Reports, ReportCheck, ReportShow, updated Set-up), plan approved
+    (`docs/superpowers/plans/2026-12-01-wonder-journey-report.md`).
+  - Task 1: the school year's start and end dates (DD/MM/YYYY) and the town or area in Set-up; the sweep
+    and keepsake window follow the dates (swept by date, a pending sweep when the end moves more than
+    92 days later, migration of old settings). Two fix rounds after review.
+  - Task 2: report data, one masked AI request per report, validation, `reports/<cid>`, deletion in the
+    sweep, the keepsake actions and when a child leaves. Fix: the whole class list loads first.
+  - Task 3: the Reports section (Make report, Make all) and the check screen (ticks, Take out, the
+    paragraph, Looks good, Make again). Fix: a failed Make again keeps the teacher's report.
+  - Task 4: Show on the evening (PIN to leave, survives a reload; only `wonder-showing` = "1" in the
+    browser) and Save a copy. Fixes: no child id in browser storage; real touch swipe.
+  - Final whole-branch review: two Important gaps fixed (books arriving after a report start unticked;
+    topic names masked) plus six small fixes.
+  - How it was checked: each task by the engineer, the reviewer and the orchestrator's own full smoke
+    run, fonts check and screenshots; screening code unchanged throughout (no held-out screening test was
+    needed). The final double full-smoke run is recorded below once it finishes.
+  - Not yet published or merged.
+
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
 
 ## Next
-1. Publish this version (the orchestrator, with the user's go-ahead), listing the capabilities
-   including `downloads`.
-2. Live checks inside Claude: a live AI book, the AI fact check, read-aloud, voice typing, real
-   downloads of a keepsake copy, real teacher sign-in on a child's tablet, and the DSL trying real
-   examples in "Try the safety check".
-3. School decisions still open: the safety lead's (DSL's) name, a DPIA (privacy impact assessment)
-   with retention periods, and confirmation from Anthropic that teacher-led use with children on
-   claude.ai is allowed. The user was also asked whether a child should ever be able to delete a book
-   (currently not).
-4. Then write `docs/school-app-plan.md`: the school-run version on the Claude API.
+1. With the user's go-ahead: publish to the same URL with `capabilities: { sample: {}, tts: {},
+   dictation: {}, user: { scopes: ["profile"] }, db: { rules: [{ path: "", read: "admin", write: "admin" }] },
+   downloads: true }`, then the live storage check (`children`, `shelves`, `flags`, `reviews`, `reports`
+   as the owner, and nothing at `as_level: "interact"`), then merge to `main`.
+2. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
+   voice typing, real downloads of a keepsake copy and a report copy, real teacher sign-in, Show on a real
+   tablet with the screen pinned, and the DSL trying "Try the safety check".
+3. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods,
+   confirmation from Anthropic that teacher-led use with children on claude.ai is allowed, and whether a
+   child should ever delete a book (currently not).
+4. Then write `docs/school-app-plan.md`: the school-run version on the Claude API (and, later, the
+   collective of schools and grown-up paths much later in a child's journey).
 
 ## Suggested, not agreed
 - "Wonder next": suggest follow-up questions from the book and the child's shelf.

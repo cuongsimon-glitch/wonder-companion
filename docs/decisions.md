@@ -202,3 +202,35 @@ Each entry gives the date, the decision and the reason.
   details, not stored, not sent to the AI and never reaches a teacher; it only goes into the family
   note the child copies. By design (the question was already read by a teacher); documented in
   `docs/safety.md`.
+- 2026-12-01: **A Wonder Journey report for parents' evening (user).** On the teacher's tablet, one report
+  per child, shown to the family with the child there, and an optional copy file the teacher emails or prints.
+  It shows where the child's imagination went: their book covers with their own questions, a few lessons,
+  a paragraph the AI writes, things to try at home and places to visit. The AI writes; the teacher reads,
+  takes out or edits anything and presses Looks good; only a checked report can be shown or saved. Design:
+  `docs/superpowers/specs/2026-12-01-child-journey-report-design.md`.
+- 2026-12-01: **No grown-up paths or jobs in reports (user).** Pointing children at jobs now "could
+  restrict them"; that comes much later.
+- 2026-12-01: **The report shows the child's own questions (user).** Unlike the keepsake copy, which still
+  leaves typed questions out. Other children's names in a question or topic name show as "my friend".
+- 2026-12-01: **Books on sensitive topics the school lets through are left to the teacher's read (user).**
+  Every book starts ticked except gentle versions; no screening change.
+- 2026-12-01: **A book that arrives after a report was made starts unticked ("New since this report").**
+  A family only sees what a teacher has seen in the report. Cost: one tap per new book.
+- 2026-12-01: **Leaving a shown report needs the teacher PIN, even after a reload.** The tablet keeps only
+  `wonder-showing` = "1" in its browser storage (no name, no id); after a reload and the PIN the teacher
+  lands on the Reports list. Show is disabled until a teacher PIN exists.
+- 2026-12-01: **The school year's start and end dates are set in Set-up as DD/MM/YYYY (user).** Defaults
+  01/09 to 31/08; an end before the start, more than 13 months later, or before today is refused. Reports
+  count books from the start date; the sweep runs from the day after the end date.
+- 2026-12-01: **Swept years are recorded by date (`lastSweepEnd`), and a year is never skipped.** If Set-up
+  moves the end more than 92 days later while the year is not yet swept (a new year set early, or a
+  "correction" that would dodge the sweep), the old end is kept as `pendingSweepEnd` and still swept on
+  time. Smaller moves later just change the date, so a same-year correction never sweeps early. Settings
+  from the earlier build are pinned once, from `lastSweep` + 1 (or the earliest child's year). Earlier
+  ruling "refuse next year's dates until swept" was dropped: it blocked a new school setting up in August.
+- 2026-12-01: **The sweep now also deletes every report**, and "Given to the child", "Delete without a copy"
+  and a child leaving delete that child's report. A report delete that fails can be retried from the keep
+  row; a report-only delete touches nothing else.
+- 2026-12-01: **The school's town or area is checked on its own** (letters and simple punctuation only), not
+  with the question scrubber, which would turn "Milton Keynes" into "[name]". Blank means places are
+  suggested as kinds of places, never named.

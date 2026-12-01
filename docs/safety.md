@@ -142,6 +142,24 @@ These parts were added when the page became teacher-led. Where they differ from 
 
 **The reflection is not screened.** After a book the child may type or say what they found out ("What did you find out?"). The words are scrubbed of personal details but are **not** screened for harm, are not stored, and never reach a teacher or the AI; they appear only in the family note the child copies. This is by design: the question itself was already screened and read by a teacher, and the reflection is optional. A disclosure made only in that box would not reach a teacher. The school should know this and keep the "Tell a grown-up" button in view.
 
+## 6b. The Wonder Journey report (2026-12-01)
+
+Design: `docs/superpowers/specs/2026-12-01-child-journey-report-design.md`. Where it differs from the sections above, this wins for reports.
+
+**What a report is built from.** Only books on the child's shelf that a teacher approved, made since the school year's start date. Never the built-in sample, a held or flagged question, a safety alert, a question to read, a teacher note or a sent-back book; those are never read for a report. A gentle version released after a held question, and any book that arrives after the report was made, start unticked ("New since this report"); the teacher ticks them in if they want.
+
+**What the AI gets.** One request per report, on the teacher's tablet, made only once the whole class list has loaded. It holds, for at most the 30 newest books, the title, the child's question, subject, topic name, lesson titles, whether it was finished and how often it was read, plus the age band and the school's town or area. Every text is masked: this child is `[HERO]`, every other child is "my friend". No name, child id, class, avatar or pronoun is sent. The prompt forbids marks, comparisons, labels, guesses about feelings, health or home, and jobs; it asks only for real places near the given area (or kinds of places when none is given), and treats the books' words as data, not instructions. The answer is checked for shape and length; markup is shown as plain text.
+
+**The teacher decides.** The report opens for the teacher first. They can take out any activity or place, edit the paragraph and untick books; only "Looks good" lets it be shown or saved. The AI never marks a report checked. If the AI fails on "Make again", the teacher's report is kept unchanged.
+
+**On the evening.** "Show" fills the screen with the report alone (no inbox, no other names). Leaving needs the teacher PIN; after a reload the tablet opens on the PIN box only. The tablet keeps only `wonder-showing` = "1" in its browser storage. Show is disabled until a teacher PIN exists.
+
+**The copy.** One `.html` file with no scripts and every text escaped, holding exactly what the checked report shows; other children's names in questions and topic names show as "my friend". The teacher emails it from the school's own account or prints it; the app stores no family email addresses.
+
+**Deletion.** Reports live at `reports/<childId>` in the teacher-only storage. The year-end sweep deletes every report; "Given to the child", "Delete without a copy" and a child leaving delete that child's report (a failed report delete can be retried). A report being made cannot be written back after it was deleted.
+
+**No screening change.** Screening code and word lists are unchanged by this feature.
+
 ## 7. Rules for the AI classifier prompt
 
 Output only JSON: `{"tier":"safe|sensitive|risk","category":"...","reason":"one short line","gentle":true|false}`.

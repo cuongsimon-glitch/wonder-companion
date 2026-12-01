@@ -6,7 +6,8 @@ with a daily Wonder block where children follow their own questions.
 **How it is used.** It is teacher-led. Every tablet, one per child plus the teacher's own, is signed
 in with the teacher's claude.ai account, so children have no accounts. Each child's tablet is set
 once to that child and opens on "Hello" and the child's first name. A teacher sets the school up once a year
-(class, safety lead, sensitive topics, Childline, end-of-year date) and chooses a teacher PIN; the
+(class, the school's town or area, safety lead, sensitive topics, Childline, and the school year's
+start and end dates as DD/MM/YYYY) and chooses a teacher PIN; the
 PIN keeps set-up and tablet changes away from children (press and hold the child's name for 3
 seconds, then the PIN). The design basis is `docs/tablets-and-setup.md`.
 
@@ -31,6 +32,14 @@ assistant checks each book's facts, and only the teacher presses Approve (with U
 the school year a sweep deletes handled items, and each child's books are deleted only after a
 keepsake copy (one `.html` file per child) has been given. Safety rules are in `docs/safety.md`.
 
+**Parents' evening.** On the teacher's tablet a "Reports for parents' evening" section makes a Wonder
+Journey report for each child (one at a time or "Make all" for a class): the child's book covers with
+their own questions, a few lessons, a paragraph the AI writes, things to try at home and places to visit
+near the school. No marks, comparisons, labels or jobs. The AI gets masked text only; the teacher reads,
+edits and presses "Looks good"; then "Show" puts the report alone on screen for the family (leaving needs
+the teacher PIN, even after a reload) and "Save a copy" makes one `.html` file to email or print. Design:
+`docs/superpowers/specs/2026-12-01-child-journey-report-design.md`.
+
 It is one self-contained HTML page published as a claude.ai Artifact
 (https://claude.ai/artifact/TkopEveNKNjwu94PrGGsr8). It uses six capabilities: `sample` (live story
 writing and the fact check), `tts` (read-aloud), `dictation` (voice input), `user` (the profile),
@@ -48,6 +57,8 @@ design basis for the books is `docs/storybook.md`, which builds on `docs/storyte
 - `docs/tablets-and-setup.md`: the approved design for teacher-led tablets, set-up, avatars and
   keepsake copies.
 - `docs/superpowers/plans/2026-11-29-teacher-led-tablets.md`: the build plan for that design (Tasks 1-8).
+- `docs/superpowers/specs/2026-12-01-child-journey-report-design.md` and
+  `docs/superpowers/plans/2026-12-01-wonder-journey-report.md`: the Wonder Journey report's design and plan.
 - `docs/progress.md`: what's done and what's next.
 - `docs/decisions.md`: decisions and the reasons for them.
 - `docs/known-issues.md`: gotchas and open problems.
@@ -64,7 +75,8 @@ whole run. It loads the page with `#fast` and covers: set-up with the PIN; each 
 child's, the teacher's, one not yet set up); the avatar maker and the avatar as hero in every page
 of the sample book; the library, subject shelves and topics; screening on long lists of questions
 (including with topics unticked) and topic names; the teacher's inbox, fact check, Approve and
-Undo; the year-end sweep and keepsake copies; paging by button, keyboard and swipe; read-along
+Undo; the year-end sweep and keepsake copies; the school year's dates (`schoolYear`); Wonder Journey
+reports (`reportData`, `reportScreens`, `reportShow`, including a real touch swipe); paging by button, keyboard and swipe; read-along
 captions; resuming a book; a phone width, dark-mode contrast and reduced motion; stand-in
 `db`/`user`/`tts`/`sample`/`downloads` capabilities (including refusals and a late answer); that the
 child's name never reaches the AI; and that no screen shows "null", "undefined" or "NaN". Any page
