@@ -46,6 +46,8 @@ writing and the fact check), `tts` (read-aloud), `dictation` (voice input), `use
 `db` (all storage, with one admin-only rule) and `downloads` (keepsake copies). These work only when
 the page is opened in Claude. The built-in sample book about the fox camera works anywhere. The
 design basis for the books is `docs/storybook.md`, which builds on `docs/storytelling.md`.
+To republish from a new chat: publish once (it is refused and the live copy is saved), Read a few lines
+of that saved copy, diff it against the last published commit, then publish again.
 
 ## Folder map
 - `wonder-companion/index.html`: the whole app. It holds the styles, the painted SVG scenes, the
@@ -53,7 +55,7 @@ design basis for the books is `docs/storybook.md`, which builds on `docs/storyte
   and check) and the sample book `DEMO`.
 - `tests/smoke.js`: the end-to-end check (see below).
 - `tests/tools/fonts-check.js`: checks the page's built-in fonts and that it makes no outside requests.
-- `tests/tools/dc-check.js`: checks a design-canvas mockup folder (used for the mockups, not the page).
+- `tests/tools/dc-check.js`: checks a design-canvas mockup folder (used for the mockups, not the page); run it on a folder holding `canvas.json` and every artboard file.
 - `docs/tablets-and-setup.md`: the approved design for teacher-led tablets, set-up, avatars and
   keepsake copies.
 - `docs/superpowers/plans/2026-11-29-teacher-led-tablets.md`: the build plan for that design (Tasks 1-8).
@@ -107,6 +109,7 @@ Every brief states:
 2. **Files to read**: exact paths.
 3. **Done when:** a check that can be run or seen, such as a command or what a screenshot must show.
 4. **Tests this replaces:** which existing test checks the change makes obsolete, and that the worker may update them.
+5. **Constraints:** paste the plan's Global Constraints (or the design's binding rules) into the brief; a task's own section doesn't carry them.
 
 ### Checking work
 - Before accepting any worker's output, run its check yourself.
@@ -115,9 +118,13 @@ Every brief states:
 - Never pass on a worker's report unchecked.
 - For any change to screening or word lists, test it yourself on a fresh set of questions the worker has never seen, kept outside the scratchpad; a worker's score on its own lists doesn't count.
 - Safety screening: nothing may lower a tier, and every question a child asks must reach a teacher; reject any change that adds an exception. The one exception is the school's own choice of sensitive topics on the set-up screen; harm and disclosure checks can never be switched off.
+- Before ruling on dates, deletion or retention, list the cases the rule must handle (a brand-new school, a correction, the year boundary) and put them in the fix's "Done when:".
+- When asking the user to publish, ask in the same question for permission to write and delete one probe record for the live access check.
+- If a worker stops at a usage limit, commit its changes as a snapshot on the feature branch, then resume the same worker with SendMessage after the reset.
 
 ### Sessions
 - **Start of every session:** read this file and the three files in `docs/`.
 - **End of every session:** update `docs/progress.md`, add new decisions to `docs/decisions.md`
   and new gotchas to `docs/known-issues.md`. Then run the `reflect` skill to propose skill or
   CLAUDE.md edits, with evidence from this session. The user approves them before you apply them.
+- Write a check's result into the docs only after it has finished.
