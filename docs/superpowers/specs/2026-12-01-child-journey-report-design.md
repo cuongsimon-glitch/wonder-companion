@@ -1,6 +1,6 @@
 # Design: the child's Wonder Journey report for parents' evening
 
-Status: draft 2, 2026-12-01, for the user's approval (after a builder check and two answers from the user). Builds on `docs/tablets-and-setup.md`,
+Status: draft 3, 2026-12-01, for the user's approval (after a builder check, two answers from the user, and the school year's dates). Builds on `docs/tablets-and-setup.md`,
 `docs/safety.md` and `docs/decisions.md`. "(My call)" marks choices the orchestrator made that the
 user can change.
 
@@ -61,6 +61,8 @@ user can change.
   their book covers (unlike the keepsake copy, which keeps leaving them out). Books on sensitive topics
   the school lets children explore are handled by **the teacher's read**: every book starts ticked
   except gentle versions, and the teacher unticks any they'd rather not show. No screening change.
+- On reading draft 2: **Set-up asks for the start and end dates of the school year as DD/MM/YYYY**,
+  and the build uses them wherever they help (section 6h).
 
 ## 5. Approaches considered
 - **A. The AI writes, the teacher reads and edits (chosen).** The tablet builds the parts that come
@@ -76,7 +78,8 @@ user can change.
 ## 6. The design
 
 ### 6a. The report
-Title: "<first name>'s Wonder Journey", with "This school year so far" and the date it was made.
+Title: "<first name>'s Wonder Journey", with the school year from Set-up ("School year 2026 to 2027,
+so far") and the date it was made.
 (My call: the title and section names below; the mockup will test them.)
 
 | Part | What it shows | Made by |
@@ -95,10 +98,9 @@ Title: "<first name>'s Wonder Journey", with "This school year so far" and the d
 - Written in short, plain sentences in the child's age band's reading level, so the child can follow
   it with a grown-up. It speaks to the child as "you", so no pronouns are needed (my call).
 - **Which books count:** the books on the child's shelf that a teacher approved (the same list the
-  keepsake copy uses), made since the most recent end-of-year date. Books from an earlier year that
-  are still on the shelf (waiting for their keepsake copy) don't count and aren't counted on the row
-  (my call: settings hold only the end-of-year date, and shelves outlive the sweep). Never the
-  built-in sample book. A gentle version released after a held
+  keepsake copy uses), made on or after the school year's start date (section 6h). Books from an
+  earlier year that are still on the shelf (waiting for their keepsake copy) don't count and aren't
+  counted on the row (my call: shelves outlive the sweep). Never the built-in sample book. A gentle version released after a held
   question is left out by default; the teacher can tick it in (as with the keepsake copy) (my call).
 - **Few books:** one or two books make a shorter report (the same parts, fewer items). With no books,
   the row says "No books yet" and there is no report to make.
@@ -174,8 +176,33 @@ Title: "<first name>'s Wonder Journey", with "This school year so far" and the d
   into "[name]". Its own check allows only letters, spaces, hyphens, apostrophes, commas and full
   stops: no digits (so no house numbers, phone numbers or postcodes), no "@" and no links. Anything
   else gets "Just the town or area, please." (my call).
+- The "End of the school year" part becomes **"The school year"**, with two dates (section 6h).
 
-### 6h. Storage and deletion
+### 6h. The school year's dates
+- **In Set-up:** "The school year starts" and "The school year ends", each typed and shown as
+  DD/MM/YYYY (user), with one "Looks good". Defaults: the current school year, 01/09 to 31/08 of the
+  next year (the formal academic year in England; today's default end is already 31 August). A date
+  must be real (no 31/02), and the end must come after the start and no more than 13 months later
+  (my call). "Looks good" is remembered as today's "year end looks good" is.
+- **What uses them (my calls):**
+  1. **Reports:** only books made on or after the start date count, and the cover names the year.
+  2. **The year-end sweep:** due on the first visit to the teacher's tablet after the end date, once
+     for that school year (it remembers which end date it swept). This replaces today's guess from
+     the earliest child's record for a school that has never swept. What the sweep deletes and keeps
+     doesn't change, and it still never deletes shelf books.
+  3. **"Give keepsake copies" in the inbox:** from 1 July before the end date until the end date plus
+     60 days, as now, but worked out from the real end date instead of a month and day plus the
+     earliest child's record.
+  4. **A new school year:** once the end date has passed, the teacher's inbox shows "A new school
+     year? Set its dates in Set-up." until new dates are saved. Reports then count from the new
+     start date.
+- **Settings saved by the earlier build** (a month and day only, no school has used it yet) are read
+  as that end date in the current school year until the teacher saves the new dates (left to the
+  engineer how).
+- This changes the timing code of the sweep and the keepsake window built in Task 8, so their tests
+  change with it.
+
+### 6i. Storage and deletion
 - `reports/<childId>`: one document per child, in the teacher-only storage (the existing admin-only
   rule covers it): when it was made, which books it counted, the AI's parts as edited, the teacher's
   "Checked" time. Nothing typed by the child is stored that isn't already on their shelf.
@@ -184,7 +211,7 @@ Title: "<first name>'s Wonder Journey", with "This school year so far" and the d
   child's report too. Removing a child today only marks them as left, so this is a new step.
 - No report data in browser storage.
 
-### 6i. Safety
+### 6j. Safety
 - No screening change: the report only uses books a teacher already approved, and the town or area
   is typed by a teacher. Books on sensitive topics the school left unticked are shown unless the
   teacher unticks them (user); gentle versions start unticked. The existing checks that no child's name reaches the AI must cover the new
@@ -201,6 +228,10 @@ Title: "<first name>'s Wonder Journey", with "This school year so far" and the d
   (including refusal, a late answer and a broken answer); Make all carrying on after a stop; Take out,
   editing and Looks good; Show and leaving with the PIN; Save a copy with a stand-in `downloads`; the
   sweep, "Given to the child", "Delete without a copy" and removing a child deleting the report.
+- The school year's dates: typed as DD/MM/YYYY, wrong dates refused, an end before the start
+  refused; the sweep runs once after the end date and not before; the keepsake section shows from
+  1 July before the end date to 60 days after it; the "new school year" note after the end date;
+  a book made before the start date is not counted.
 - The report and its copy never contain: a held question, alert, note, question to read, sent-back
   book, the sample book, or a gentle version left unticked (checked by planting each one).
 - The stand-in `sample` never receives any child's name (the existing name-leak guard), and another child's first name planted in a shown question appears as "my friend" on the report and in the copy.
