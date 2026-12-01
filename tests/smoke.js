@@ -2273,9 +2273,9 @@ async function setupFlow(browser) {
   await page.locator(`[data-age-for="${mary.cid}"]`).selectOption('10–11');
   await page.waitForFunction((k) => (window.__stub.store[k] || {}).age === '10–11', `children/${mary.cid}`, { timeout: 5000 }).catch(() => failures.push('set-up: changing a child\'s age was not saved'));
   // part 2: every safety item says "Looks good" and shows a tick once pressed
-  const items = ['dsl', 'topics', 'childline', 'yearEnd'];
+  const items = ['dsl', 'topics', 'childline', 'area', 'yearEnd'];
   for (const i of items) check(!(await page.locator(`[data-item="${i}"] .tick`).isVisible()), `safety: "${i}" shows a tick before it was pressed`);
-  check((await page.getByRole('button', { name: 'Looks good', exact: true }).count()) === 3 && (await btn(page, 'Approve').count()) === 1, 'safety: the items do not each offer "Looks good" (Childline: "Approve")');
+  check((await page.getByRole('button', { name: 'Looks good', exact: true }).count()) === 4 && (await btn(page, 'Approve').count()) === 1, 'safety: the items do not each offer "Looks good" (Childline: "Approve")');
   await page.locator('#dslName').fill('Ms Rivers'); await page.locator('#dslContact').fill('01234 567890');
   await page.locator('[data-item="dsl"] [data-act="good"]').click();
   await page.locator('[data-item="dsl"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after the DSL item was pressed'));
@@ -2295,11 +2295,14 @@ async function setupFlow(browser) {
   await page.locator('[data-item="childline"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after Childline was approved'));
   await page.locator('[data-item="yearEnd"] [data-act="good"]').click();
   await page.locator('[data-item="yearEnd"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after the year-end item was pressed'));
+  await page.locator('#schoolArea').fill('Milton Keynes'); await page.locator('[data-item="area"] [data-act="good"]').click();
+  await page.locator('[data-item="area"] .tick').waitFor({ timeout: 5000 }).catch(() => failures.push('safety: no tick after the town or area was pressed'));
   const s1 = settingsOf(await stubStore(page));
   check(s1.dslName === 'Ms Rivers' && s1.dslContact === '01234 567890', 'safety: a later save wiped the DSL');
   check(Object.keys(s1.topics || {}).length === 8 && Object.values(s1.topics).every((v) => v === true) && typeof s1.topicsOkAt === 'number', `safety: topics saved wrongly: ${JSON.stringify(s1.topics)}`);
   check(s1.childline && s1.childline.mode === 'older' && typeof s1.childline.approvedAt === 'number' && s1.childline.approvedBy === 'u_teacher', `safety: Childline approval is ${JSON.stringify(s1.childline)}`);
-  check(s1.yearEnd === '08-31', `safety: the year end is ${s1.yearEnd}`);
+  check(s1.area === 'Milton Keynes', `safety: the town or area is ${JSON.stringify(s1.area)}`);
+  check(s1.schoolYear && /^\d{4}-09-01$/.test(s1.schoolYear.start) && /^\d{4}-08-31$/.test(s1.schoolYear.end) && typeof s1.yearEndOkAt === 'number', `safety: the school year is ${JSON.stringify(s1.schoolYear)}`);
   await page.locator('#testAlert').click();
   await page.waitForFunction(() => /a child’s tablet can send an alert too/.test(document.querySelector('#alertsWorking').textContent), null, { timeout: 5000 }).catch(() => failures.push('safety: the test alert result was not shown in set-up'));
   check(!Object.keys(await stubStore(page)).some((k) => /\/items\/test-/.test(k)), 'safety: the test alert was left behind');
@@ -3965,19 +3968,19 @@ async function keepingData(browser) {
   const sh = (cid, st) => keys(st, `shelves/${cid}/books/`).length;
   // 1) the pure rules: when the sweep is due, and the file name
   const P = await openPageWith(browser, { opts: { tablet: 'none' }, waitFor: '#panel', hash: '#test' });
-  const due = (nowIso, settings, since) => P.page.evaluate(([n, s, w]) => window.__keep.yearEndDue(new Date(n), s, w), [nowIso, settings, since]);
+  const due = (nowIso, settings) => P.page.evaluate(([n, s]) => window.__keep.yearEndDue(new Date(n), s), [nowIso, settings]);
+  const Y25 = { start: '2025-09-01', end: '2026-08-31' }, Y26 = { start: '2026-09-01', end: '2027-08-31' };
   const D = [
-    [['2026-09-01T09:00', { yearEnd: '08-31', lastSweep: 2025 }, null], true, 'the day after 31 August, last swept in 2025'],
-    [['2026-08-31T00:00', { yearEnd: '08-31', lastSweep: 2025 }, null], true, 'on 31 August itself'],
-    [['2026-08-30T23:59', { yearEnd: '08-31', lastSweep: 2025 }, null], false, 'the day before 31 August'],
-    [['2026-12-01T09:00', { yearEnd: '08-31', lastSweep: 2026 }, null], false, 'already swept this year'],
-    [['2027-09-01T09:00', { yearEnd: '08-31', lastSweep: 2026 }, null], true, 'a year later'],
-    [['2026-12-01T09:00', { yearEnd: '08-31', lastSweep: null }, Date.parse('2026-10-01T09:00')], false, 'never swept, but the school only started in October: this year is not over'],
-    [['2027-08-31T09:00', { yearEnd: '08-31', lastSweep: null }, Date.parse('2026-10-01T09:00')], true, 'never swept, on the first 31 August after the school started'],
-    [['2026-12-01T09:00', { yearEnd: '08-31', lastSweep: null }, null], false, 'never swept and nothing to date it from'],
-    [['2026-04-01T09:00', { yearEnd: '03-15', lastSweep: 2025 }, null], true, 'a school whose year ends on 15 March'],
-    [['2026-03-14T09:00', { yearEnd: '03-15', lastSweep: 2025 }, null], false, 'the day before 15 March'],
-    [['2026-09-01T09:00', { yearEnd: 'nonsense', lastSweep: 2025 }, null], true, 'a date that cannot be read falls back to 31 August']
+    [['2026-09-01T09:00', { schoolYear: Y25, lastSweep: 2025 }], true, 'the day after 31 August, last swept in 2025'],
+    [['2026-08-31T00:00', { schoolYear: Y25, lastSweep: 2025 }], false, '31 August itself, the last school day'],
+    [['2026-08-30T23:59', { schoolYear: Y25, lastSweep: 2025 }], false, 'the day before 31 August'],
+    [['2026-12-01T09:00', { schoolYear: Y25, lastSweep: 2026 }], false, 'already swept for 2026'],
+    [['2027-09-01T09:00', { schoolYear: Y26, lastSweep: 2026 }], true, 'a year later'],
+    [['2026-12-01T09:00', { schoolYear: Y26, lastSweep: null }], false, 'never swept, but this school year is not over'],
+    [['2027-09-01T09:00', { schoolYear: Y26, lastSweep: null }], true, 'never swept, the day after the first school year ended'],
+    [['2026-12-01T09:00', { lastSweep: null }], false, 'never swept and no dates saved: the year containing today is not over'],
+    [['2026-04-01T09:00', { schoolYear: { start: '2025-03-16', end: '2026-03-15' }, lastSweep: 2025 }], true, 'a school whose year ends on 15 March'],
+    [['2026-03-15T23:59', { schoolYear: { start: '2025-03-16', end: '2026-03-15' }, lastSweep: 2025 }], false, 'the last day, 15 March']
   ];
   for (const [a, want, why] of D) check((await due(...a)) === want, `keeping: yearEndDue is not ${want} for ${why}`);
   const names = await P.page.evaluate(() => ["D'Arcy", 'Zoë-Test', '<b>x</b>&"', '///', '', 'Mary  Jane', 'Anne-Marie', 'a/b\\c:d*e?f"g<h>i|j'].map((n) => window.__keep.keepsakeName(n)));
@@ -4040,6 +4043,7 @@ async function keepingData(browser) {
   check((await T2.page.evaluate(() => window.__stub.log.deletes.length)) === 0 && (await T2.page.locator('#sweepSummary').count()) === 0, 'sweep: it ran twice in the same year');
   failures.push(...T2.errs); await T2.page.close();
   // the next year it runs again (nothing is left to delete, and it is marked 2027)
+  shared['staff/settings'] = { ...shared['staff/settings'], schoolYear: { start: '2026-09-01', end: '2027-08-31' } }; // the teacher set next year's dates in Set-up
   const T3 = await openPageWith(browser, { context: cxS, opts: { shared: true, clock: '2027-09-02T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
   await T3.page.locator('#sweepSummary').waitFor({ timeout: 8000 }).catch(() => failures.push('sweep: it did not run in the next year'));
   check((await T3.page.evaluate(() => window.__stub.store['staff/settings'].lastSweep)) === 2027 && (await T3.page.locator('[data-sweep-deleted]').textContent()) === '0', 'sweep: next year it did not mark 2027 or deleted something that was not handled');
@@ -4259,7 +4263,7 @@ async function keepingData(browser) {
   check((await DV.page.evaluate(() => window.__stub.log.downloads.length)) === before, 'keepsake: a copy with no books in it was saved');
   failures.push(...DV.errs); await DV.page.close();
   // the inbox section is for the summer only: 1 July to the end-of-year date plus 60 days. Set-up has the same actions all year round.
-  const LATE = { ...KEEP_SETTINGS, lastSweep: 2027 }, school2 = { ...keepStore(), 'staff/settings': LATE, 'children/c_leah1': kidRec('Leah', { status: 'left' }) };
+  const LATE = { ...KEEP_SETTINGS, schoolYear: { start: '2026-09-01', end: '2027-08-31' }, lastSweep: 2027 }, school2 = { ...keepStore(), 'staff/settings': LATE, 'children/c_leah1': kidRec('Leah', { status: 'left' }) };
   const WIN = [['2027-10-15T10:00:00', true, 'inside the 60 days after 31 August'], ['2027-11-15T10:00:00', false, 'in the second year, after the 60 days'], ['2027-03-10T10:00:00', false, 'in March of the second year']];
   for (const [clock, want, why] of WIN) {
     const W = await teacherPage(browser, { clock }, school2, { books: KEEP_BOOKS });
@@ -4378,6 +4382,150 @@ async function keepingData(browser) {
     await shot(V.page, `keeping-setup-${label}.png`);
     failures.push(...V.errs); await V.page.close();
   }
+}
+
+// t9) the school year's dates (DD/MM/YYYY) and the town or area in Set-up, and what the sweep and the keepsake window do with them
+async function schoolYear(browser) {
+  // 1) the pure rules
+  const P = await openPageWith(browser, { opts: { tablet: 'none' }, waitFor: '#panel', hash: '#test' });
+  const parsed = await P.page.evaluate((xs) => xs.map((x) => window.__keep.parseUkDate(x)), ['01/09/2026', '1/9/2026', ' 01.09.2026 ', '29/02/2028', '31-12-2099', '31/02/2027', '29/02/2027', '2026/09/01', '01/13/2026', '1/9/26', '31/12/2100', '01/01/1999', '']);
+  check(JSON.stringify(parsed) === JSON.stringify(['2026-09-01', '2026-09-01', '2026-09-01', '2028-02-29', '2099-12-31', null, null, null, null, null, null, null, null]), `school year: parseUkDate gave ${JSON.stringify(parsed)}`);
+  check((await P.page.evaluate(() => window.__keep.ukDate('2026-09-01'))) === '01/09/2026', 'school year: ukDate("2026-09-01") is not 01/09/2026');
+  const areas = await P.page.evaluate((xs) => xs.map((x) => window.__keep.areaOk(x)), ['Milton Keynes', '  York ', '', "St Mary's, Ōtāhuhu.", 'O’Brien-Town', 'Zürich', '北京', 'MK9 3QA', 'a@b.com', '12 High Street', 'https://x.org', 'Leeds\nYork', 'x'.repeat(81), 'x'.repeat(80), 'Bath <b>', 5]);
+  check(JSON.stringify(areas) === JSON.stringify(['Milton Keynes', 'York', '', "St Mary's, Ōtāhuhu.", 'O’Brien-Town', 'Zürich', '北京', null, null, null, null, null, null, 'x'.repeat(80), null, null]), `school year: areaOk gave ${JSON.stringify(areas)}`);
+  const yearOf = (settings, nowIso) => P.page.evaluate(([s, n]) => { const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; const y = window.__keep.schoolYearOf(s, new Date(n)); return f(y.start) + ' to ' + f(y.end); }, [settings, nowIso]);
+  const Y = [
+    [[{ schoolYear: { start: '2026-09-02', end: '2027-07-18' } }, '2026-12-01T10:00'], '2026-09-02 to 2027-07-18', 'saved dates are used'],
+    [[{}, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'no dates, December: this school year'],
+    [[{}, '2026-08-31T10:00'], '2025-09-01 to 2026-08-31', 'no dates, on 31 August: the year just ending'],
+    [[{}, '2026-09-01T10:00'], '2026-09-01 to 2027-08-31', 'no dates, on 1 September: the new year'],
+    [[{ yearEnd: '07-18' }, '2026-12-01T10:00'], '2026-07-19 to 2027-07-18', 'an old month-and-day end of 18 July'],
+    [[{ yearEnd: '02-29' }, '2026-01-10T10:00'], '2025-03-01 to 2026-02-28', 'an old end of 29 February in a year that has none'],
+    [[{ schoolYear: { start: '2026-09-01', end: '2026-08-31' } }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'an end before the start is not used'],
+    [[{ schoolYear: { start: '2026-09-01', end: '2026-09-01' } }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'an end on the start is not used'],
+    [[{ schoolYear: { start: '2026-09-01', end: '2027-10-01' } }, '2026-12-01T10:00'], '2026-09-01 to 2027-10-01', 'thirteen months is allowed'],
+    [[{ schoolYear: { start: '2026-09-01', end: '2027-10-02' } }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'more than thirteen months is not used'],
+    [[{ schoolYear: { start: '2026-02-30', end: '2027-07-18' } }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'a date that does not exist is not used'],
+    [[{ schoolYear: { start: '2026-09-01' } }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'one date alone is not used'],
+    [[{ yearEnd: 'nonsense' }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'an old end that cannot be read falls back to 31 August'],
+    [[{ schoolYear: 'x' }, '2026-12-01T10:00'], '2026-09-01 to 2027-08-31', 'junk is not used']
+  ];
+  for (const [a, want, why] of Y) { const got = await yearOf(...a); check(got === want, `school year: schoolYearOf gave "${got}", not "${want}": ${why}`); }
+  const due = (nowIso, settings) => P.page.evaluate(([n, s]) => window.__keep.yearEndDue(new Date(n), s), [nowIso, settings]);
+  const newYear = (nowIso, settings) => P.page.evaluate(([n, s]) => window.__keep.newYearDue(new Date(n), s), [nowIso, settings]);
+  const SY = { schoolYear: { start: '2026-09-01', end: '2027-07-18' }, lastSweep: 2026 };
+  const D = [
+    [['2027-07-18T15:00', SY], false, 'the end date itself is the last school day'],
+    [['2027-07-19T08:00', SY], true, 'the morning after the end date'],
+    [['2027-07-19T08:00', { ...SY, lastSweep: 2027 }], false, 'already swept for this end date'],
+    [['2026-12-01T10:00', SY], false, 'in the middle of the year'],
+    [['2027-07-19T08:00', { ...SY, lastSweep: null }], true, 'never swept, the day after the end date'],
+    [['2027-07-18T15:00', { yearEnd: '08-31', lastSweep: 2026 }], false, 'old settings with no dates, before the end'],
+    [['2026-12-01T10:00', { yearEnd: '08-31', lastSweep: null }], false, 'nothing swept and nothing to date it from']
+  ];
+  for (const [a, want, why] of D) check((await due(...a)) === want, `school year: yearEndDue is not ${want} for ${why}`);
+  check(!(await newYear('2027-07-18T15:00', SY)) && (await newYear('2027-07-19T00:00', SY)) && (await newYear('2028-01-01T00:00', SY)), 'school year: newYearDue is wrong around the end date');
+  failures.push(...P.errs); await P.page.close();
+
+  // 2) set-up: the dates and the town or area (today is 1 December 2026)
+  const S1 = await openPageWith(browser, { opts: { tablet: 'teacher', clock: '2026-12-01T10:00:00' }, session: { uid: 'u_teacher' } });
+  const sp = S1.page, settingsNow = async () => (await stubStore(sp))['staff/settings'];
+  await sp.locator('#teacherBtn').click(); await sp.locator('#setupOpen').click(); await sp.locator('[data-part]').first().waitFor();
+  const yi = sp.locator('[data-item="yearEnd"]');
+  const ytext = (await yi.textContent()) || '';
+  check(/The school year/.test(ytext) && /Starts/.test(ytext) && /Ends/.test(ytext) && !/End of the school year/.test(ytext), `school year: the item reads "${ytext.slice(0, 120)}"`);
+  check((await yi.locator('.datehint').allTextContents()).join('|') === 'DD/MM/YYYY|DD/MM/YYYY', 'school year: the two dates do not each have the hint DD/MM/YYYY');
+  check((await sp.locator('#schoolStart').inputValue()) === '01/09/2026' && (await sp.locator('#schoolEnd').inputValue()) === '31/08/2027', `school year: the default is ${await sp.locator('#schoolStart').inputValue()} to ${await sp.locator('#schoolEnd').inputValue()}`);
+  check((await sp.locator('#schoolStart').getAttribute('aria-label')) === 'The school year starts' && (await sp.locator('#schoolEnd').getAttribute('aria-label')) === 'The school year ends', 'school year: the date boxes lack their labels');
+  check((await sp.locator('[data-part="class"] #schoolArea').count()) === 1 && /Your school.s town or area \(for places to visit\)/.test((await sp.locator('[data-part="class"]').textContent()) || ''), 'school year: the town line is not in "Your class"');
+  const goYear = () => yi.locator('[data-act="good"]').click();
+  const say = async (re, why) => { await sp.waitForFunction((s) => new RegExp(s).test(document.querySelector('#setupStatus').textContent), re.source, { timeout: 4000 }).catch(() => failures.push(`school year: ${why}`)); };
+  await sp.locator('#schoolEnd').fill('31/08/2026'); await goYear();
+  await say(/end after it starts/, 'no message for an end before the start');
+  check(!(await settingsNow()) && !(await yi.locator('.tick').isVisible()), 'school year: an end before the start was saved or ticked');
+  await sp.locator('#schoolEnd').fill('31/02/2027'); await goYear();
+  await say(/like 01\/09\/2026/, 'no message for a date that does not exist');
+  check(!(await settingsNow()), 'school year: a date that does not exist was saved');
+  await sp.locator('#schoolEnd').fill('02/10/2027'); await goYear();
+  await say(/at most 13 months/, 'no message for a year over thirteen months');
+  check(!(await settingsNow()), 'school year: a year over thirteen months was saved');
+  await sp.locator('#schoolStart').fill('soon'); await sp.locator('#schoolEnd').fill('18/07/2027'); await goYear();
+  await say(/like 01\/09\/2026/, 'no message for a start that is not a date');
+  check(!(await settingsNow()), 'school year: a start that is not a date was saved');
+  await sp.locator('#schoolStart').fill('01/09/2026'); await sp.locator('#schoolEnd').fill('18/07/2027'); await goYear();
+  await yi.locator('.tick').waitFor({ timeout: 5000 }).catch(() => failures.push('school year: no tick after the dates were saved'));
+  const st1 = await settingsNow();
+  check(st1 && JSON.stringify(st1.schoolYear) === JSON.stringify({ start: '2026-09-01', end: '2027-07-18' }) && typeof st1.yearEndOkAt === 'number', `school year: saved ${JSON.stringify(st1 && st1.schoolYear)}`);
+  const areaItem = sp.locator('[data-item="area"]'), goArea = () => areaItem.locator('[data-act="good"]').click();
+  const before = JSON.stringify(await settingsNow());
+  for (const bad of ['MK9 3QA', 'a@b.com', '12 High Street', 'https://x.org']) {
+    await sp.locator('#schoolArea').fill(bad); await goArea();
+    await sp.waitForFunction(() => /Just the town or area, please\./.test(document.querySelector('#setupStatus').textContent), null, { timeout: 4000 }).catch(() => failures.push(`school year: "${bad}" got no "Just the town or area, please."`));
+    check(JSON.stringify(await settingsNow()) === before && !(await areaItem.locator('.tick').isVisible()), `school year: "${bad}" was saved`);
+    await sp.evaluate(() => { document.querySelector('#setupStatus').textContent = ''; });
+  }
+  await sp.locator('#schoolArea').fill('  Milton Keynes '); await goArea();
+  await areaItem.locator('.tick').waitFor({ timeout: 5000 }).catch(() => failures.push('school year: no tick after the town was saved'));
+  check((await settingsNow()).area === 'Milton Keynes', `school year: the town was saved as "${(await settingsNow()).area}"`);
+  await noJunkText(sp, 'set-up (school year)');
+  await shot(sp, 'setup-school-year.png', true);
+  await sp.locator('#setupBack').click(); await sp.locator('#setupOpen').click(); await sp.locator('#schoolArea').waitFor();
+  check((await sp.locator('#schoolArea').inputValue()) === 'Milton Keynes' && (await sp.locator('#schoolStart').inputValue()) === '01/09/2026' && (await sp.locator('#schoolEnd').inputValue()) === '18/07/2027', 'school year: set-up does not show what was saved');
+  await sp.locator('#schoolArea').fill(''); await goArea();
+  await sp.waitForFunction(() => window.__stub.store['staff/settings'].area === '', null, { timeout: 4000 }).catch(() => failures.push('school year: a blank town was not saved as blank'));
+  failures.push(...S1.errs); await sp.close();
+
+  // 3) the sweep is due from the end date, on the teacher's tablet; settings from the earlier build are given dates on the first visit
+  const OLD = { dslName: 'Ms Rivers', dslContact: '01234 567890', pinSalt: KEEP_SALT, pinHash: sha256(KEEP_SALT + '2468'), yearEnd: '08-31', lastSweep: 2025 };
+  const M1 = await teacherPage(browser, { clock: '2026-09-01T09:00:00' }, { 'children/c_ben01': kidRec('Ben', { createdAt: Date.parse('2025-10-01T09:00:00') }), 'staff/settings': { ...OLD } }, { books: [] });
+  await M1.page.waitForFunction(() => (window.__stub.store['staff/settings'] || {}).lastSweep === 2026, null, { timeout: 8000 }).catch(() => failures.push('school year: settings with no dates and a child from 2025 were not swept on 1 September 2026'));
+  const m1 = (await stubStore(M1.page))['staff/settings'];
+  check(JSON.stringify(m1.schoolYear) === JSON.stringify({ start: '2025-09-01', end: '2026-08-31' }) && m1.lastSweep === 2026 && m1.dslName === 'Ms Rivers' && m1.pinHash === OLD.pinHash, `school year: after the first visit the settings are ${JSON.stringify({ y: m1.schoolYear, s: m1.lastSweep })}`);
+  failures.push(...M1.errs); await M1.page.close();
+  const M2 = await teacherPage(browser, { clock: '2026-12-01T09:00:00' }, { 'staff/settings': { ...OLD } }, { books: [] });
+  await M2.page.waitForFunction(() => (window.__stub.store['staff/settings'] || {}).schoolYear, null, { timeout: 8000 }).catch(() => failures.push('school year: settings with no dates were not given dates on the first visit'));
+  await M2.page.waitForTimeout(1200);
+  const m2 = (await stubStore(M2.page))['staff/settings'];
+  check(JSON.stringify(m2.schoolYear) === JSON.stringify({ start: '2026-09-01', end: '2027-08-31' }) && m2.lastSweep === 2025 && (await M2.page.locator('#sweepSummary').count()) === 0, `school year: with no children in December the settings are ${JSON.stringify({ y: m2.schoolYear, s: m2.lastSweep })}, or it swept`);
+  failures.push(...M2.errs); await M2.page.close();
+
+  // 4) the keepsake window: 1 July before the end date (30 days before it when that is earlier) to 60 days after
+  const withYear = (schoolYear, extra = {}) => ({ ...keepStore(), 'staff/settings': { ...KEEP_SETTINGS, schoolYear, lastSweep: 2027, ...extra } });
+  const Y26 = { start: '2026-09-01', end: '2027-07-18' };
+  const W = [
+    [withYear(Y26), '2027-06-30T10:00:00', false, 'the day before 1 July'], [withYear(Y26), '2027-07-01T10:00:00', true, '1 July'],
+    [withYear(Y26), '2027-09-16T10:00:00', true, '60 days after the end date'], [withYear(Y26), '2027-09-17T10:00:00', false, '61 days after the end date'],
+    [withYear({ start: '2027-09-01', end: '2028-07-20' }, { lastSweepEnd: '2027-07-18' }), '2027-09-16T10:00:00', true, 'the next year\'s dates set early, 60 days after the swept end date'],
+    [withYear({ start: '2027-09-01', end: '2028-07-20' }, { lastSweepEnd: '2027-07-18' }), '2027-09-17T10:00:00', false, 'the next year\'s dates set early, 61 days after the swept end date'],
+    [withYear({ start: '2026-09-01', end: '2027-06-20' }), '2027-05-20T10:00:00', false, 'an end date in June: 31 days before it'],
+    [withYear({ start: '2026-09-01', end: '2027-06-20' }), '2027-05-21T10:00:00', true, 'an end date in June: 30 days before it']
+  ];
+  for (const [store, clock, want, why] of W) {
+    const K = await teacherPage(browser, { clock }, store, { books: KEEP_BOOKS });
+    await K.page.waitForTimeout(2200);
+    const here = (await K.page.locator('#keepsakes:visible').count()) === 1;
+    check(here === want, `school year: the keepsake section is ${here ? 'there' : 'missing'} on ${clock.slice(0, 10)} (${why})`);
+    failures.push(...K.errs); await K.page.close();
+  }
+
+  // 5) after the end date the inbox asks for new dates, until they are saved
+  const NY = withYear(Y26);
+  const before0 = await teacherPage(browser, { clock: '2027-07-18T15:00:00' }, NY, { books: [] });
+  await before0.page.waitForTimeout(1200);
+  check(!(await before0.page.locator('#newYear').isVisible()), 'school year: the new-year note shows on the end date itself');
+  failures.push(...before0.errs); await before0.page.close();
+  const N = await teacherPage(browser, { clock: '2027-07-19T10:00:00' }, NY, { books: [] });
+  await N.page.locator('#newYear').waitFor({ state: 'visible', timeout: 6000 }).catch(() => failures.push('school year: no new-year note the day after the end date'));
+  check(((await N.page.locator('#newYear').textContent().catch(() => '')) || '').includes('A new school year? Set its dates in Set-up.'), 'school year: the new-year note has the wrong words');
+  await shot(N.page, 'inbox-new-year.png');
+  await N.page.locator('#setupOpen').click(); await N.page.locator('#schoolStart').waitFor();
+  await N.page.locator('#schoolStart').fill('01/09/2027'); await N.page.locator('#schoolEnd').fill('18/07/2028');
+  await N.page.locator('[data-item="yearEnd"] [data-act="good"]').click(); await N.page.locator('[data-item="yearEnd"] .tick').waitFor({ timeout: 5000 });
+  await N.page.locator('#setupBack').click(); await N.page.locator('#teacherBack').waitFor();
+  await N.page.waitForTimeout(600);
+  check(!(await N.page.locator('#newYear').isVisible()), 'school year: the new-year note stayed after new dates were saved');
+  check(JSON.stringify((await stubStore(N.page))['staff/settings'].schoolYear) === JSON.stringify({ start: '2027-09-01', end: '2028-07-18' }), 'school year: the new dates were not saved');
+  failures.push(...N.errs); await N.page.close();
 }
 
 // t8 fix) a child's tablet never writes a book back that a teacher gave or deleted, and the keeping functions refuse outside a teacher's tablet or open set-up
@@ -4704,10 +4852,10 @@ async function followUpFixes(browser) {
   }
 }
 
-const ALL_PARTS = [followUpFixes, finalFixes, keepingData, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [followUpFixes, finalFixes, keepingData, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));

@@ -373,6 +373,11 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .setup-in:focus { outline: none; border-color: var(--teal); }
 .part > .setup-in { flex: none; width: 100%; box-sizing: border-box; }
 .part select { font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; min-height: 40px; max-width: 100%; }
+.datecols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.datecol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.datecol .setup-in { flex: none; width: 100%; box-sizing: border-box; }
+.datehead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.datehead label { font-weight: 700; }
 .kidrow { overflow-wrap: anywhere; }
 .topics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 14px; }
 .topics label, .locked-row { display: flex; gap: 8px; align-items: flex-start; }
@@ -2890,11 +2895,39 @@ const Tablet = {
   clear() { try { localStorage.removeItem(TABLET_KEY); } catch {} }
 };
 const TOPIC_IDS = ["death", "illness", "bodies", "babies", "war", "family", "religion", "identity"];
+/* ---------- the school year's dates (typed DD/MM/YYYY, stored YYYY-MM-DD) and the town or area ---------- */
+const pad2 = (n) => String(n).padStart(2, "0");
+const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; /* a local date as YYYY-MM-DD */
+const dateOfIso = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }; /* local midnight */
+const dayAfter = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+function isoOk(s) { /* "YYYY-MM-DD" naming a real day in 2000 to 2099, or null */
+  const m = typeof s === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) : null; if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3]; if (y < 2000 || y > 2099) return null;
+  const t = new Date(y, mo - 1, d); return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d ? s : null;
+}
+function parseUkDate(s) { /* "1/9/2026", "01.09.2026" or " 01-09-2026 " to "2026-09-01"; null if it is not a real date */
+  const m = typeof s === "string" ? /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(s.trim()) : null;
+  return m ? isoOk(`${m[3]}-${pad2(m[2])}-${pad2(m[1])}`) : null;
+}
+function ukDate(iso) { const m = typeof iso === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null; return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; }
+function schoolYearOk(v) { /* { start, end } of real dates, the end after the start and at most 13 months later; otherwise null */
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const a = isoOk(v.start), b = isoOk(v.end); if (!a || !b || b <= a) return null;
+  const gap = (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+  return gap > 13 || (gap === 13 && +b.slice(8) > +a.slice(8)) ? null : { start: a, end: b };
+}
+/* The town or area, for the places the family report suggests. It is typed by a teacher and is NOT passed through scrub() (that would turn "Milton Keynes" into "[name]"): letters of any script, spaces, hyphens, apostrophes, commas and full stops only, so no digits (no house number, phone number or postcode), no "@" and no link. "" is allowed. */
+function areaOk(s) {
+  if (typeof s !== "string") return null;
+  const t = s.trim();
+  return t.length <= 80 && /^[\p{L}\p{M} \-'’,.]*$/u.test(t) ? t : null;
+}
 const DEFAULT_SETTINGS = {
   dslName: "", dslContact: "", pinHash: "", pinSalt: "",
   topics: Object.fromEntries(TOPIC_IDS.map((t) => [t, true])),
   childline: { mode: "older", approvedBy: null, approvedAt: null },
-  yearEnd: "08-31", lastSweep: null, topicsOkAt: null, yearEndOkAt: null /* when a teacher pressed "Looks good" on the topics and on the year end */
+  yearEnd: "08-31" /* only the month and day an earlier build saved: used to give the first school year its dates */, schoolYear: null, area: "",
+  lastSweep: null /* the year number of the end date last swept */, lastSweepEnd: null /* and that end date, YYYY-MM-DD */, topicsOkAt: null, yearEndOkAt: null /* when a teacher pressed "Looks good" on the topics and on the school year */
 };
 function readSettings(v) { /* what is stored is trusted for nothing: every field falls back to its default */
   const d = DEFAULT_SETTINGS, o = v && typeof v === "object" && !Array.isArray(v) ? v : {}, t = o.topics && typeof o.topics === "object" && !Array.isArray(o.topics) ? o.topics : {}, c = o.childline && typeof o.childline === "object" && !Array.isArray(o.childline) ? o.childline : {};
@@ -2903,7 +2936,8 @@ function readSettings(v) { /* what is stored is trusted for nothing: every field
     dslName: strOf(o.dslName, "", 120), dslContact: strOf(o.dslContact, "", 160), pinHash: strOf(o.pinHash, "", 200), pinSalt: strOf(o.pinSalt, "", 200),
     topics: Object.fromEntries(TOPIC_IDS.map((k) => [k, own(t, k) && typeof t[k] === "boolean" ? t[k] : d.topics[k]])),
     childline: { mode: ["older", "all", "none"].includes(c.mode) ? c.mode : d.childline.mode, approvedBy: strOf(c.approvedBy, "", 120) || null, approvedAt: num(c.approvedAt) },
-    yearEnd: typeof o.yearEnd === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(o.yearEnd) ? o.yearEnd : d.yearEnd, lastSweep: num(o.lastSweep), topicsOkAt: num(o.topicsOkAt), yearEndOkAt: num(o.yearEndOkAt)
+    yearEnd: typeof o.yearEnd === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(o.yearEnd) ? o.yearEnd : d.yearEnd, schoolYear: schoolYearOk(o.schoolYear), area: areaOk(o.area) || "",
+    lastSweep: num(o.lastSweep), lastSweepEnd: isoOk(o.lastSweepEnd), topicsOkAt: num(o.topicsOkAt), yearEndOkAt: num(o.yearEndOkAt)
   };
 }
 function readChild(cid, v) {
@@ -5081,7 +5115,7 @@ async function renderTeacher(msg = "") {
     el("div", { class: "tmain" },
       el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
       el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
-      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, just, sweepBox(),
+      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, just, sweepBox(), newYearNote(),
       el("section", { class: "tsec", "aria-labelledby": "alertsH" }, el("h3", { id: "alertsH", text: "Safety alerts" }), el("div", { class: "row" }, all), list, unrecordedLine()),
       books, questions, keep ? keep.node : null, tryBox(),
       el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))),
@@ -5091,6 +5125,7 @@ async function renderTeacher(msg = "") {
   if (state.step !== "teacher") return;
   const done = (m) => { renderTeacher(m); Teacher.refresh(); };
   updateUnrecorded();
+  $("#newYear").hidden = !(School.settingsOk && newYearDue(new Date(), School.settings));
   if (!ok) list.replaceChildren(el("p", { class: "warn", text: "The inbox could not be read. Check the connection and open it again." }));
   else if (!Teacher.rows.length) list.replaceChildren(el("p", { id: "inboxEmpty", text: Teacher.showAll ? "No alerts yet." : "No open alerts." }));
   else list.replaceChildren(...Teacher.rows.map((r) => flagRow(r, done)));
@@ -5131,16 +5166,29 @@ async function doRelease(book, rel) {
 }
 /* ---------- keeping data: the year-end sweep, keepsake copies, and what a teacher does for one child ---------- */
 /* Sensitive data that a teacher has dealt with is deleted at the end of the school year. A child's books are deleted only after a keepsake copy has been given, or, behind the teacher PIN, when a family asks for them to be deleted. The sweep never touches anything a teacher has not dealt with, and never touches a book. */
-const yearEndDate = (y, ye) => { const [m, d] = String(ye).split("-").map(Number); return new Date(y, m - 1, d); };
-const yearEndYear = (now, ye) => (yearEndDate(now.getFullYear(), ye).getTime() <= now.getTime() ? now.getFullYear() : now.getFullYear() - 1); /* the year of the latest end-of-year date that has come */
-/* Is the sweep due? True on or after the first end-of-year date that has not been swept. settings.lastSweep is the year swept. If nothing has ever been swept, the first date is the first one after `since` (when the school began, as the earliest child's record): a school that started in October has not yet had a year end. With neither, never. */
-function yearEndDue(now, settings, since = null) {
+const yearEndDate = (y, ye) => { const [m, d] = String(ye).split("-").map(Number); return new Date(y, m - 1, Math.min(d, new Date(y, m, 0).getDate())); }; /* 29 February in a year without one is 28 February */
+const asDate = (x) => { const d = x instanceof Date ? x : new Date(x); return isFinite(d.getTime()) ? d : new Date(); };
+/* The school year in force: the dates a teacher saved. With none (settings an earlier build saved: a month and day only), the school year that holds the day the school began using this page (the earliest child's record, or today if there is none) and ends on that month and day, starting the day after the one before. Its end date is the last school day. */
+function schoolYearOf(settings, now = new Date()) {
+  const S = readSettings(settings);
+  if (S.schoolYear) return { start: dateOfIso(S.schoolYear.start), end: dateOfIso(S.schoolYear.end) };
+  const t = asDate(schoolSince() ?? now), day = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const y = yearEndDate(day.getFullYear(), S.yearEnd).getTime() < day.getTime() ? day.getFullYear() + 1 : day.getFullYear();
+  return { start: dayAfter(yearEndDate(y - 1, S.yearEnd)), end: yearEndDate(y, S.yearEnd) };
+}
+/* Is the sweep due? True from the day after the school year's end date, until the end date's year has been swept (settings.lastSweep is that year number). */
+function yearEndDue(now, settings) {
   const S = readSettings(settings), n = now instanceof Date ? now : new Date(now);
   if (!isFinite(n.getTime())) return false;
-  let next = null;
-  if (S.lastSweep != null) next = (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep)) + 1;
-  else if (typeof since === "number" && since > 0) { const s = new Date(since), y = s.getFullYear(); next = yearEndDate(y, S.yearEnd).getTime() > s.getTime() ? y : y + 1; }
-  return next != null && yearEndYear(n, S.yearEnd) >= next;
+  const end = schoolYearOf(S, n).end;
+  if (n.getTime() < dayAfter(end).getTime()) return false;
+  const last = S.lastSweep == null ? null : (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep));
+  return last == null || last < end.getFullYear();
+}
+/* Has the school year ended? (The inbox then asks for new dates.) */
+function newYearDue(now, settings) {
+  const n = now instanceof Date ? now : new Date(now);
+  return isFinite(n.getTime()) && n.getTime() >= dayAfter(schoolYearOf(settings, n).end).getTime();
 }
 const SWEPT_ALERT = ["declined", "closed", "released"]; /* an alert a teacher has dealt with; new, seen and talked are still open */
 /* One child: what is handled goes (the item first, then its teacher note); what is not stays and is counted with the reason. The first read or delete that fails stops everything (an error with .sweep). */
@@ -5208,11 +5256,15 @@ async function sweepIfDue() {
     try {
       await schoolBounded(); if (!School.ok) return null;
       let raw; try { const sn = await dbCap.doc("staff/settings").get(); raw = sn.exists ? sn.data() : null; if (sn.exists && (!raw || typeof raw !== "object" || Array.isArray(raw))) return null; } catch { return null; } /* settings that cannot be read: do nothing */
-      const S = readSettings(raw), now = new Date(), since = schoolSince();
-      if (!yearEndDue(now, S, since)) return null;
-      const year = yearEndYear(now, S.yearEnd), res = await sweep();
-      res.year = year; res.at = now.getTime(); res.endLabel = yearEndDate(year, S.yearEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-      if (!res.failed && !(await saveSettings({ lastSweep: year }))) res.failed = "It finished, but the year could not be marked as done."; /* it will check again next time; there is nothing left to delete by then */
+      let S = readSettings(raw); const now = new Date();
+      if (raw && !S.schoolYear) { /* settings an earlier build saved: pin the dates they mean, the first time */
+        const y = schoolYearOf(S, now); S = { ...S, schoolYear: { start: isoOf(y.start), end: isoOf(y.end) } };
+        await saveSettings({}); /* writes the same dates; if it fails, the same dates are worked out again next time */
+      }
+      if (!yearEndDue(now, S)) return null;
+      const end = schoolYearOf(S, now).end, year = end.getFullYear(), res = await sweep();
+      res.year = year; res.at = now.getTime(); res.endLabel = end.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      if (!res.failed && !(await saveSettings({ lastSweep: year, lastSweepEnd: isoOf(end) }))) res.failed = "It finished, but the year could not be marked as done."; /* it will check again next time; there is nothing left to delete by then */
       Teacher.sweep = res; updateTeacherBtn();
       if (state.step === "teacher") renderTeacher();
       Teacher.refresh();
@@ -5229,6 +5281,7 @@ const KEPT_WORD = {
   undelivered: (n) => `${plural(n, "approved or released book")} that ${n === 1 ? "has" : "have"} not reached the child’s shelf yet`,
   held: (n) => `${n === 1 ? "1 item" : n + " items"} you held back`
 };
+const newYearNote = () => el("div", { class: "banner info", id: "newYear", role: "status", hidden: true }, el("span", { text: "A new school year? Set its dates in Set-up." })); /* shown once the school year's end date has passed, until new dates are saved (renderTeacher decides, after the settings are read) */
 function sweepBox() { /* the summary, with counts and reasons only: never a child's name or words */
   const r = Teacher.sweep; if (!r) return null;
   const li = (key, text) => el("li", { "data-sweep-reason": key, text });
@@ -5431,17 +5484,15 @@ function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
   return { node, load };
 }
 const schoolSince = () => { const t = [...School.children.values()].map((c) => c.createdAt).filter((x) => x > 0); return t.length ? Math.min(...t) : null; }; /* when the school began using this page: the earliest child's record */
-/* The inbox offers keepsake copies from 1 July (not before the first 1 July after the school began) until that year's end-of-year date plus 60 days. The same actions are in Set-up all year round, for every child and every child who has left. */
+/* The inbox offers keepsake copies from 1 July of the end date's year (from 30 days before the end date when that falls before 1 July) until 60 days after the end date. It stays open 60 days after the last swept end date too, so saving next year's dates early does not close it. The same actions are in Set-up all year round, for every child and every child who has left. */
 const KEEP_AFTER_DAYS = 60;
 function keepsakeOpen(now) {
-  const since = schoolSince(), ye = School.settings.yearEnd; let y0 = now.getFullYear() - 2;
-  if (since != null) { const s0 = new Date(since); y0 = yearEndDate(s0.getFullYear(), ye).getTime() > s0.getTime() ? s0.getFullYear() : s0.getFullYear() + 1; }
-  for (const y of [now.getFullYear() - 1, now.getFullYear()]) {
-    if (y < y0) continue;
-    const start = new Date(y, 6, 1), end0 = yearEndDate(y, ye), end = yearEndDate(end0.getTime() >= start.getTime() ? y : y + 1, ye);
-    if (now.getTime() >= start.getTime() && now.getTime() <= end.getTime() + KEEP_AFTER_DAYS * 86400000) return true;
-  }
-  return false;
+  const S = School.settings, t = now.getTime();
+  const within = (e) => {
+    const jul = new Date(e.getFullYear(), 6, 1), from = e.getTime() >= jul.getTime() ? jul : new Date(e.getFullYear(), e.getMonth(), e.getDate() - 30);
+    return t >= from.getTime() && t < new Date(e.getFullYear(), e.getMonth(), e.getDate() + KEEP_AFTER_DAYS + 1).getTime();
+  };
+  return within(schoolYearOf(S, now).end) || (S.lastSweepEnd != null && within(dateOfIso(S.lastSweepEnd)));
 }
 function keepSection() {
   if (!dbCap) return null;
@@ -5449,7 +5500,7 @@ function keepSection() {
   const node = el("section", { class: "tsec", id: "keepsakes", "aria-labelledby": "keepH", hidden: true }, el("h3", { id: "keepH", text: "Give keepsake copies" }),
     el("p", { class: "label", text: "Each child can have a copy of their books to keep: one file that opens on any computer or tablet with no internet. Tick the books to put in it, press Make copy, give the file to the family the way your school usually does, then press Given to the child. Only then are that child’s books deleted." }), body);
   const fill = async () => {
-    if (!keepsakeOpen(new Date())) { node.remove(); return; } /* before the first 1 July */
+    if (!keepsakeOpen(new Date())) { node.remove(); return; } /* outside the summer window */
     node.hidden = false;
     const kids = [...School.children.values()].sort((a, b) => (a.cls || "").localeCompare(b.cls || "") || a.name.localeCompare(b.name));
     if (!kids.length) { body.replaceChildren(el("p", { class: "label", text: "No children yet. Add your class in Set-up." })); return; }
@@ -5529,6 +5580,7 @@ async function saveSettings(patch) {
   if (!dbCap || !Setup.open()) return false;
   let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch { return false; }
   const next = { ...cur, ...patch, updatedAt: Date.now(), updatedBy: Store.uid || null };
+  if (!readSettings(next).schoolYear) { const y = schoolYearOf(next); next.schoolYear = { start: isoOf(y.start), end: isoOf(y.end) }; } /* the dates are pinned at the first save */
   if (!(await dbTry(() => dbCap.doc("staff/settings").set(next)))) return false;
   School.settings = readSettings(next); School.settingsOk = true;
   Teacher.dsl = { name: School.settings.dslName, contact: School.settings.dslContact };
@@ -5648,7 +5700,7 @@ async function setChildAge(cid, age) {
   School.children.set(cid, { ...School.children.get(cid), age }); return true;
 }
 if (location.hash === "#test") window.__shelfTest = { vanish: (id) => Store.vanish(id), retract: (id) => Store.retract(id), ids: () => Store.shelf().map((e) => e.id) }; /* for tests only: take a book away, and list the shelf */
-if (location.hash === "#test") window.__keep = { yearEndDue, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
+if (location.hash === "#test") window.__keep = { yearEndDue, parseUkDate, ukDate, schoolYearOf, newYearDue, areaOk, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 
 /* the list of children to pick from, on a tablet nobody has set up (the PIN is asked after the pick) and in set-up (the PIN is already in) */
@@ -5726,7 +5778,6 @@ function renderTabletChecks(kind, cid) {
 
 /* the set-up screen: three short parts with the sensible answers already filled in */
 const TOPIC_LABEL = { death: "Death and grief", illness: "Illness and injury", bodies: "Bodies and growing up", babies: "Where babies come from", war: "War and violence", family: "Family changes", religion: "Religion and belief", identity: "Identity" };
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 async function renderSetup(msg = "", { focusPin = false } = {}) {
   if (!Setup.open()) { renderAsk(""); return; } /* never on a child's tablet without the PIN */
   setStep("setup");
@@ -5737,6 +5788,20 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
   const say = (t) => { status.textContent = t; };
   const S = School.settings;
   const unreadable = !School.ok || !School.settingsOk;
+
+  /* An item has one "Looks good" (Childline: "Approve"). A tick shows once saved, and goes if the item is changed. */
+  const item = (key, title, body, { goText = "Looks good", done, save, extra = [] }) => {
+    const tick = el("span", { class: "tick", hidden: !done, text: "✓ Done" });
+    const go = el("button", { class: "btn small teal", type: "button", "data-act": "good", text: goText, onclick: async () => {
+      go.disabled = true; say("Saving…");
+      const r = await save();
+      go.disabled = false;
+      if (r === true) { tick.hidden = false; say("Saved."); } else { tick.hidden = true; say(typeof r === "string" ? r : "That could not be saved. The school’s settings may not be readable right now. Try again in a moment."); }
+    } });
+    const wrap = el("div", { class: "sitem", "data-item": key }, el("div", { class: "row" }, el("h4", { text: title }), tick), body, el("div", { class: "row" }, go, extra));
+    wrap.addEventListener("input", () => { tick.hidden = true; }); wrap.addEventListener("change", () => { tick.hidden = true; });
+    return wrap;
+  };
 
   /* part 1: your class */
   const names = el("textarea", { id: "classNames", rows: "5", "aria-label": "The children’s first names, one on each line", placeholder: "One first name on each line. You can paste a list." });
@@ -5788,25 +5853,19 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
     if (made.length === lines.length) { names.value = ""; say(`Added ${made.length === 1 ? "1 child" : made.length + " children"}.`); }
     else { names.value = lines.slice(made.length).join("\n"); /* one child is saved for each line, in order, and it stops at the first failure: what was saved may have been renamed ("Sam 2") or cut, so go by position, not by the text */ say(made.length ? `Added ${made.length} of ${lines.length}. The rest could not be saved; they are still in the box. Press the button again.` : "Nothing could be saved. Check the connection and try again."); }
   } });
+  const areaIn = el("input", { class: "setup-in", id: "schoolArea", type: "text", maxlength: "80", autocomplete: "off", "aria-label": "Your school’s town or area (for places to visit)", placeholder: "Optional, for example Milton Keynes" });
+  areaIn.value = S.area;
+  const areaItem = item("area", "Your school’s town or area (for places to visit)", el("div", {}, el("p", { class: "label", text: "Only the town or area, such as “Milton Keynes”: letters only, no street, number or postcode. Left blank, places are suggested as kinds of places and never named." }), el("div", { class: "row" }, areaIn)), {
+    done: !!S.area,
+    save: () => { const a = areaOk(areaIn.value); if (a == null) { areaIn.focus(); return "Just the town or area, please."; } return saveSettings({ area: a }); }
+  });
   const part1 = el("section", { class: "part", "data-part": "class", "aria-labelledby": "partClassH" }, el("h3", { id: "partClassH", text: "Your class" }),
     el("p", { class: "label", text: "Type or paste the children’s first names, one on each line, and choose their age range. You can change any child’s range below." }),
-    clsIn, names, el("div", { class: "row" }, el("span", { class: "label", text: "Age range" }), ageSeg), el("div", { class: "row" }, add),
+    clsIn, names, el("div", { class: "row" }, el("span", { class: "label", text: "Age range" }), ageSeg), el("div", { class: "row" }, add), areaItem,
     el("h4", { text: "Children in the school" }), list, leftBox);
   drawList();
 
-  /* part 2: safety. Each item has one "Looks good" (Childline: "Approve"). A tick shows once saved, and goes if the item is changed. */
-  const item = (key, title, body, { goText = "Looks good", done, save, extra = [] }) => {
-    const tick = el("span", { class: "tick", hidden: !done, text: "✓ Done" });
-    const go = el("button", { class: "btn small teal", type: "button", "data-act": "good", text: goText, onclick: async () => {
-      go.disabled = true; say("Saving…");
-      const r = await save();
-      go.disabled = false;
-      if (r === true) { tick.hidden = false; say("Saved."); } else { tick.hidden = true; say(typeof r === "string" ? r : "That could not be saved. The school’s settings may not be readable right now. Try again in a moment."); }
-    } });
-    const wrap = el("div", { class: "sitem", "data-item": key }, el("div", { class: "row" }, el("h4", { text: title }), tick), body, el("div", { class: "row" }, go, extra));
-    wrap.addEventListener("input", () => { tick.hidden = true; }); wrap.addEventListener("change", () => { tick.hidden = true; });
-    return wrap;
-  };
+  /* part 2: safety. Each item has one "Looks good" (Childline: "Approve"). */
   const dn = el("input", { class: "setup-in", type: "text", id: "dslName", maxlength: "120", "aria-label": "Safeguarding lead’s name", placeholder: "Name" }), dc = el("input", { class: "setup-in", type: "text", id: "dslContact", maxlength: "160", "aria-label": "Safeguarding lead’s phone or email", placeholder: "Phone or email" });
   dn.value = S.dslName; dc.value = S.dslContact;
   const works = el("p", { id: "alertsWorking", role: "status", text: Teacher.alertsOk == null ? "" : TEST_WORD[Teacher.alertsOk ? "yes" : "no"] });
@@ -5831,15 +5890,20 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
     goText: "Approve", done: !!S.childline.approvedAt,
     save: () => saveSettings({ childline: { mode: mode.value, approvedBy: Store.uid || "a teacher", approvedAt: Date.now() } })
   });
-  const [mm, dd] = S.yearEnd.split("-").map(Number);
-  const month = el("select", { id: "yearMonth", "aria-label": "Month the school year ends" }, MONTH_NAMES.map((m, i) => el("option", { value: String(i + 1), text: m }))), day = el("input", { class: "setup-in", id: "yearDay", type: "number", min: "1", max: "31", "aria-label": "Day the school year ends", style: "flex:0 0 5rem" });
-  month.value = String(mm); day.value = String(dd);
-  const yearItem = item("yearEnd", "End of the school year", el("div", {}, el("p", { class: "label", text: "Held questions and handled alerts are deleted after this date. The usual date is 31 August." }), el("div", { class: "row" }, day, month)), {
+  const yr = schoolYearOf(S, new Date());
+  const dateIn = (id, label, iso) => el("input", { class: "setup-in", id, type: "text", inputmode: "numeric", maxlength: "10", autocomplete: "off", "aria-label": label, placeholder: "DD/MM/YYYY", value: ukDate(iso) });
+  const startIn = dateIn("schoolStart", "The school year starts", isoOf(yr.start)), endIn = dateIn("schoolEnd", "The school year ends", isoOf(yr.end));
+  const dateCol = (label, input) => el("div", { class: "datecol" }, el("div", { class: "datehead" }, el("label", { for: input.id, text: label }), el("span", { class: "datehint label", text: "DD/MM/YYYY" })), input);
+  const yearItem = item("yearEnd", "The school year", el("div", {}, el("p", { class: "label", text: "Held questions and handled alerts are deleted after the last day. Keepsake copies are offered from 1 July. The usual dates are 1 September and 31 August." }), el("div", { class: "datecols" }, dateCol("Starts", startIn), dateCol("Ends", endIn))), {
     done: !!S.yearEndOkAt,
     save: async () => {
-      const m = Number(month.value), d = Number(day.value), max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
-      if (!Number.isInteger(d) || d < 1 || d > max) { day.focus(); return "That day isn’t in that month. Check the date."; }
-      return saveSettings({ yearEnd: `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, yearEndOkAt: Date.now() });
+      const a = parseUkDate(startIn.value), b = parseUkDate(endIn.value);
+      if (!a || !b) { (a ? endIn : startIn).focus(); return "Check the dates: type each as day/month/year, like 01/09/2026."; }
+      if (b <= a) { endIn.focus(); return "The school year has to end after it starts."; }
+      if (!schoolYearOk({ start: a, end: b })) { endIn.focus(); return "A school year can be at most 13 months long."; }
+      const ok = await saveSettings({ schoolYear: { start: a, end: b }, yearEndOkAt: Date.now() });
+      if (ok) { startIn.value = ukDate(a); endIn.value = ukDate(b); }
+      return ok;
     }
   });
   const part2 = el("section", { class: "part", "data-part": "safety", "aria-labelledby": "partSafetyH" }, el("h3", { id: "partSafetyH", text: "Safety" }),
