@@ -56,3 +56,8 @@
 - Timing bugs can hide in a passing smoke test: the save race above passed `SMOKE_ONLY` runs
   and failed only in full runs. A direct check that forces the timing (a save started, then a
   change 40 ms later) found it every time.
+- A child whose only books are approved but not yet on their shelf has no "Delete without a copy"
+  button (the row shows only when the shelf has a book). "Given to the child" deletes such books too,
+  although the copy could not hold them (found 2026-12-01).
+- `window.__shelfTest` (with `#test`) lists the shelf and takes a book away, for the late-read test.
+

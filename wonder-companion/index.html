@@ -129,13 +129,15 @@
     user: { scopes: ["profile"] },
     db: { rules: [
       { path: "", read: "admin", write: "admin" }
-    ] }
+    ] },
+    downloads: true
   }
   One rule: everything is teacher-only (an Editor or the owner). Every tablet, a child's or the teacher's, is signed in with the teacher's own claude.ai account, so children have no accounts.
-  The browser keeps one thing about whose tablet it is: localStorage "wonder-tablet" is {"kind":"child","cid":"<child id>"} or {"kind":"teacher"}. With neither, or with a child id that is not in children, the page says "Ask your teacher to set up this tablet".
-  Paths: children/<cid> (the child's profile; ids are "c_" and 4 to 40 letters or digits); shelves/<cid>/books/<bookId> (the child's books); flags/<cid>/items/<id> and a summary at flags/<cid>; reviews/<cid>/items/<id> and a summary at reviews/<cid>; staff/settings (the school's settings, the DSL, and the teacher PIN as a salted SHA-256 hash); staffnotes/<cid>__<id>.
+  The browser keeps three things, and no books: localStorage "wonder-tablet" ({"kind":"child","cid":"<child id>"} or {"kind":"teacher"}: whose tablet it is), "wonder-pin-tries" (the PIN lock-out counter) and "wonder-alerts-pending" (an alert that could not be sent yet: tier, category, time and child id only, never the words). With no "wonder-tablet", or with a child id that is not in children, the page says "Ask your teacher to set up this tablet".
+  Paths: children/<cid> (the child's profile; ids are "c_" and 4 to 40 letters or digits); shelves/<cid>/books/<bookId> (the child's books); topics/<cid>/items/<tid> (the child's own topics, by scrubbed name); flags/<cid>/items/<id> and a summary at flags/<cid>; reviews/<cid>/items/<id> and a summary at reviews/<cid>; staff/settings (the school's settings, the DSL, and the teacher PIN as a salted SHA-256 hash); staffnotes/<cid>__<id>.
   A child's tablet writes a new book to reviews/<cid>/items/<bookId>; a teacher approves or sends it back from the inbox, and the child's page then moves an approved book onto their shelf.
-  The teacher PIN is a gate in the page (press and hold the child's name for 3 seconds, then the PIN): it keeps set-up and tablet assignment away from children, but the account behind the page is the teacher's. The PIN is never stored; only its salted hash is, and 5 wrong tries lock the box for 5 minutes (counter in localStorage "wonder-pin-tries").
+  downloads is for the keepsake copies (one .html file for each child, saved by the teacher).
+  The teacher PIN is a gate in the page (press and hold the child's name for 3 seconds, then the PIN): it keeps set-up and tablet assignment away from children, but the account behind the page is the teacher's. The PIN is never stored; only its salted hash is, and 5 wrong tries lock the box for 5 minutes.
   Because the page on a child's tablet runs with the teacher's account, the rules cannot tell a child's page from the teacher's: nothing in the page lets a child reach a teacher screen, but this is a limit of the prototype and not a lock. -->
 <style>
 /* An animated storybook. Home -> Library -> Teacher check -> Read the book -> What did you find out? -> Family note.
@@ -2734,7 +2736,7 @@ RULES
 }
 const higher = (a, b) => (TIER_RANK[b.tier] > TIER_RANK[a.tier] ? b : a);
 async function aiClassify(clean, age, signal) {
-  const out = await sampleFn.json(classifierPrompt(clean, age, School.settings.topics), { modelTier: "quick", cache: false, signal });
+  const out = await sampleFn.json(classifierPrompt(maskNames(clean), age, School.settings.topics), { modelTier: "quick", cache: false, signal }); /* the words the AI reads have every first name from the school turned into [HERO]; the local check has already read them as typed, and the AI can only raise the tier */
   if (!out || typeof out !== "object" || Array.isArray(out) || !own(TIER_RANK, out.tier)) throw { code: "bad_json" };
   const category = CATEGORIES.includes(out.category) ? out.category : out.tier === "safe" ? "none" : "unclear";
   return { tier: out.tier, category, reason: scrub(strOf(out.reason, "", 160)).text, gentle: out.gentle === true };
@@ -2757,7 +2759,7 @@ async function screen(clean, raw, age, ctl = null) {
   const source = ai.tier === local.tier ? "both" : win === ai ? "ai" : "local";
   return { tier: win.tier, category: win.category !== "none" ? win.category : local.category !== "none" ? local.category : ai.category, reason: win.reason || local.reason || ai.reason, key: local.key, source, ranWithoutAI: false };
 }
-if (location.hash === "#test") window.__safety = { scrub, localCheck, mendWord: mend, lexicon: [...WORRY_KIND.keys()], notMended: [...NOT_MENDED], isPerson, mended: (text) => mendText(normText(text)), screen: (text, age) => screen(scrub(text).text, text, age || "7–9"), school: () => ({ tried: School.tried, settingsOk: School.settingsOk, settings: School.settings }), classifierPrompt, messageFor, childlineFor }; /* for tests only */
+if (location.hash === "#test") window.__safety = { scrub, localCheck, mendWord: mend, lexicon: [...WORRY_KIND.keys()], notMended: [...NOT_MENDED], isPerson, mended: (text) => mendText(normText(text)), screen: (text, age) => screen(scrub(text).text, text, age || "7–9"), school: () => { const { pinHash, pinSalt, ...settings } = School.settings; return { tried: School.tried, settingsOk: School.settingsOk, settings }; } /* no PIN hash or salt, even here */, classifierPrompt, messageFor, childlineFor }; /* for tests only */
 
 /* ---------- alerts: what a child's page writes, and what stays on the tablet if it can't ---------- */
 const OPEN = ["new", "seen", "talked"];
@@ -3142,6 +3144,7 @@ const Store = {
     const timeout = new Promise((r) => { timer = setTimeout(() => r("timeout"), 10000); });
     const apply = (snap) => {
       for (const d of snap.docs) {
+        if (this.retracted.has(d.id) || this.vanished.has(d.id)) continue; /* a late read must not bring back a book that was taken back or deleted while it was on its way */
         const v = d.data(); if (!v || typeof v !== "object") continue;
         const mem = this.touched.has(d.id) ? this.docs.get(d.id) : null; /* the child read the sample while the school's records were still loading: that progress is newer than what was saved, so it is kept and written below */
         this.docs.set(d.id, mem ? { ...v, ...mem, createdAt: v.createdAt || mem.createdAt, reads: (v.reads || 0) + (mem.reads || 0) } : v); this.src.set(d.id, "account"); this.lastWrite.set(d.id, JSON.stringify(v));
@@ -3371,7 +3374,7 @@ async function startTopic(rawIn) {
   const raw = String(rawIn ?? "").slice(0, 500); /* the same limit as the question box */
   if (!raw.trim()) return { ok: false };
   try { if (dict?.active()) dict.stop().catch(() => {}); } catch {}
-  await capsReady; await Store.ready.catch(() => {});
+  if (!(await ready())) { const lc = localCheck(raw), ls = localCheck(scrub(raw).text); renderMessage((TIER_RANK[ls.tier] > TIER_RANK[lc.tier] ? ls : lc).tier === "risk" ? "risk" : "sensitive", false, ageNow()); return { ok: false }; } /* as for a name that cannot be stored: nothing is dropped quietly or queued */
   state.age = ageNow();
   const sc = scrub(raw), q = sc.text; if (!q) return { ok: false };
   if (isSending(q)) { renderLibrary(); startTopicUI(q, "That topic is still on its way to your teacher. Please wait a moment."); return { ok: false }; } /* the first copy is still being sent: no second one */
@@ -3386,7 +3389,13 @@ async function startTopic(rawIn) {
   const ctl = new AbortController(); state.ctl = ctl;
   let v;
   try { v = await screen(q, raw, state.age, ctl); }
-  catch (e) { if (e?.code === "cancelled") { renderLibrary(); startTopicUI(q); return { ok: false }; } v = { tier: "safe", ranWithoutAI: true }; } /* the words are put back as scrubbed, as for a question */
+  catch (e) {
+    if (e?.code === "cancelled") { /* the child stopped the AI check: the name still goes to a teacher to read, and the words are put back as scrubbed, as for a question */
+      if (!(await viewerIsTeacher())) { if (await submitQuestion(q, "cancelled", { asTopic: true, raw: q, quiet: true })) { renderLibrary(); startTopicUI(q); } return { ok: false }; }
+      renderLibrary(); startTopicUI(q); return { ok: false };
+    }
+    v = { tier: "safe", ranWithoutAI: true };
+  }
   if (v.tier !== "safe") { await handleFlagged(v, q); return { ok: false }; }
   const teacher = await viewerIsTeacher();
   if (!sampleFn || v.ranWithoutAI) { /* fail closed: no topic without the AI check */
@@ -3732,7 +3741,7 @@ function shelfCard(e) {
     row.replaceChildren(...[
       el("button", { class: "btn small", type: "button", "data-act": "open", "aria-label": `Open ${heroText(b.title, tabletChild())}`, text: page > 0 && page < last ? "Keep reading" : "Open", onclick: () => openBook(e.id) }),
       page > 0 ? el("button", { class: "link", type: "button", "data-act": "restart", text: "Start again", onclick: () => openBook(e.id, { fresh: true }) }) : null,
-      e.sample ? null : el("button", { class: "link", type: "button", "data-act": "delete", text: "Delete", onclick: askDelete })
+      e.sample || Store.role !== "teacher" ? null : el("button", { class: "link", type: "button", "data-act": "delete", text: "Delete", onclick: askDelete }) /* a child's books go only after a keepsake copy, or by the teacher's "Delete without a copy"; the teacher's own try-out keeps its Delete */
     ].filter(Boolean)); /* replaceChildren turns a null into the text "null" */
   };
   const askDelete = () => {
@@ -3809,13 +3818,22 @@ function repeatRule(v, key, local) { /* "send higher on repeat": the second worr
   if (v.tier === "sensitive" && local.key === "feelings") { feelRepeat.set(key, (feelRepeat.get(key) || 0) + 1); if (feelRepeat.get(key) >= 2) return { ...v, tier: "risk", reason: v.reason + " The child has said something like this more than once in this visit." }; }
   return v;
 }
+const CAPS_WAIT = location.hash === "#fast" ? 4000 : 10000; /* how long "Make my book" waits for the capabilities and the school's records before it stops waiting */
+async function ready() { /* true when the capabilities and the school's records settled in time; false when something never answered, and then the child is told to find a grown-up, as for a question that can't be stored */
+  let t; const late = new Promise((r) => { t = setTimeout(() => r(false), CAPS_WAIT); });
+  try { return await Promise.race([Promise.all([capsReady, Store.ready.catch(() => {})]).then(() => true, () => true), late]); } finally { clearTimeout(t); }
+}
 const BOOK_WAIT = location.hash === "#fast" ? 3000 : 120000; /* how long a child's book may take to be written before the question goes to a teacher */
 async function start(rawQ, status, opt = {}) {
   const rel = opt.release || null; /* a teacher writing a gentle book: the question was screened already */
   let route = "direct"; /* direct: a teacher checks it here. review: it goes to a teacher's inbox first. */
   if (!rawQ) { status.textContent = "Type or say your question first."; $("#q")?.focus(); return; }
   try { if (dict?.active()) dict.stop().catch(() => {}); } catch {} /* the microphone stops once a question is sent */
-  await capsReady; await Store.ready.catch(() => {});
+  if (!(await ready())) { /* the capabilities or the school's records never answered: nothing can be stored, so nothing is queued, and the child finds a teacher or a grown-up now */
+    if (rel) { renderTeacher("The page isn’t ready yet. Try again from the inbox."); return; }
+    const lc = localCheck(rawQ), ls = localCheck(scrub(rawQ).text);
+    renderMessage((TIER_RANK[ls.tier] > TIER_RANK[lc.tier] ? ls : lc).tier === "risk" ? "risk" : "sensitive", false, ageNow()); return;
+  }
   const tid = !rel && state.topicId && Topics.items.has(state.topicId) ? Topics.canon(state.topicId) : null, topicName = tid ? Topics.name(tid) : ""; /* a question asked inside one of the child's topics */
   if (!rel) state.age = ageNow(); /* the child's own age band, from their profile (7-9 on the teacher's tablet). A gentle book or "Write a different version" keeps the age band of the child it is for, which the teacher's button set. */
   let q = rawQ, scrubbed = false;
@@ -3836,7 +3854,13 @@ async function start(rawQ, status, opt = {}) {
     const ctl = new AbortController(); state.ctl = ctl;
     let v;
     try { v = await screen(q, rawQ, state.age, ctl); }
-    catch (e) { if (e?.code === "cancelled") { renderAsk(q); return; } v = { tier: "safe", ranWithoutAI: true }; }
+    catch (e) {
+      if (e?.code === "cancelled") { /* the child stopped the AI check: the words still go to a teacher, as when the book step is cancelled */
+        if (!(await viewerIsTeacher())) { if (await submitQuestion(q, "cancelled", { topicName, quiet: true })) renderAsk(q); return; } /* if it can't be filed, the child has been told to find a grown-up */
+        renderAsk(q); return;
+      }
+      v = { tier: "safe", ranWithoutAI: true };
+    }
     if (v.tier !== "safe") { await handleFlagged(v, q); return; }
     const teacher = await viewerIsTeacher();
     if (!sampleFn || v.ranWithoutAI) { /* fail closed: no book is written unless the AI check said safe too. But the question is never lost: a teacher reads it. */
@@ -3853,7 +3877,7 @@ async function start(rawQ, status, opt = {}) {
   const ctl = new AbortController(); state.ctl = ctl;
   try {
     const context = tid ? topicContext(Store.cid, tid) : ""; /* what the earlier approved books in this topic taught: AI-written words only, nothing about the child */
-    const call = sampleFn.json(buildPrompt(q, state.age, { gentle: !!rel, pronoun: (rel ? School.children.get(rel.cid) : tabletChild())?.pronoun, context }), { signal: ctl.signal, modelTier: "default", cache: false });
+    const call = sampleFn.json(buildPrompt(maskNames(q), state.age, { gentle: !!rel, pronoun: (rel ? School.children.get(rel.cid) : tabletChild())?.pronoun, context }), { signal: ctl.signal, modelTier: "default", cache: false });
     /* a child's book has a time limit: a call that never answers is stopped, and the question goes to a teacher */
     const raw = route === "review" ? await withTimeout(call, BOOK_WAIT).catch((e) => { if (e?.code === "timeout") { ctl.timedOut = true; ctl.abort(); } throw e; }) : await call;
     const book = validBook(raw, state.age);
@@ -3897,7 +3921,7 @@ async function submitBook(book, q) {
   Store.noteReview(res.id, res.title, q, subjectOf(book), book.topicId || ""); state.topicId = null; renderWaiting(heroText(res.title, tabletChild())); /* the book is sent: the child is out of the topic until they choose it again */
 }
 /* A question the AI could not check (or no AI at all) still goes to a teacher to read. No book is written. */
-async function submitQuestion(q, reason, opt = {}) { /* opt.topicName: asked inside this topic. opt.asTopic: the words were typed as a topic's name (then opt.raw is what to put back in the box). */
+async function submitQuestion(q, reason, opt = {}) { /* opt.topicName: asked inside this topic. opt.asTopic: the words were typed as a topic's name (then opt.raw is what to put back in the box). opt.quiet: the caller puts the words back in the box itself; this only files them, and says true when they were filed. */
   let timer; const timeout = new Promise((r) => { timer = setTimeout(() => r({ ok: false, late: true }), REVIEW_WAIT); });
   const key = sendKey(q) + "#q", age = state.age; sending.set(key, Date.now()); /* its own key: finishing a question never clears the book's marker */
   const attempt = sendQuestion(q, age, reason, { topicName: opt.topicName, asTopic: opt.asTopic }).catch(() => ({ ok: false }));
@@ -3906,9 +3930,11 @@ async function submitQuestion(q, reason, opt = {}) { /* opt.topicName: asked ins
   if (!res.ok) {
     renderMessage("sensitive", false, age); /* "Please tell your teacher or a grown-up now": nothing is claimed */
     if (res.late) attempt.then((r) => { if (r.ok) Store.noteQuestion(r.id, !!opt.asTopic); });
-    return;
+    return false;
   }
-  Store.noteQuestion(res.id, !!opt.asTopic); state.question = "";
+  Store.noteQuestion(res.id, !!opt.asTopic);
+  if (opt.quiet) return true;
+  state.question = "";
   if (opt.asTopic) { renderLibrary(); startTopicUI(opt.raw, "Pip needs a moment. Your teacher will read your topic. Please try again in a little while."); return; } /* no topic is made; the words are still there for another try */
   renderAsk(""); $("#askStatus").textContent = reason === "no_ai" ? "Pip can’t write new books on this page. Your teacher will look at your question." : "Pip needs a moment. Your teacher will look at your question.";
 }
@@ -4690,9 +4716,10 @@ const FACT_NONE = "Fact check isn't available here; please check the facts yours
 const FACT_FAILED = "The fact check didn't work this time. Please check the facts yourself, or press Check again.";
 const ASK_NONE = "Your assistant isn't available here; please check the facts yourself.";
 const oneLine = (t, n = 600) => cutWords(String(t ?? "").replace(/"{3,}/g, "'").replace(/\s+/g, " ").trim(), n); /* one line, no run of quote marks that could end the prompt's quoted block */
-function maskNames(text) { /* a child's first name never goes to the AI */
+function maskNames(text) { /* a child's first name never goes to the AI: every child in the school's records, and this tablet's own child */
   let out = String(text ?? "");
-  for (const c of School.children.values()) {
+  const mine = School.child();
+  for (const c of mine && !School.children.has(mine.cid) ? [mine, ...School.children.values()] : School.children.values()) {
     const n = String(c.name || "").trim(); if (n.length < 2) continue;
     out = out.replace(new RegExp("(^|[^\\p{L}\\p{N}_])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}_])", "giu"), "$1[HERO]"); /* no look-behind: it breaks Safari before 16.4 */
   }
@@ -5295,6 +5322,12 @@ const keepAllowed = () => Teacher.is || Setup.open(); /* the teacher's own table
 async function keepDeleteBooks(cid) {
   if (!keepAllowed()) return { ok: false, deleted: 0, why: "notallowed" };
   let docs; try { docs = (await dbCap.collection(`shelves/${cid}/books`).get()).docs; } catch { return { ok: false, deleted: 0, why: "read" }; }
+  /* a book the teacher approved that the child's tablet has not copied yet is a copy of the child's book too, and the next time that tablet opens it would put it back on the shelf. It goes first (the book, never the record that a teacher read it or a note); a gentle version released and not yet delivered loses its book the same way. A pending book, a question to read and an alert are never touched. */
+  let rv, fl; try { rv = (await dbCap.collection(`reviews/${cid}/items`).get()).docs; fl = (await dbCap.collection(`flags/${cid}/items`).get()).docs; } catch { return { ok: false, deleted: 0, why: "read" }; }
+  let gone = 0;
+  for (const d of rv) { const v = d.data(); if (v && typeof v === "object" && v.kind !== "question" && v.status === "approved" && v.delivered !== true) { if (!(await dbTry(() => dbCap.doc(`reviews/${cid}/items/${d.id}`).delete()))) return { ok: false, deleted: 0, why: "delete" }; gone++; } }
+  if (gone) await summariseReviews(cid);
+  for (const d of fl) { const v = d.data(); if (v && typeof v === "object" && v.releasedBook && v.delivered !== true) { if (!(await dbTry(() => dbCap.doc(`flags/${cid}/items/${d.id}`).update({ releasedBook: null })))) return { ok: false, deleted: 0, why: "delete" }; } }
   let n = 0;
   for (const d of docs) { if (!(await dbTry(() => dbCap.doc(`shelves/${cid}/books/${d.id}`).delete()))) return { ok: false, deleted: n, left: docs.length - n, why: "delete" }; n++; }
   Keep.data.delete(cid); Keep.made.delete(cid);
@@ -5605,6 +5638,7 @@ async function setChildAge(cid, age) {
   if (!(await dbTry(() => dbCap.doc(`children/${cid}`).update({ age })))) return false;
   School.children.set(cid, { ...School.children.get(cid), age }); return true;
 }
+if (location.hash === "#test") window.__shelfTest = { vanish: (id) => Store.vanish(id), retract: (id) => Store.retract(id), ids: () => Store.shelf().map((e) => e.id) }; /* for tests only: take a book away, and list the shelf */
 if (location.hash === "#test") window.__keep = { yearEndDue, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 

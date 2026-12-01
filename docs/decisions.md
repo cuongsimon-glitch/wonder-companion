@@ -97,3 +97,16 @@ Each entry gives the date, the decision and the reason.
 - 2026-11-29: **Page positions are saved at most every 2 seconds, even when a change arrives
   during a save.** Reason: a change made while a save was running was written about 80 ms later.
   The race predated the fonts; the heavier page made the smoke test hit it.
+- 2026-12-01: **The AI never sees a first name from the school's records.** `aiClassify` and the
+  book prompt turn every child's first name (and this tablet's child) into `[HERO]` with
+  `maskNames`; the local check still reads the words as typed, the teacher's alert, book and
+  question to read hold the scrubbed words, and the AI can only raise a tier. A child whose name is
+  also a common word ("Rose") gets a book question with `[HERO]` in that place.
+- 2026-12-01: **Cancel during the AI check files the words.** On a child's tablet the words go to a
+  teacher as a question to read (or "Topic name to read") with reason "cancelled"; the teacher's own
+  try-out files nothing.
+- 2026-12-01: **A child cannot delete a book.** Books go only after a keepsake copy, or by "Delete
+  without a copy" behind the PIN. Both also remove approved books the child's tablet never took, and
+  empty the book of a released gentle version that was never delivered (the alert itself stays).
+- 2026-12-01: **"Make my book" and "Start a topic" stop waiting after 10 seconds (4 under `#fast`)
+  for the capabilities and the school's records**, and then tell the child to find a grown-up.

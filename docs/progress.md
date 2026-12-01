@@ -46,6 +46,9 @@
   school-run version later. Drafted `docs/tablets-and-setup.md` (picture profiles, teacher and DSL
   PINs, a seven-step set-up screen, chosen sensitive topics, Childline approval, end-of-year
   deletion and keepsake copies); a reviewer checked it for gaps. Awaiting the user's approval.
+- 2026-12-01: final review fixes (names masked for the AI, cancelled questions filed, no child Delete,
+  deletions that stick, bounded first waits, no PIN in the test hook, late shelf read). Test part `finalFixes`.
+
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
