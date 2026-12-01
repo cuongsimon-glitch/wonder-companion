@@ -344,8 +344,6 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .raisebox select, .raisebox input[type="text"] { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 12px; padding: 8px 12px; min-width: 0; }
 .raisebox input[type="text"] { flex: 1 1 220px; }
 .books { display: flex; flex-direction: column; gap: 12px; border-top: 1px dashed var(--line); padding-top: 14px; }
-.family { border-top: 1px dashed var(--line); padding-top: 10px; }
-.family summary { cursor: pointer; color: var(--teal-text); padding: 6px 0; min-height: 44px; }
 .notice { display: flex; flex-direction: column; gap: 12px; }
 .notice p { font-size: 1.05rem; }
 .inbox { display: flex; flex-direction: column; gap: 12px; }
@@ -380,6 +378,27 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .kidrows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .kidrow { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; background: var(--card); }
 .kidrow select { font: inherit; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 10px; padding: 4px 8px; min-height: 40px; }
+.kidacts { gap: 6px; }
+.kidpanel { flex: 1 1 100%; min-width: 0; }
+.kidpanel:empty { display: none; }
+.removebox { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+/* keeping data: the year-end summary and the keepsake copies */
+.sweepbox { border: 2px solid var(--teal); background: var(--teal-soft); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sweepbox h3 { font-size: 1.3rem; }
+.sweepbox p, .sweepbox ul { margin: 0; }
+.sweepbox ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 4px; }
+.sweepbox li { overflow-wrap: anywhere; }
+.sweephead { font-weight: 700; }
+.keeprows { display: flex; flex-direction: column; gap: 12px; }
+.keeprow { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.keeprow[hidden] { display: none; }
+.keeprow .fwho { font-family: var(--display); font-weight: 600; font-size: 1.2rem; overflow-wrap: anywhere; }
+.keeplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.keeptick { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 6px 4px; cursor: pointer; overflow-wrap: anywhere; }
+.keeptick input { width: 44px; height: 44px; flex: none; margin: -6px 0 -6px -6px; accent-color: var(--teal-btn); }
+.keeptick .kt, .keeptick .label { display: block; }
+.keeptick .kt { font-weight: 700; }
+.keepacts .btn { min-height: 44px; }
 .pinback { position: fixed; inset: 0; z-index: 40; background: rgba(20,30,60,.5); display: grid; place-items: center; padding: 14px; }
 .pinbox { background: var(--card); border: 2px solid var(--teal); border-radius: 20px; padding: 18px 20px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 40px -18px rgba(20,30,60,.7); }
 .pinbox input { font: inherit; font-size: 1.5rem; letter-spacing: .35em; text-align: center; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
@@ -2839,12 +2858,12 @@ async function flushPending() { /* the page can write again: send the alerts it 
 }
 
 /* ---------- capabilities ---------- */
-let sampleFn = null, tts = null, dict = null, dbCap = null, userCap = null;
+let sampleFn = null, tts = null, dict = null, dbCap = null, userCap = null, dlCap = null; /* dlCap: "downloads", for keepsake copies (Claude only) */
 const capsReady = (async () => {
   try { if (!window.claude?.use) return; } catch { return; }
-  const names = ["sample", "tts", "dictation", "db", "user"];
+  const names = ["sample", "tts", "dictation", "db", "user", "downloads"];
   const got = await Promise.all(names.map((n) => Promise.resolve().then(() => window.claude.use(n)).catch(() => null)));
-  [sampleFn, tts, dict, dbCap, userCap] = got;
+  [sampleFn, tts, dict, dbCap, userCap, dlCap] = got;
 })();
 
 /* ---------- whose tablet this is, and the school's records ---------- */
@@ -3751,11 +3770,10 @@ function renderLibrary() {
   setStep("library");
   const note = el("p", { class: "savednote", id: "shelfNote", "aria-live": "polite" });
   const body = el("div", { class: "libbody", id: "libBody" });
-  const kid = Store.role === "child";
   setPanel(
     el("div", { class: "libhead" }, el("button", { class: "ghostbtn big", type: "button", id: "libBack", onclick: () => renderAsk("") }, icon("back"), el("span", { text: "Back" })), el("h1", { id: "libH", text: "My library" }), note),
     body,
-    el("div", { class: "libfoot" }, el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "noticeLink", text: "How Wonder Companion looks after your child’s words", onclick: renderNotice })), kid ? familyArea() : null));
+    el("div", { class: "libfoot" }, el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "noticeLink", text: "How Wonder Companion looks after your child’s words", onclick: renderNotice }))));
   refreshShelf(); renderBanners(); Store.refreshFlags(); Store.refreshReviews(); /* both are read at most every 20 seconds */
 }
 function bookQuestion(e) { if (e.state?.fromTeacher) return ""; return scrub(e.book.question || e.state?.question || "").text; } /* older books saved before the scrub are cleaned when shown */
@@ -4300,52 +4318,11 @@ function renderNotice() {
       P("Your child’s books are kept in their own library and are not shared with other families. If your child speaks a question, we keep the words and not the sound."),
       P("If a child asks something that suggests they, or someone else, might be at risk, a teacher and the school’s safeguarding lead will be told, as with anything a child says at school."),
       P("Some sensitive questions, like ones about death or growing up, are held so a teacher can talk with your child first. Your child sees a kind message and no story until then."),
-      P("You can ask to see or delete your child’s data by contacting the school. In the library, “Remove my books and questions” clears your child’s books and saved questions. Safety notes that a teacher has not dealt with yet stay until they have."),
+      P("You can ask to see or delete your child’s data by contacting the school; your child’s teacher does it for you. At the end of the school year your child gets a copy of their books to keep, and only after that are the books deleted. Questions and safety notes that a teacher has dealt with are deleted at the end of the year too, once the school’s safeguarding lead has recorded any safety notes in the school’s own system."),
       P("A new story is written for your child but is not opened until a teacher has read and checked it. It waits in your child’s library, and shows only that it is with the teacher."),
       P("The AI can make mistakes, which is why a teacher checks the stories. Automatic checks can also miss things, so please keep talking with your child."),
       P("This page has no adverts and no analytics, and it does not keep a recording of your child’s voice.")),
     el("div", { class: "row" }, el("button", { class: "btn", type: "button", id: "noticeBack", text: "Back to the library", onclick: () => renderLibrary() })));
-}
-/* delete a child's own shelf data and their own handled flags. An open flag stays until a teacher has handled it. */
-function familyArea() {
-  const out = el("p", { class: "status", id: "removeStatus", role: "status" });
-  const box = el("div", { class: "row" });
-  const ask = () => box.replaceChildren(el("div", { class: "confirm", id: "removeConfirm" },
-    el("span", { text: "This removes every book in this library, and the questions saved with them, for this child. It can’t be brought back. Safety notes that a teacher has not dealt with yet stay until they have been handled, and notes about a child’s safety are kept by the school under its own rules. A new book that a teacher has not finished with (waiting, sent back or not yet delivered) stays until they have." }),
-    el("div", { class: "row" }, el("button", { class: "btn small", type: "button", id: "removeYes", text: "Yes, remove them", onclick: async () => { box.replaceChildren(); out.textContent = "Removing…"; const r = await removeMine(); out.textContent = `Removed ${plural(r.books, "book")} and the saved questions.${r.kept ? ` ${plural(r.kept, "safety note")} stay${r.kept === 1 ? "s" : ""} until a teacher has handled ${r.kept === 1 ? "it" : "them"}.` : ""}${r.waiting ? ` ${plural(r.waiting, "new book")} a teacher has not finished with stay${r.waiting === 1 ? "s" : ""} until they have.` : ""}`; draw(); } }),
-      el("button", { class: "btn small ghost", type: "button", text: "Keep them", onclick: draw }))));
-  const draw = () => box.replaceChildren(el("button", { class: "btn small ghost", type: "button", id: "removeMine", text: "Remove my books and questions", onclick: ask }));
-  draw();
-  return el("details", { class: "family", id: "familyArea" }, el("summary", { text: "For families and teachers" }), el("div", { class: "row" }, box), out);
-}
-async function removeMine() {
-  let books = 0, kept = 0, waiting = 0;
-  for (const id of [...Store.docs.keys()]) { if (id !== DEMO.id) books++; await Store.remove(id); }
-  Store.flags = new Map();
-  if (dbCap && Store.cid) {
-    try {
-      const snap = await dbCap.collection(`flags/${Store.cid}/items`).get();
-      for (const d of snap.docs) {
-        const v = d.data() || {};
-        if (OPEN.includes(v.status) || v.tier === "risk") { kept++; continue; } /* open flags stay; a safeguarding record is the school's to keep or remove */
-        await dbTry(() => dbCap.doc(`flags/${Store.cid}/items/${d.id}`).delete());
-      }
-      await summarise(Store.cid);
-    } catch {}
-    try { /* the child's own new books: one a teacher has not checked yet stays until they have */
-      const rs = await dbCap.collection(`reviews/${Store.cid}/items`).get();
-      for (const d of rs.docs) {
-        const dv = d.data() || {};
-        if (dv.delivered !== true && !(dv.kind === "question" && (dv.status === "read" || dv.status === "closed"))) { waiting++; continue; } /* only a book that is already on the shelf is removed; one waiting, sent back, raised or approved but not yet delivered stays with the teacher */
-        await dbTry(() => dbCap.doc(`reviews/${Store.cid}/items/${d.id}`).delete());
-      }
-      await summariseReviews(Store.cid);
-    } catch {}
-  }
-  Store.reviews = new Map([...Store.reviews].filter(([, r]) => !r.delivered));
-  kept += pendRead().filter((x) => x.uid && x.uid === Store.cid).length; /* an alert still waiting to be sent also stays */
-  Store.changed();
-  return { books, kept, waiting };
 }
 /* a question that was flagged: the alert is written first. Nothing is said about it being sent unless the write resolved. */
 const ALERT_WAIT = 8000; /* if the alert has not been stored in this time, the child is told to find a grown-up */
@@ -5043,13 +5020,14 @@ async function renderTeacher(msg = "") {
     el("p", { class: "label", text: "Questions the AI did not check, and the names of children’s topics. Every one is read by a teacher." }), questionList);
   const curious = el("aside", { class: "curious", id: "curious", "aria-labelledby": "curiousH" }, el("h3", { id: "curiousH", text: "What your class is curious about" }), el("div", { id: "curiousBody" }, el("p", { class: "label", text: "Loading…" })));
   const just = Teacher.decision && Date.now() < Teacher.decision.until ? decisionBar(Teacher.decision, () => renderTeacher("Taken back. The book is waiting in your inbox again.")) : null; /* a decision made a moment ago can still be undone from here */
+  const keep = keepSection(); /* "Give keepsake copies": from 1 July */
   setPanel(el("div", { class: "tinbox" },
     el("div", { class: "tmain" },
       el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
       el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
-      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, just,
+      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, just, sweepBox(),
       el("section", { class: "tsec", "aria-labelledby": "alertsH" }, el("h3", { id: "alertsH", text: "Safety alerts" }), el("div", { class: "row" }, all), list),
-      books, questions, tryBox(),
+      books, questions, keep ? keep.node : null, tryBox(),
       el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))),
     curious));
   if (!dbCap) { list.replaceChildren(el("p", { text: "The inbox needs this page open in Claude with its database." })); bookList.replaceChildren(); questionList.replaceChildren(); $("#curiousBody").replaceChildren(); return; }
@@ -5070,6 +5048,7 @@ async function renderTeacher(msg = "") {
   }
   if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, done))); } /* under the safety alerts */
   updateTeacherBtn();
+  if (keep) keep.fill().catch(() => {}); /* the copies' rows read each child's shelf, one at a time */
   Teacher.curious().then((per) => { if (state.step === "teacher") drawCurious(per); }).catch(() => {}); /* the side panel fills in last */
 }
 const TEST_WORD = { yes: "Teacher alerts can be written and read back from this teacher account. Every tablet, including each child’s, is signed in with this same account, so a child’s tablet can send an alert too.", no: "A test alert could not be written and read back from this account. Alerts may not reach teachers. Check the sharing level and the connection, then try again." };
@@ -5092,6 +5071,284 @@ async function doRelease(book, rel) {
   await summarise(rel.cid); state.question = ""; state.book = null;
   renderTeacher("Released. The book appears on the child’s bookshelf the next time they open the page.");
   Teacher.refresh();
+}
+/* ---------- keeping data: the year-end sweep, keepsake copies, and what a teacher does for one child ---------- */
+/* Sensitive data that a teacher has dealt with is deleted at the end of the school year. A child's books are deleted only after a keepsake copy has been given, or, behind the teacher PIN, when a family asks for them to be deleted. The sweep never touches anything a teacher has not dealt with, and never touches a book. */
+const yearEndDate = (y, ye) => { const [m, d] = String(ye).split("-").map(Number); return new Date(y, m - 1, d); };
+const yearEndYear = (now, ye) => (yearEndDate(now.getFullYear(), ye).getTime() <= now.getTime() ? now.getFullYear() : now.getFullYear() - 1); /* the year of the latest end-of-year date that has come */
+/* Is the sweep due? True on or after the first end-of-year date that has not been swept. settings.lastSweep is the year swept. If nothing has ever been swept, the first date is the first one after `since` (when the school began, as the earliest child's record): a school that started in October has not yet had a year end. With neither, never. */
+function yearEndDue(now, settings, since = null) {
+  const S = readSettings(settings), n = now instanceof Date ? now : new Date(now);
+  if (!isFinite(n.getTime())) return false;
+  let next = null;
+  if (S.lastSweep != null) next = (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep)) + 1;
+  else if (typeof since === "number" && since > 0) { const s = new Date(since), y = s.getFullYear(); next = yearEndDate(y, S.yearEnd).getTime() > s.getTime() ? y : y + 1; }
+  return next != null && yearEndYear(n, S.yearEnd) >= next;
+}
+const SWEPT_ALERT = ["declined", "closed", "released"]; /* an alert a teacher has dealt with; new, seen and talked are still open */
+/* One child: what is handled goes (the item first, then its teacher note); what is not stays and is counted with the reason. The first read or delete that fails stops everything (an error with .sweep). */
+async function sweepChild(cid, out) {
+  const stop = (why) => Object.assign(new Error(why), { sweep: why });
+  const docs = async (path) => (await dbCap.collection(path).get()).docs;
+  const del = async (path) => { if (!(await dbTry(() => dbCap.doc(path).delete()))) throw stop("A record could not be deleted."); };
+  const fl = await docs(`flags/${cid}/items`), rv = await docs(`reviews/${cid}/items`);
+  out.shelfBooks += (await docs(`shelves/${cid}/books`)).length; /* counted, never touched */
+  const alertsGo = new Set();
+  for (const d of fl) {
+    const v = d.data(); if (!v || typeof v !== "object" || v.tier === "test") continue;
+    if (!SWEPT_ALERT.includes(v.status)) { out.why.openAlerts++; continue; } /* still open */
+    const sn = await noteRef(cid, d.id).get(), recorded = sn.exists ? Number((sn.data() || {}).recordedAt) || 0 : 0; /* "Recorded in our safeguarding system" lives in the admin-only notes */
+    if (!(recorded > 0)) { out.why.unrecorded++; continue; } /* the school's own record is the lasting one: an alert nobody has marked as recorded stays */
+    if (v.releasedBook && v.delivered !== true) { out.why.undelivered++; continue; } /* a gentle book that has not reached the child's shelf yet */
+    alertsGo.add(d.id);
+  }
+  const linked = [], other = [];
+  for (const d of rv) {
+    const v = d.data(); if (!v || typeof v !== "object") continue;
+    const q = v.kind === "question", st = v.status, r = { id: d.id, q };
+    if (st === "pending") { if (q) out.why.waitingQuestions++; else out.why.waitingBooks++; }
+    else if (q && (st === "read" || st === "closed")) other.push(r);
+    else if (!q && st === "sent_back") other.push(r);
+    else if (!q && st === "approved") { if (v.delivered === true) other.push(r); else out.why.undelivered++; } /* an approved book the child's tablet has not copied yet is the only copy */
+    else if (st === "declined" && typeof v.flagId === "string" && alertsGo.has(v.flagId)) linked.push(r); /* held back with an alert that is going too: both go, or the book would show as held without an alert */
+    else out.why.held++;
+  }
+  for (const r of linked) { await del(`reviews/${cid}/items/${r.id}`); await del(`staffnotes/${cid}__${r.id}`); out.deleted++; out.did[r.q ? "questions" : "books"]++; }
+  for (const id of alertsGo) { await del(`flags/${cid}/items/${id}`); await del(`staffnotes/${cid}__${id}`); out.deleted++; out.did.alerts++; }
+  for (const r of other) { await del(`reviews/${cid}/items/${r.id}`); await del(`staffnotes/${cid}__${r.id}`); out.deleted++; out.did[r.q ? "questions" : "books"]++; }
+  if (alertsGo.size && !(await summarise(cid))) throw stop("A summary could not be updated.");
+  if (linked.length + other.length && !(await summariseReviews(cid))) throw stop("A summary could not be updated.");
+}
+/* The sweep. Returns { deleted, kept, ... }: deleted and kept are counts of items; failed is set (with a reason) if anything could not be read or deleted, and then the caller must not mark the year as swept. */
+async function sweep() {
+  const out = { deleted: 0, kept: 0, shelfBooks: 0, did: { alerts: 0, books: 0, questions: 0 }, why: { waitingBooks: 0, waitingQuestions: 0, openAlerts: 0, unrecorded: 0, undelivered: 0, held: 0 }, failed: null };
+  const total = () => { out.kept = Object.values(out.why).reduce((a, b) => a + b, 0); return out; };
+  if (!dbCap) { out.failed = "This page can’t reach the school’s records."; return total(); }
+  try {
+    if (!School.ok) await School.load();
+    if (!School.ok) throw new Error("records");
+    const ids = new Set(School.children.keys());
+    for (const c of ["flags", "reviews"]) for (const d of (await dbCap.collection(c).get()).docs) ids.add(d.id);
+    for (const cid of [...ids].sort()) await sweepChild(cid, out);
+  } catch (e) { out.failed = e && e.sweep ? e.sweep : "The school’s records could not be read."; }
+  return total();
+}
+let sweepRun = null;
+/* On the teacher's tablet, on the first visit on or after the end-of-year date that has not been swept. The year is marked only after a sweep that finished. */
+async function sweepIfDue() {
+  if (!Teacher.is || Store.role !== "teacher" || !dbCap) return null;
+  if (sweepRun) return sweepRun;
+  sweepRun = (async () => {
+    try {
+      await schoolBounded(); if (!School.ok) return null;
+      let raw; try { const sn = await dbCap.doc("staff/settings").get(); raw = sn.exists ? sn.data() : null; if (sn.exists && (!raw || typeof raw !== "object" || Array.isArray(raw))) return null; } catch { return null; } /* settings that cannot be read: do nothing */
+      const S = readSettings(raw), now = new Date(), starts = [...School.children.values()].map((c) => c.createdAt).filter((t) => t > 0), since = starts.length ? Math.min(...starts) : null;
+      if (!yearEndDue(now, S, since)) return null;
+      const year = yearEndYear(now, S.yearEnd), res = await sweep();
+      res.year = year; res.at = now.getTime(); res.endLabel = yearEndDate(year, S.yearEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      if (!res.failed && !(await saveSettings({ lastSweep: year }))) res.failed = "It finished, but the year could not be marked as done."; /* it will check again next time; there is nothing left to delete by then */
+      Teacher.sweep = res; updateTeacherBtn();
+      if (state.step === "teacher") renderTeacher();
+      Teacher.refresh();
+      return res;
+    } catch { return null; } finally { sweepRun = null; }
+  })();
+  return sweepRun;
+}
+const KEPT_WORD = {
+  waitingBooks: (n) => `${plural(n, "book")} to check that nobody has dealt with yet`,
+  waitingQuestions: (n) => `${plural(n, "question")} to read that nobody has read yet`,
+  openAlerts: (n) => `${plural(n, "safety alert")} still open`,
+  unrecorded: (n) => `${plural(n, "handled safety alert")} not yet marked “Recorded in our safeguarding system”. Mark ${n === 1 ? "it" : "them"} once the school’s own record is made, and ${n === 1 ? "it" : "they"} will be deleted at the next year end`,
+  undelivered: (n) => `${plural(n, "approved or released book")} that ${n === 1 ? "has" : "have"} not reached the child’s shelf yet`,
+  held: (n) => `${n === 1 ? "1 item" : n + " items"} you held back`
+};
+function sweepBox() { /* the summary, with counts and reasons only: never a child's name or words */
+  const r = Teacher.sweep; if (!r) return null;
+  const li = (key, text) => el("li", { "data-sweep-reason": key, text });
+  const dels = [r.did.alerts ? `${plural(r.did.alerts, "safety alert")} marked “Recorded in our safeguarding system”` : null, r.did.books ? `${plural(r.did.books, "book")} to check that a teacher approved or sent back` : null, r.did.questions ? `${plural(r.did.questions, "question")} to read (including topic names)` : null].filter(Boolean);
+  const box = el("section", { class: "sweepbox", id: "sweepSummary", role: "status", "aria-labelledby": "sweepH" },
+    el("h3", { id: "sweepH", text: "Year-end clean-up" }),
+    el("p", { text: r.failed ? `The clean-up stopped before it finished: ${r.failed} Nothing was marked as done, so it will run again the next time you open this page. This is what it did first.` : `The school year ended on ${r.endLabel}. Wonder Companion deleted what teachers have already dealt with.` }),
+    el("p", { class: "sweephead" }, "Deleted: ", el("b", { "data-sweep-deleted": "", text: String(r.deleted) })),
+    dels.length ? el("ul", {}, dels.map((t) => el("li", { text: t })), el("li", { text: "The teacher notes that went with them." })) : null,
+    el("p", { class: "sweephead" }, r.failed ? "Kept so far: " : "Kept: ", el("b", { "data-sweep-kept": "", text: String(r.kept) })),
+    el("ul", {}, Object.keys(KEPT_WORD).filter((k) => r.why[k] > 0).map((k) => li(k, KEPT_WORD[k](r.why[k]))), r.shelfBooks > 0 ? li("shelves", `${plural(r.shelfBooks, "book")} on children’s shelves. A book is deleted only after its keepsake copy has been given to the child.`) : null),
+    el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "sweepOk", text: "Got it", onclick: () => { Teacher.sweep = null; box.remove(); } })));
+  return box;
+}
+
+/* A keepsake copy: one .html file that opens in any browser with no internet and no sign-in. It holds the books the child could read (a teacher approved them, or the built-in sample), their paintings with the child's avatar as it is now, and their words with the first name. Never a question the child typed, a held or flagged question, an alert, a note, a question to read, a topic name to read or a fact check: only the child's own shelf and the names of their own topics are read for it. */
+const KEEP_NAME_OUT = /[^\p{L}\p{M}\p{N} '’-]/gu;
+function keepsakeName(name) { /* "D'Arcy's books.html"; anything but letters, digits, a space, an apostrophe or a hyphen is dropped */
+  const n = Array.from(String(name ?? "").normalize("NFC").replace(KEEP_NAME_OUT, "").replace(/\s+/g, " ").trim()).slice(0, 60).join("").trim();
+  return n ? `${n}'s books.html` : "Books.html";
+}
+const Keep = { data: new Map() /* cid -> { books, topics }: the last read of that child's shelf */, made: new Map() /* cid -> a copy that was saved in this visit, and the books on the shelf then */ };
+async function keepLoad(cid) { /* read fresh; a failed read throws */
+  const books = new Map(), topics = new Map();
+  for (const d of (await dbCap.collection(`shelves/${cid}/books`).get()).docs) { const v = d.data(); if (v && typeof v === "object") books.set(d.id, v); }
+  for (const d of (await dbCap.collection(`topics/${cid}/items`).get()).docs) { const v = d.data(); if (!v || typeof v !== "object" || !TID_RE.test(d.id)) continue; const name = cutTopic(strOf(v.name, "", 200)); if (name) topics.set(d.id, { id: d.id, name, createdAt: Number(v.createdAt) || 0 }); }
+  try { const sn = await dbCap.doc(`children/${cid}`).get(); if (sn.exists) { const c = readChild(cid, sn.data()); if (c) School.children.set(cid, c); } } catch {} /* the avatar as it is when the copy is made */
+  const data = { books, topics }; Keep.data.set(cid, data); return data;
+}
+function keepEntries(data) { /* the books a child could read, oldest first. A gentle version of a held question starts unticked. */
+  const out = [];
+  for (const [id, d] of data.books) {
+    if (id === DEMO.id) { out.push({ id, sample: true, gentle: false, book: DEMO, at: Number(d.createdAt) || 0 }); continue; }
+    if (d.approved !== true || !d.book || typeof d.book !== "object") continue; /* only a book a teacher passed */
+    const book = validBook(d.book, d.book.age_band); if (!book) continue;
+    out.push({ id, sample: false, gentle: d.fromTeacher === true, book, at: Number(d.createdAt) || 0 });
+  }
+  return out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+}
+function keepTopics(topics) { /* two topics with one name are one topic (the oldest) */
+  const all = [...topics.values()].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)), first = new Map(), canon = new Map();
+  for (const t of all) { const k = topicKeyOf(t.name); if (!first.has(k)) { first.set(k, t); canon.set(t.id, t.id); } else canon.set(t.id, first.get(k).id); }
+  return { canon, list: [...first.values()] };
+}
+const keepTopicOf = (e, T) => (e.book.topicId && T.canon.has(e.book.topicId) ? T.canon.get(e.book.topicId) : null);
+const KEEP_CSS = `:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#26314f;font:18px/1.55 "Andika","Atkinson Hyperlegible",Verdana,sans-serif}
+.wrap{max-width:60rem;margin:0 auto;padding:1rem}h1,h2,h3{font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:600;line-height:1.2;margin:0}
+h1{font-size:2rem}h2{font-size:1.6rem;margin:2rem 0 .5rem;border-bottom:3px solid #f2a93b;padding-bottom:.25rem}h3{font-size:1.4rem}
+.intro{color:#4a5272}.book{margin:1.5rem 0 2.5rem}.bh{margin-bottom:.6rem}.chips{margin:.2rem 0;color:#4a5272;font-size:.9rem}
+.pg{display:grid;grid-template-columns:minmax(0,1fr);background:#fbf7ec;border:1px solid #d8d4c6;border-radius:16px;overflow:hidden;margin:1rem 0;break-inside:avoid}
+.pic{aspect-ratio:4/3;width:100%}.pic svg{display:block;width:100%;height:100%;overflow:visible}svg.scene .amb{transform-box:fill-box}
+.txt{padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem;justify-content:center;min-width:0}.txt p{margin:0;font-size:1.2rem;overflow-wrap:break-word}
+.pgno{font-size:.85rem!important;color:#4a5272}.ribbon{align-self:flex-start;background:#f2a93b;color:#2a1d05;font-family:"Fredoka",sans-serif;font-weight:600;padding:.15rem 1.2rem .15rem .8rem;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%)}
+.fact{background:#fdf0d2;border-left:6px solid #f2a93b;border-radius:4px 14px 14px 4px;padding:.5rem .9rem}.recap{margin:0;padding-left:1.3rem}.recap li{margin:.3rem 0}.recap b{font-weight:700}
+@media(min-width:760px){.pg{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+@page{margin:14mm}@media print{body{background:#fff;font-size:15px}.wrap{max-width:none;padding:0}.book{break-before:page}.pg{break-inside:avoid;display:block}.txt{padding:.6rem .2rem}svg.scene [filter],svg.scene [mask]{filter:none!important;mask:none!important}}`; /* on paper the watercolour filters are left out: with them a printout is hundreds of megabytes */
+const kt = (s) => esc(s).replace(/(https?|ftp):\/\//gi, "$1:​//"); /* escaped for HTML, and a web address in the AI's words can't become an outside address */
+function keepFonts(faces) { /* only the built-in faces the copy uses, from this page's own embedded fonts */
+  const css = document.getElementById("embedded-fonts"); if (!css) return "";
+  return (css.textContent.match(/@font-face\s*\{[^}]*\}/g) || []).filter((b) => { const f = /font-family:\s*"([^"]+)"/.exec(b), w = /font-weight:\s*(\d+)/.exec(b); return f && w && faces.has(`${f[1]} ${w[1]}`); }).join("\n");
+}
+function keepBookHtml(e, child, scenes) {
+  const b = heroBook(e.book, child), last = b.pages.length - 1;
+  const hasCover = b.pages[0] && b.pages[0].kind === "cover", total = hasCover ? last : b.pages.length;
+  const pages = b.pages.map((p, i) => {
+    const pic = sceneSvg(p.scene, sceneOpts(b, p)).html; scenes.push(pic);
+    let rib = "", more = "";
+    if (p.kind === "lesson") { const n = b.lessons.findIndex((l) => l.id === p.lesson); if (n >= 0) { rib = `<div class="ribbon">${kt(`Lesson ${n + 1}: ${b.lessons[n].title}`)}</div>`; more = `<p class="fact">${kt(b.lessons[n].fact)}</p>`; } }
+    else if (p.kind === "answer") { rib = `<div class="ribbon">The answer</div>`; more = `<p class="fact">${kt(b.answer)}</p>`; }
+    else if (p.kind === "recap") { rib = `<div class="ribbon">Recap</div>`; more = `<ol class="recap">${b.lessons.map((l) => `<li><b>${kt(l.title)}.</b> ${kt(l.fact)}</li>`).join("")}</ol>${b.at_home ? `<p class="fact"><b>Try at home:</b> ${kt(b.at_home)}</p>` : ""}`; }
+    return `<section class="pg" data-kind="${esc(p.kind)}"><div class="pic">${pic}</div><div class="txt"><p class="pgno">${p.kind === "cover" ? "Cover" : `Page ${hasCover ? i : i + 1} of ${total}`}</p>${rib}<p>${kt(p.text)}</p>${more}</div></section>`;
+  }).join("\n");
+  return `<article class="book" data-book="${esc(e.id)}"><div class="bh"><h3>${kt(b.title)}</h3><p class="chips">${kt(subjectName(e.book))}${e.sample ? " · Sample book" : ""}</p></div>\n${pages}</article>`;
+}
+/* the whole file for one child and the books a teacher ticked (data is the last read of the shelf) */
+function keepsakeHtml(cid, bookIds, data = Keep.data.get(cid)) {
+  const child = School.children.get(cid); if (!child || !data) return "";
+  const want = new Set(bookIds || []), ents = keepEntries(data).filter((e) => want.has(e.id)), T = keepTopics(data.topics), byTopic = new Map(), bySubject = new Map(), scenes = [];
+  for (const e of ents) { const t = keepTopicOf(e, T), m = t ? byTopic : bySubject, k = t || subjectOf(e.book); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
+  const sj = (e) => SUBJECTS.findIndex((x) => x.id === subjectOf(e.book));
+  const group = (title, list) => `<section class="grp"><h2>${kt(title)}</h2>\n${list.map((e) => keepBookHtml(e, child, scenes)).join("\n")}</section>`;
+  const body = [
+    ...T.list.filter((t) => byTopic.has(t.id)).map((t) => group(t.name, byTopic.get(t.id).sort((a, b) => sj(a) - sj(b) || a.at - b.at))), /* a topic, then its books by subject */
+    ...SUBJECTS.filter((x) => bySubject.has(x.id)).map((x) => group(x.name, bySubject.get(x.id)))
+  ].join("\n");
+  const used = new Set(["Andika 400", "Andika 700", "Fredoka 600"]);
+  for (const m of scenes.join("").matchAll(/font-family="([^",]+)[^"]*"[^>]*?font-weight="(\d+)"/g)) used.add(`${m[1].trim()} ${m[2]}`);
+  const made = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), defs = ($("#paintdefs") || {}).innerHTML || "";
+  return `<!doctype html>\n<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${kt(child.name)}’s books</title>\n<style>\n${keepFonts(used)}\n</style>\n<style>\n${KEEP_CSS}\n</style></head>\n<body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">${defs}</svg>\n<div class="wrap"><header><h1>${kt(child.name)}’s books</h1><p class="intro">Made on ${made} with Wonder Companion. These books are yours to keep. This file opens on any computer or tablet with no internet and no sign-in, and you can print it.</p></header>\n<main>\n${body}\n</main></div></body></html>\n`;
+}
+/* Deleting a child's books: every book on the shelf and nothing else. Stops at the first one that cannot be deleted. */
+async function keepDeleteBooks(cid) {
+  let docs; try { docs = (await dbCap.collection(`shelves/${cid}/books`).get()).docs; } catch { return { ok: false, deleted: 0, why: "read" }; }
+  let n = 0;
+  for (const d of docs) { if (!(await dbTry(() => dbCap.doc(`shelves/${cid}/books/${d.id}`).delete()))) return { ok: false, deleted: n, left: docs.length - n, why: "delete" }; n++; }
+  Keep.data.delete(cid); Keep.made.delete(cid);
+  return { ok: true, deleted: n };
+}
+/* "Given to the child": only after a copy was saved in this visit, and only if no book has arrived on the shelf since (it would not be in the copy). The caller has asked for the one confirmation. */
+async function markGiven(cid) {
+  const m = Keep.made.get(cid); if (!m) return { ok: false, why: "nocopy" };
+  let docs; try { docs = (await dbCap.collection(`shelves/${cid}/books`).get()).docs; } catch { return { ok: false, why: "read" }; }
+  if (docs.some((d) => !m.shelfIds.includes(d.id))) { Keep.made.delete(cid); return { ok: false, why: "newer" }; }
+  return keepDeleteBooks(cid);
+}
+async function leaveSchool(cid) { /* a child who has left: only their status changes. Their books stay until they are given or deleted, and their alerts stay. */
+  if (!dbCap || !Setup.open() || !School.children.has(cid)) return false;
+  if (!(await dbTry(() => dbCap.doc(`children/${cid}`).update({ status: "left" })))) return false;
+  School.children.set(cid, { ...School.children.get(cid), status: "left" }); return true;
+}
+const NO_DOWNLOADS = "A copy can only be saved when this page is open in Chrome on a computer. Open the page in Chrome on a computer and try again.";
+/* One child's books for a teacher: the list with ticks, Make copy, Given to the child, and Delete without a copy (behind the PIN). Returns { node, load }. */
+function keepRow(c, { hideIfEmpty = false } = {}) {
+  const cid = c.cid, who = () => (School.children.get(cid) || c).name;
+  const status = el("p", { class: "status", role: "status", "data-keep-status": "1" }), say = (t) => { status.textContent = t; };
+  const list = el("ul", { class: "keeplist" }), acts = el("div", { class: "row keepacts" });
+  const node = el("article", { class: "keeprow", "data-keep-child": cid, hidden: hideIfEmpty }, el("div", { class: "kr-head" }, el("span", { class: "fwho", text: who() }), c.status === "left" ? el("span", { class: "label", text: " has left the class" }) : null), list, acts, status);
+  let ents = [], ticks = new Map(), mode = "main", busy = false, loaded = false, shelf = 0;
+  const picked = () => ents.filter((e) => ticks.get(e.id) !== false).map((e) => e.id);
+  const item = (e) => {
+    const t = keepTopics(Keep.data.get(cid)?.topics || new Map()), tid = keepTopicOf(e, t), tname = tid ? (t.list.find((x) => x.id === tid) || {}).name : "";
+    const cb = el("input", { type: "checkbox", "data-keep-book": e.id }); cb.checked = ticks.get(e.id) !== false;
+    cb.addEventListener("change", () => { ticks.set(e.id, cb.checked); if (Keep.made.has(cid)) { Keep.made.delete(cid); say("You changed the ticks, so make the copy again before you give it."); } drawActs(); });
+    const meta = [subjectName(e.book), tname ? `Topic: ${tname}` : null, e.sample ? "Sample book" : null, e.gentle ? "Released after a teacher chat, so not ticked" : null].filter(Boolean).join(" · ");
+    return el("li", { class: "keepitem", "data-keep-item": e.id }, el("label", { class: "keeptick" }, cb, el("span", {}, el("span", { class: "kt", text: heroText(e.book.title, School.children.get(cid) || c) }), el("span", { class: "label", text: meta }))));
+  };
+  const empty = () => { Keep.made.delete(cid); ents = []; ticks = new Map(); shelf = 0; drawList(); drawActs(); };
+  const drawList = () => { list.replaceChildren(...(ents.length ? ents.map(item) : [el("li", { class: "label", text: loaded ? "No books on the shelf." : "Looking at the books…" })])); };
+  const confirmBox = (text, yes, yesAct, onYes, no, onNo) => el("div", { class: "confirm", "data-keep-confirm": "1" }, el("span", { text }), el("div", { class: "row" }, el("button", { class: "btn small", type: "button", "data-act": yesAct, text: yes, onclick: onYes }), el("button", { class: "btn small ghost", type: "button", text: no, onclick: onNo })));
+  function drawActs() {
+    const n = ents.length, made = Keep.made.has(cid), name = who();
+    if (mode === "given") { const notIn = shelf - Math.min(shelf, picked().length); acts.replaceChildren(confirmBox(`Delete all ${plural(shelf, "book")} on ${name}’s shelf? Only do this once the copy has been given to ${name}’s family.${notIn ? ` ${notIn} of them ${notIn === 1 ? "is" : "are"} not in the copy.` : ""} This can’t be undone.`, "Yes, delete the books", "keep-given-yes", given, "Not yet", () => { mode = "main"; drawActs(); })); return; }
+    if (mode === "delete") { acts.replaceChildren(confirmBox(`Delete all ${plural(shelf, "book")} on ${name}’s shelf without making a copy? Nobody will be able to get them back. This can’t be undone.`, "Yes, delete without a copy", "keep-delete-yes", deleteNow, "Cancel", () => { mode = "main"; drawActs(); })); return; }
+    const mk = el("button", { class: "btn small teal", type: "button", "data-act": "keep-make", text: "Make copy", disabled: busy || !n, onclick: make });
+    const gv = el("button", { class: "btn small", type: "button", "data-act": "keep-given", text: "Given to the child", disabled: busy || !made, onclick: () => { mode = "given"; drawActs(); acts.querySelector("[data-act=keep-given-yes]")?.focus(); } });
+    const dl = el("button", { class: "btn small ghost", type: "button", "data-act": "keep-delete", text: "Delete without a copy", disabled: busy || !shelf, onclick: (e) => openPinBox({ title: "Teacher PIN", why: `Enter the teacher PIN to delete ${name}’s books without a copy.`, opener: e.currentTarget, onOk: () => { mode = "delete"; drawActs(); setTimeout(() => acts.querySelector("[data-act=keep-delete-yes]")?.focus(), 60); } }) });
+    acts.replaceChildren(...(shelf ? [mk, gv, dl] : []));
+  }
+  async function load() {
+    let data; try { data = await keepLoad(cid); } catch { loaded = false; drawList(); drawActs(); say(`The books could not be read just now. Check the connection and try again.`); return false; }
+    ents = keepEntries(data); shelf = data.books.size; loaded = true;
+    const keep = new Map(); for (const e of ents) keep.set(e.id, ticks.has(e.id) ? ticks.get(e.id) : !e.gentle); ticks = keep; /* a gentle version starts unticked */
+    drawList(); drawActs(); if (hideIfEmpty) node.hidden = !shelf;
+    return true;
+  }
+  async function make() {
+    if (busy) return;
+    const ids = picked(); if (!ids.length) { say("Tick at least one book to put in the copy."); return; }
+    if (!dlCap || typeof dlCap.save !== "function") { say(NO_DOWNLOADS); return; }
+    busy = true; drawActs(); say("Making the copy…");
+    try {
+      const had = new Set(ents.map((e) => e.id)), data = await keepLoad(cid), now = keepEntries(data);
+      if (now.some((e) => !had.has(e.id))) { await load(); say("A new book has arrived on the shelf. Check the ticks and press Make copy again."); return; }
+      const file = keepsakeName(who());
+      await dlCap.save(file, keepsakeHtml(cid, ids.filter((id) => now.some((e) => e.id === id)), data));
+      Keep.made.set(cid, { at: Date.now(), ids, shelfIds: [...data.books.keys()] });
+      say(`The copy is saved as “${file}”. Give it to ${who()}’s family the way your school usually does, then press “Given to the child”.`);
+    } catch { Keep.made.delete(cid); say("The copy could not be made. Nothing was deleted. Try again."); }
+    finally { busy = false; drawActs(); }
+  }
+  const finish = (r) => {
+    busy = false; mode = "main";
+    if (r.ok) { empty(); say(`Done. ${plural(r.deleted, "book")} deleted from ${who()}’s shelf.`); return; }
+    const msg = r.why === "nocopy" ? "Make the copy first." : r.why === "newer" ? "A new book has arrived on the shelf since the copy was made. Make the copy again." : r.why === "read" ? "The books could not be read just now, so nothing was deleted. Try again." : `Some books could not be deleted (${r.deleted ? plural(r.deleted, "book") + " went; " : ""}the rest are still there). Try again.`;
+    drawActs(); say(msg);
+    if (r.why === "delete") load().then(() => say(msg)); /* some went: show what is left */
+  };
+  async function given() { mode = "main"; busy = true; drawActs(); say("Deleting…"); finish(await markGiven(cid)); }
+  async function deleteNow() { mode = "main"; busy = true; drawActs(); say("Deleting…"); finish(await keepDeleteBooks(cid)); }
+  drawList(); drawActs();
+  return { node, load };
+}
+const keepsakeOpen = (now) => now.getMonth() >= 6; /* from 1 July (until the end of the calendar year) the inbox offers keepsake copies */
+function keepSection() {
+  if (!dbCap || !keepsakeOpen(new Date())) return null;
+  const body = el("div", { class: "keeprows", id: "keepList" }, el("p", { class: "label", text: "Loading…" }));
+  const node = el("section", { class: "tsec", id: "keepsakes", "aria-labelledby": "keepH" }, el("h3", { id: "keepH", text: "Give keepsake copies" }),
+    el("p", { class: "label", text: "Each child can have a copy of their books to keep: one file that opens on any computer or tablet with no internet. Tick the books to put in it, press Make copy, give the file to the family the way your school usually does, then press Given to the child. Only then are that child’s books deleted." }), body);
+  const fill = async () => {
+    const kids = [...School.children.values()].sort((a, b) => (a.cls || "").localeCompare(b.cls || "") || a.name.localeCompare(b.name));
+    if (!kids.length) { body.replaceChildren(el("p", { class: "label", text: "No children yet. Add your class in Set-up." })); return; }
+    const rows = kids.map((c) => keepRow(c, { hideIfEmpty: c.status === "left" }));
+    body.replaceChildren(...rows.map((r) => r.node));
+    for (const r of rows) { if (!body.isConnected) return; await r.load(); } /* one child at a time */
+  };
+  return { node, fill };
 }
 /* ---------- set-up: once a year, on the teacher's tablet (and, with the PIN, on a child's) ---------- */
 /* Set-up can change the school's settings, the class and whose tablet this is, so it is only ever open on the teacher's own tablet or after the teacher PIN. */
@@ -5279,6 +5536,7 @@ async function setChildAge(cid, age) {
   if (!(await dbTry(() => dbCap.doc(`children/${cid}`).update({ age })))) return false;
   School.children.set(cid, { ...School.children.get(cid), age }); return true;
 }
+if (location.hash === "#test" || location.hash === "#fast") window.__keep = { yearEndDue, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven }; /* for tests only */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 
 /* the list of children to pick from, on a tablet nobody has set up (the PIN is asked after the pick) and in set-up (the PIN is already in) */
@@ -5378,7 +5636,29 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
     const sel = el("select", { "data-age-for": c.cid, "aria-label": `Age range for ${c.name}` }, AGE_BANDS.map((a) => el("option", { value: a, text: a })));
     sel.value = c.age;
     sel.addEventListener("change", async () => { const ok = await setChildAge(c.cid, sel.value); if (ok) say(`${c.name} is now ${sel.value}.`); else { sel.value = School.children.get(c.cid).age; say("That could not be saved. Try again."); } });
-    return el("li", { class: "kidrow", "data-child-row": c.cid }, el("span", {}, el("b", { text: c.name }), c.cls ? el("span", { class: "label", text: ` · ${c.cls}` }) : null), sel);
+    /* a child's books (Make copy, Given to the child, Delete without a copy) and "Remove": a child who has left keeps their books and their alerts until a teacher deals with them */
+    const panel = el("div", { class: "kidpanel" });
+    const booksBtn = el("button", { class: "btn small ghost", type: "button", "data-act": "child-books", "aria-expanded": "false", text: "Books", onclick: () => open("books") });
+    const removeBtn = el("button", { class: "btn small ghost", type: "button", "data-act": "child-remove", "aria-expanded": "false", text: "Remove", onclick: () => open("remove") });
+    let shown = null;
+    const open = (what) => {
+      for (const b of [booksBtn, removeBtn]) b.setAttribute("aria-expanded", "false");
+      if (shown === what) { shown = null; panel.replaceChildren(); return; }
+      shown = what; (what === "books" ? booksBtn : removeBtn).setAttribute("aria-expanded", "true");
+      const row = keepRow(c); row.load();
+      if (what === "books") { panel.replaceChildren(row.node); return; }
+      const msg = el("p", { class: "status", role: "status" });
+      const yes = el("button", { class: "btn small", type: "button", "data-act": "remove-yes", text: "Yes, remove", onclick: async () => {
+        yes.disabled = true; msg.textContent = "Removing…";
+        if (await leaveSchool(c.cid)) { drawList(); say(`${c.name} has been removed from the class. Their tablet will ask for a teacher to set it up. Their books and safety notes stay until you deal with them.`); }
+        else { yes.disabled = false; msg.textContent = "That could not be saved. Check the connection and try again."; }
+      } });
+      panel.replaceChildren(el("div", { class: "removebox", "data-remove-box": c.cid },
+        el("p", { text: `Remove ${c.name} from the class? ${c.name}’s tablet will then ask for a teacher to set it up. Their books stay until you press “Given to the child”, and their safety alerts stay.` }),
+        el("p", { class: "label", text: "If you want to, make a copy of their books first." }), row.node,
+        el("div", { class: "row" }, yes, el("button", { class: "btn small ghost", type: "button", "data-act": "remove-keep", text: "Keep in class", onclick: () => open("remove") })), msg));
+    };
+    return el("li", { class: "kidrow", "data-child-row": c.cid }, el("span", {}, el("b", { text: c.name }), c.cls ? el("span", { class: "label", text: ` · ${c.cls}` }) : null), sel, el("div", { class: "row kidacts" }, booksBtn, removeBtn), panel);
   }));
   const add = el("button", { class: "btn small teal", type: "button", id: "addChildren", text: "Add these children", onclick: async () => {
     if (!names.value.trim()) { say("Type or paste some first names first."); names.focus(); return; }
@@ -5483,6 +5763,7 @@ async function teacherInit() {
   namesGiveUp = false; if (!School.tried) setTimeout(() => { if (!School.tried) { namesGiveUp = true; renderBanners(); } }, NAME_WAIT() + 50); /* banners about a kept alert wait this long for the children's names, then show the pupil code */
   if (state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
   await Teacher.refresh();
+  sweepIfDue().catch(() => {}); /* the first visit on or after the end-of-year date: clear what teachers have handled, then show what it did */
   clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
 }
 

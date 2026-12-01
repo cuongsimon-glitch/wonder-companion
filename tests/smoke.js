@@ -461,16 +461,20 @@ function installStubs() {
   const tabletOpt = ss('tablet') || opts.tablet || 'child';
   const cidOpt = ss('uid') || opts.uid || 'c_test';
   const me = opts.signedOut ? null : (tabletOpt === 'teacher' ? (ss('uid') || opts.uid || 'u_teacher') : 'u_teacher');
-  const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0, facts: [], asks: [] };
+  const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0, facts: [], asks: [], downloads: [] };
   if (opts.undoMs) window.__undoMs = opts.undoMs; // how long Undo is there under #fast
+  if (opts.clock) { // the clock stand-in: "now" is this date (and keeps ticking), whatever the real date is
+    const RD = Date, off = new RD(opts.clock).getTime() - RD.now();
+    window.Date = new Proxy(RD, { construct: (t, a) => (a.length ? new t(...a) : new t(RD.now() + off)), apply: () => new RD(RD.now() + off).toString(), get: (t, k) => (k === 'now' ? () => RD.now() + off : Reflect.get(t, k)) });
+  }
   window.__stub = { store, log, me, role, failGets: opts.failGets || [], hangGets: opts.hangGets || [] }; // hangGets: reads that never answer // failGets: paths whose reads fail (a path or a collection), changeable while the page is open
   window.__saw = { q: false }; // has a question box ever been drawn? (the page must not draw one on a tablet it knows nobody has set up)
   try { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.id === 'q' || n.querySelector('#q'))) window.__saw.q = true; }).observe(document, { childList: true, subtree: true }); } catch {}
   const persist = () => { if (opts.persist) { try { localStorage.setItem('__stubstore', JSON.stringify(store)); } catch {} } }; // opts.persist: the stand-in's records survive a reload of the page, as the real database's would
   if (opts.persist) { try { Object.assign(store, JSON.parse(localStorage.getItem('__stubstore') || '{}')); } catch {} }
-  for (const [c, n] of Object.entries(opts.names || {})) store[`children/${c}`] = { name: n, age: (opts.ages || {})[c] || opts.age || '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: 1 };
+  for (const [c, n] of Object.entries(opts.names || {})) store[`children/${c}`] = { name: n, age: (opts.ages || {})[c] || opts.age || '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: Date.now() };
   const tabletText = tabletOpt === 'none' ? null : tabletOpt === 'teacher' ? '{"kind":"teacher"}' : tabletOpt.startsWith('raw:') ? tabletOpt.slice(4) : JSON.stringify({ kind: 'child', cid: cidOpt });
-  if (tabletOpt === 'child' && !(`children/${cidOpt}` in store)) store[`children/${cidOpt}`] = { name: (opts.names || {})[cidOpt] || cidOpt, age: (opts.ages || {})[cidOpt] || opts.age || '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: 1 };
+  if (tabletOpt === 'child' && !(`children/${cidOpt}` in store)) store[`children/${cidOpt}`] = { name: (opts.names || {})[cidOpt] || cidOpt, age: (opts.ages || {})[cidOpt] || opts.age || '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: Date.now() };
   try { if (tabletText != null && localStorage.getItem('wonder-tablet') == null) localStorage.setItem('wonder-tablet', tabletText); } catch {}
   const segs = (p) => p.split('/');
   const failFlags = () => ss('nofail') !== '1' && !!opts.failFlagWrites;
@@ -503,7 +507,7 @@ function installStubs() {
     update: async (d) => { guardWrite(p); if (opts.failChildUpdate && /^children\//.test(p)) throw { code: 'unavailable', message: 'offline' }; // the avatar cannot be saved just now
        if (opts.finalUpdateDelay && /^reviews\/[^/]+\/items\//.test(p) && d.delivered === true) await new Promise((r) => setTimeout(r, opts.finalUpdateDelay)); // the child's page marks a book delivered late (a teacher can press Undo before it lands)
        await pull(); if (!(p in store)) throw { code: 'invalid_argument', message: 'missing' }; log.updates.push({ path: p, data: JSON.parse(JSON.stringify(d)) }); await new Promise((r) => setTimeout(r, 20)); store[p] = { ...store[p], ...JSON.parse(JSON.stringify(d)) }; remember(); persist(); await push(p, store[p]); },
-    delete: async () => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument' }; if (opts.failReviewDelete && p.startsWith('reviews/')) throw { code: 'unavailable', message: 'offline' }; log.deletes.push(p); delete store[p]; persist(); await push(p, undefined); },
+    delete: async () => { log.attempts.push(p); if (!canWrite(p)) throw { code: 'invalid_argument' }; if (opts.failReviewDelete && p.startsWith('reviews/')) throw { code: 'unavailable', message: 'offline' }; if ((window.__stub.failDeletes || opts.failDeletes || []).some((x) => p.startsWith(x))) throw { code: 'unavailable', message: 'offline' }; log.deletes.push(p); delete store[p]; persist(); await push(p, undefined); },
     collection: (c) => colRef(p + '/' + c) });
   const colRef = (p) => ({ path: p, doc: (id) => docRef(p + '/' + (id || 'auto' + Math.random().toString(36).slice(2, 8))),
     get: async () => { log.gets.push(p); if (window.__stub.failGets.includes(p)) throw { code: 'unavailable', message: 'offline' }; if (window.__stub.hangGets.includes(p)) return new Promise(() => {}); await new Promise((r) => setTimeout(r, (/^shelves\//.test(p) && opts.shelfGetDelay) || (p === 'children' && opts.childrenGetDelay) || opts.getDelay || 30)); await pull(); const docs = Object.keys(store).filter((k) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/') && canRead(k)).map((k) => snapOf(k)); return { docs, size: docs.length, empty: !docs.length, metadata: {} }; } });
@@ -544,7 +548,7 @@ function installStubs() {
   };
   window.__mk = mk;
   const older = (b) => { b.pages = b.pages.slice(1, 11); b.pages[0].text = 'This is a long page for older readers. '.repeat(18).trim(); return b; }; /* 10 pages, no cover entry, 700 characters */
-  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false };
+  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
   /* the names guard: nothing a child is called, their id or their class may ever reach the AI. It remembers everything seeded at any time in this page (a record that is later removed is still remembered). */
   const seen = { names: new Set(), cids: new Set(), classes: new Set() };
   const remember = () => { for (const [k, v] of Object.entries(store)) { const m = /^children\/(.+)$/.exec(k); if (!m || !v || typeof v !== 'object') continue; seen.cids.add(m[1]); if (typeof v.name === 'string' && v.name.trim()) seen.names.add(v.name.trim()); if (typeof v.cls === 'string' && v.cls.trim().length >= 3) seen.classes.add(v.cls.trim()); } };
@@ -591,13 +595,15 @@ function installStubs() {
     await new Promise((r, j) => { const t = setTimeout(r, opts.bookDelay || 120); o?.signal?.addEventListener('abort', () => { clearTimeout(t); j({ code: 'cancelled' }); }); }); // a book being written stops when the child cancels, as the real call does
     return Object.assign(/older/.test(prompt) ? older(mk('10–11')) : mk(/aged 4/.test(prompt) ? '4–6' : '7–9'), opts.bookExtra || {}); // bookExtra: fields the AI adds to its book (a subject, a stray topicId)
   } };
+  const downloadsStub = { save: async (name, content) => { if (opts.downloadFail) throw { code: 'unavailable', message: 'no' }; log.downloads.push({ name, content }); return { ok: true }; } }; // the real capability only works inside Claude
   window.claude = { use: async (name) => { if (name === 'sample' && opts.sampleDelay) await new Promise((r) => setTimeout(r, opts.sampleDelay)); return ({
     db: opts.noDb ? null : { collection: (p) => colRef(p), doc: (p) => docRef(p) },
     user: { id: async () => me, can: async (n) => (n === 'data.write' ? role === 'admin' : null), isOwner: async () => false, canEdit: async () => role === 'admin', me: async () => ({ id: me }),
       profiles: async (ids) => Object.fromEntries([].concat(ids).map((i) => [i, { id: i, name: (opts.names || {})[i] || '', avatarUrl: '', color: '', email: null, isMe: i === me, guest: false, roles: null }])) },
     tts: opts.noTts ? null : tts,
     sample: opts.noSample ? null : sampleStub,
-    dictation: opts.dictation ? dictStub : null
+    dictation: opts.dictation ? dictStub : null,
+    downloads: opts.noDownloads ? null : downloadsStub
   }[name] || null); } };
 }
 
@@ -1456,39 +1462,6 @@ async function inboxFlow(browser) {
   failures.push(...dk.errs); await dk.page.close();
 }
 
-// s8) "Remove my books and questions": open flags stay
-async function removeMine(browser) {
-  const seedStore = {
-    'flags/c_ava01': { count: 3, open: 1, latestAt: 3, highest: 'sensitive' },
-    'flags/c_ava01/items/f_open': { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'Why do people die?', age: '7–9', createdAt: 3, status: 'new', source: 'local' },
-    'flags/c_ava01/items/f_done': { tier: 'sensitive', category: 'illness', reason: 'r', question: 'Why is my mum ill?', age: '7–9', createdAt: 2, status: 'closed', source: 'local' },
-    'flags/c_ava01/items/f_risk': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'x', age: '7–9', createdAt: 1, status: 'closed', source: 'local' }
-  };
-  const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe' }, seed: { store: seedStore, books: [{ id: 'book-x', uid: 'c_ava01' }] }, session: { uid: 'c_ava01' } });
-  await openLib(page);
-  await page.waitForSelector('[data-book-id="book-x"]');
-  await page.locator('#familyArea summary').click();
-  await btn(page, 'Remove my books and questions').click();
-  const conf = (await page.locator('#removeConfirm').textContent()) || '';
-  check(/not dealt with yet stay/.test(conf), 'remove: the confirm does not say open safety notes stay');
-  await shot(page, 'safety-remove-confirm.png');
-  await btn(page, 'Keep them').click();
-  check((await page.locator('[data-book-id="book-x"]').count()) === 1, 'remove: "Keep them" still removed the book');
-  await btn(page, 'Remove my books and questions').click();
-  await btn(page, 'Yes, remove them').click();
-  await page.waitForFunction(() => /Removed/.test(document.querySelector('#removeStatus').textContent), null, { timeout: 6000 });
-  const st = await stubStore(page);
-  check(!('shelves/c_ava01/books/book-x' in st), 'remove: the book was not removed from the account');
-  check((await page.locator('[data-book-id="book-x"]').count()) === 0, 'remove: the book is still on the shelf');
-  check('flags/c_ava01/items/f_open' in st && st['flags/c_ava01/items/f_open'].status === 'new', 'remove: the open flag was removed');
-  check(!('flags/c_ava01/items/f_done' in st), 'remove: a handled flag was not removed');
-  check('flags/c_ava01/items/f_risk' in st, 'remove: a handled risk record was removed (it is kept for the school)');
-  check(st['flags/c_ava01'] && st['flags/c_ava01'].open === 1, `remove: the summary is ${JSON.stringify(st['flags/c_ava01'])}`);
-  check(/stay/.test((await page.locator('#removeStatus').textContent()) || ''), 'remove: the result does not say what stayed');
-  failures.push(...errs); await page.close();
-}
-
-
 // s9) the alert write never settles: after 8 seconds the child is told to find a grown-up, with no claim and no words
 async function alertTimeout(browser) {
   const TOKEN = 'lemonpepper';
@@ -1751,19 +1724,6 @@ async function reviewFlow(browser) {
   check(rf.length === 1 && sf[rf[0]].kind === 'question' && sf[rf[0]].reason === 'book_not_sent', `review: the book was not stored, so only a question should wait: ${JSON.stringify(rf.map((k) => sf[k]))}`);
   failures.push(...f.errs); await f.page.close();
 
-  // "Remove my books and questions": a book still waiting stays; a handled one goes
-  const seedR = { ...st1, 'reviews/c_cal01/items/book-rold': { ...st1[k1[0]], status: 'sent_back', createdAt: 5 }, 'reviews/c_cal01/items/book-rapp': { ...st1[k1[0]], status: 'approved', book: { bad: true }, createdAt: 6 }, 'reviews/c_cal01/items/book-rdone': { ...st1[k1[0]], status: 'approved', delivered: true, book: null, createdAt: 7 } };
-  const rm = await openPageWith(browser, { opts: {}, seed: { store: seedR }, session: { uid: 'c_cal01' } });
-  await openLib(rm.page);
-  await rm.page.locator('#familyArea summary').click();
-  await btn(rm.page, 'Remove my books and questions').click();
-  check(/has not finished with \(waiting, sent back or not yet delivered\) stays/.test((await rm.page.locator('#removeConfirm').textContent()) || ''), 'remove: the confirm does not say a book a teacher has not finished with stays');
-  await btn(rm.page, 'Yes, remove them').click();
-  await rm.page.waitForFunction(() => /Removed/.test(document.querySelector('#removeStatus').textContent), null, { timeout: 6000 });
-  const st4 = await stubStore(rm.page);
-  check(reviewStatus(st4, 'c_cal01') === 'pending' && 'reviews/c_cal01/items/book-rold' in st4 && 'reviews/c_cal01/items/book-rapp' in st4 && !('reviews/c_cal01/items/book-rdone' in st4), `remove: a waiting, sent-back or undelivered book was removed, or a delivered one stayed (${Object.keys(st4).filter((k) => k.startsWith('reviews/c_cal01/items')).join(', ')})`);
-  check(/3 new books a teacher has not finished with stay/.test((await rm.page.locator('#removeStatus').textContent()) || ''), `remove: the result does not say what stayed: "${await rm.page.locator('#removeStatus').textContent()}"`);
-  failures.push(...rm.errs); await rm.page.close();
 }
 const reviewStatus = (store, cid) => { const k = Object.keys(store).find((x) => x.startsWith(`reviews/${cid}/items/`) && !/book-r(?:old|app|done)$/.test(x)); return k ? store[k].status : null; };
 const flagCount = (store) => Object.keys(store).filter((k) => k.startsWith('staffnotes/')).length;
@@ -2515,7 +2475,7 @@ async function setupFlow(browser) {
 // t3) fixes carried from the tablet-roles review: records that cannot be read, the first moments, the child id's shape, a question that cannot be stored
 const seedSchool = () => {
   const salt = '00112233445566778899aabbccddeeff';
-  const child = (name, age = '7–9') => ({ name, age, pronoun: 'they', status: 'active', cls: 'Class 2', createdAt: 1 });
+  const child = (name, age = '7–9') => ({ name, age, pronoun: 'they', status: 'active', cls: 'Class 2', createdAt: Date.now() });
   return { 'children/c_darcy1': child("D'Arcy"), 'children/c_mary01': child('Mary-Jane', '10–11'), 'children/c_zoe001': child('Zoë-Test', '4–6'),
     'staff/settings': { dslName: 'Ms Rivers', dslContact: '01234 567890', pinSalt: salt, pinHash: sha256(salt + '2468'), yearEnd: '08-31' } };
 };
@@ -3029,7 +2989,7 @@ async function avatarHero(browser) {
   await page.locator('#home').waitFor();
   const st = await stubStore(page), rec = st['children/c_amira'];
   check(rec && JSON.stringify(rec.avatar) === JSON.stringify(AV_WANT) && rec.pronoun === 'they', `save: children/c_amira holds ${JSON.stringify(rec && { avatar: rec.avatar, pronoun: rec.pronoun })}`);
-  check(rec && rec.name === 'Zoë-Test' && rec.age === '7–9' && rec.cls === 'Class 3' && rec.status === 'active' && rec.createdAt === 1, `save: the other fields of the record were lost: ${JSON.stringify(rec)}`);
+  check(rec && rec.name === 'Zoë-Test' && rec.age === '7–9' && rec.cls === 'Class 3' && rec.status === 'active' && rec.createdAt > 1e12, `save: the other fields of the record were lost: ${JSON.stringify(rec)}`);
   const logd = await page.evaluate(() => ({ u: window.__stub.log.updates.filter((x) => /^children\//.test(x.path)), s: window.__stub.log.sets.filter((x) => /^children\//.test(x.path)) }));
   check(logd.u.length === 1 && logd.s.length === 0 && JSON.stringify(Object.keys(logd.u[0].data).sort()) === '["avatar","pronoun"]', `save: expected one update of avatar and pronoun only: ${JSON.stringify(logd)}`);
   check(JSON.stringify(await heroAttrs(page, '#avatarFig svg')) === JSON.stringify(wantAttrs(AV_WANT)), 'save: Home does not show the new avatar at once');
@@ -3969,10 +3929,326 @@ async function checkLayout(browser) {
   }
 }
 
-const ALL_PARTS = [teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, removeMine, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// t8) keeping data: the year-end sweep (only what a teacher has handled), keepsake copies, and the teacher's per-child actions
+const KEEP_SALT = '00112233445566778899aabbccddeeff';
+const kidRec = (name, extra = {}) => ({ name, age: '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: 1, ...extra });
+const KEEP_SETTINGS = { dslName: 'Ms Rivers', dslContact: '01234 567890', pinSalt: KEEP_SALT, pinHash: sha256(KEEP_SALT + '2468'), yearEnd: '08-31', lastSweep: 2025 };
+const KEEP_AV = { skin: 's2', hair: 'braids', hairCol: 'h4', glasses: false, coat: 'c3', carry: 'torch' };
+const keepStore = () => ({
+  'children/c_arcy1': kidRec("D'Arcy", { avatar: KEEP_AV }), 'children/c_xss01': kidRec('<b>x</b>&"'), 'children/c_ben01': kidRec('Ben'), 'children/c_leah1': kidRec('Leah'),
+  'staff/settings': { ...KEEP_SETTINGS },
+  'topics/c_arcy1/items/t_volc1': { name: 'Volcanoes', createdAt: 2 },
+  'shelves/c_arcy1/books/sample-fox-camera': { sample: true, question: 'SAMPLEQUESTION', createdAt: 3, lastPage: 0, reads: 1, mode: 'self' },
+  // things that must never reach a copy: a held question and its note, a question to read, an alert for each child
+  'flags/c_arcy1': { count: 1, open: 0, latestAt: 4, highest: 'none' }, 'flags/c_arcy1/items/fhold': { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'HELDQUESTION why did my grandma die', age: '7–9', createdAt: 4, status: 'closed', source: 'local' },
+  'staffnotes/c_arcy1__fhold': { teacherNote: 'TEACHERNOTE a private note', handledAt: 6, status: 'closed' },
+  'reviews/c_arcy1': { pending: 1, latestAt: 5 }, 'reviews/c_arcy1/items/qread': { kind: 'question', question: 'QUESTIONTOREAD why do owls hoot', age: '7–9', createdAt: 5, status: 'pending', reason: 'ai_unavailable' },
+  'flags/c_leah1': { count: 1, open: 1, latestAt: 4, highest: 'risk' }, 'flags/c_leah1/items/fleah': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'LEAHALERT', age: '7–9', createdAt: 4, status: 'new', source: 'local' }
+});
+const KEEP_BOOKS = [
+  { uid: 'c_arcy1', id: 'book-rsky', title: 'The Sky Book', subject: 'space', createdAt: 10, question: 'TYPEDQUESTION why is the sky blue' },
+  { uid: 'c_arcy1', id: 'book-rvolc', title: 'The Volcano Book', subject: 'earth', topicId: 't_volc1', createdAt: 11 },
+  { uid: 'c_arcy1', id: 'book-fg1', title: 'The Gentle Book', createdAt: 12, extra: { fromTeacher: true } },
+  { uid: 'c_arcy1', id: 'book-rno', title: 'The Unapproved Book', approved: false, createdAt: 13 },
+  { uid: 'c_xss01', id: 'book-rx1', title: 'XSS <i>t</i> & [HERO]', createdAt: 10 },
+  { uid: 'c_ben01', id: 'book-rb1', title: 'Ben One', createdAt: 10 }, { uid: 'c_ben01', id: 'book-rb2', title: 'Ben Two', createdAt: 11 },
+  { uid: 'c_leah1', id: 'book-rl1', title: 'Leah One', createdAt: 10 }
+];
+const keys = (st, pre) => Object.keys(st).filter((k) => k.startsWith(pre)).sort();
+const teacherPage = (browser, opts, store, extra = {}) => openPageWith(browser, { opts: { ...opts }, seed: { store, books: extra.books || [] }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#teacherBack', ...(extra.pg || {}) });
+async function keepingData(browser) {
+  const sh = (cid, st) => keys(st, `shelves/${cid}/books/`).length;
+  // 1) the pure rules: when the sweep is due, and the file name
+  const P = await openPageWith(browser, { opts: { tablet: 'none' }, waitFor: '#panel' });
+  const due = (nowIso, settings, since) => P.page.evaluate(([n, s, w]) => window.__keep.yearEndDue(new Date(n), s, w), [nowIso, settings, since]);
+  const D = [
+    [['2026-09-01T09:00', { yearEnd: '08-31', lastSweep: 2025 }, null], true, 'the day after 31 August, last swept in 2025'],
+    [['2026-08-31T00:00', { yearEnd: '08-31', lastSweep: 2025 }, null], true, 'on 31 August itself'],
+    [['2026-08-30T23:59', { yearEnd: '08-31', lastSweep: 2025 }, null], false, 'the day before 31 August'],
+    [['2026-12-01T09:00', { yearEnd: '08-31', lastSweep: 2026 }, null], false, 'already swept this year'],
+    [['2027-09-01T09:00', { yearEnd: '08-31', lastSweep: 2026 }, null], true, 'a year later'],
+    [['2026-12-01T09:00', { yearEnd: '08-31', lastSweep: null }, Date.parse('2026-10-01T09:00')], false, 'never swept, but the school only started in October: this year is not over'],
+    [['2027-08-31T09:00', { yearEnd: '08-31', lastSweep: null }, Date.parse('2026-10-01T09:00')], true, 'never swept, on the first 31 August after the school started'],
+    [['2026-12-01T09:00', { yearEnd: '08-31', lastSweep: null }, null], false, 'never swept and nothing to date it from'],
+    [['2026-04-01T09:00', { yearEnd: '03-15', lastSweep: 2025 }, null], true, 'a school whose year ends on 15 March'],
+    [['2026-03-14T09:00', { yearEnd: '03-15', lastSweep: 2025 }, null], false, 'the day before 15 March'],
+    [['2026-09-01T09:00', { yearEnd: 'nonsense', lastSweep: 2025 }, null], true, 'a date that cannot be read falls back to 31 August']
+  ];
+  for (const [a, want, why] of D) check((await due(...a)) === want, `keeping: yearEndDue is not ${want} for ${why}`);
+  const names = await P.page.evaluate(() => ["D'Arcy", 'Zoë-Test', '<b>x</b>&"', '///', '', 'Mary  Jane', 'Anne-Marie', 'a/b\\c:d*e?f"g<h>i|j'].map((n) => window.__keep.keepsakeName(n)));
+  check(JSON.stringify(names) === JSON.stringify(["D'Arcy's books.html", "Zoë-Test's books.html", "bxb's books.html", 'Books.html', 'Books.html', "Mary Jane's books.html", "Anne-Marie's books.html", "abcdefghij's books.html"]), `keeping: keepsakeName gave ${JSON.stringify(names)}`);
+  failures.push(...P.errs); await P.page.close();
+
+  // 2) the sweep: after 31 August, on the teacher's tablet. Only what a teacher has handled goes.
+  const note = (rec) => ({ teacherNote: 'a note', handledAt: 6, ...(rec ? { recordedAt: 7, recordedBy: 'u_teacher' } : {}) });
+  const sweepStore = () => ({ ...keepStore(),
+    'flags/c_ben01': { count: 4, open: 1, latestAt: 9, highest: 'risk' },
+    'flags/c_ben01/items/f_done_rec': { tier: 'sensitive', category: 'illness', reason: 'r', question: 'Why is my mum ill?', age: '7–9', createdAt: 5, status: 'closed', source: 'local' }, 'staffnotes/c_ben01__f_done_rec': note(true),
+    'flags/c_ben01/items/f_done_norec': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'NORECORD', age: '7–9', createdAt: 6, status: 'closed', source: 'local' }, 'staffnotes/c_ben01__f_done_norec': note(false),
+    'flags/c_ben01/items/f_open_rec': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'OPENRECORDED', age: '7–9', createdAt: 7, status: 'new', source: 'local' }, 'staffnotes/c_ben01__f_open_rec': note(true),
+    'flags/c_ben01/items/f_rel_undeliv': { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'RELEASED', age: '7–9', createdAt: 8, status: 'released', source: 'local', releasedBook: { title: 'gentle' }, delivered: false }, 'staffnotes/c_ben01__f_rel_undeliv': note(true),
+    'reviews/c_ben01': { pending: 3, latestAt: 20 },
+    'reviews/c_ben01/items/q_read': { kind: 'question', question: 'Why do owls hoot?', age: '7–9', createdAt: 11, status: 'read', reason: 'ai_unavailable' }, 'staffnotes/c_ben01__q_read': note(false),
+    'reviews/c_ben01/items/q_topic': { kind: 'question', asTopic: true, question: 'Volcanoes', age: '7–9', createdAt: 12, status: 'closed', reason: 'topic_name' }, 'staffnotes/c_ben01__q_topic': note(false),
+    'reviews/c_ben01/items/q_pending': { kind: 'question', question: 'Why is grass green?', age: '7–9', createdAt: 13, status: 'pending', reason: 'ai_unavailable' },
+    'reviews/c_ben01/items/book-rsent': { title: 'Sent back', question: 'Why is the sea salty?', age: '7–9', createdAt: 14, status: 'sent_back', subject: 'earth', book: { title: 'x' } }, 'staffnotes/c_ben01__book-rsent': note(false),
+    'reviews/c_ben01/items/book-rdone': { title: 'Approved and delivered', question: 'Why is the moon bright?', age: '7–9', createdAt: 15, status: 'approved', delivered: true, book: null, subject: 'space' }, 'staffnotes/c_ben01__book-rdone': note(false),
+    'reviews/c_ben01/items/book-rwait': { title: 'Approved, not delivered', question: 'Why do bees buzz?', age: '7–9', createdAt: 16, status: 'approved', delivered: false, book: { title: 'x' }, subject: 'nature' },
+    'reviews/c_ben01/items/book-rpend': { title: 'Waiting', question: 'Why is ice cold?', age: '7–9', createdAt: 17, status: 'pending', subject: 'earth', book: { title: 'x' } },
+    'reviews/c_ben01/items/book-rdecl': { title: 'Held and alerted', question: 'Why is my mum ill?', age: '7–9', createdAt: 18, status: 'declined', flagId: 'f_done_rec', subject: 'body', book: null },
+    'reviews/c_ben01/items/book-rheld': { title: 'Held without an alert', question: 'HELDNOALERT', age: '7–9', createdAt: 19, status: 'declined', subject: 'body', book: null },
+    'flags/c_zoe01': { count: 1, open: 0, latestAt: 5, highest: 'none' }, 'children/c_zoe01': kidRec('Zoë'),
+    'flags/c_zoe01/items/f_zoe': { tier: 'sensitive', category: 'family_change', reason: 'r', question: 'Why do people split up?', age: '7–9', createdAt: 5, status: 'declined', source: 'local' }, 'staffnotes/c_zoe01__f_zoe': note(true) });
+  const SWEEP_BOOKS = [{ uid: 'c_ben01', id: 'book-rb1', createdAt: 10 }, { uid: 'c_ben01', id: 'book-rb2', createdAt: 11 }, { uid: 'c_zoe01', id: 'book-rz1', createdAt: 10 }];
+  const shared = {}, cxS = await sharedCtx(browser, shared);
+  // not yet: the day before the end of the year
+  const early = await teacherPage(browser, { clock: '2026-08-30T10:00:00' }, sweepStore(), { books: SWEEP_BOOKS });
+  await early.page.waitForTimeout(1500);
+  check(!(await early.page.evaluate(() => window.__stub.log.deletes.length)) && (await early.page.locator('#sweepSummary').count()) === 0, 'sweep: it ran before the end-of-year date');
+  failures.push(...early.errs); await early.page.close();
+  // the first visit after 31 August
+  const T = await openPageWith(browser, { context: cxS, opts: { shared: true, clock: '2026-09-05T09:00:00' }, seed: { store: sweepStore(), books: SWEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await T.page.locator('#sweepSummary').waitFor({ timeout: 10000 }).catch(() => failures.push('sweep: no summary after 31 August'));
+  const after = await stubStore(T.page);
+  const gone = ['flags/c_ben01/items/f_done_rec', 'staffnotes/c_ben01__f_done_rec', 'flags/c_zoe01/items/f_zoe', 'staffnotes/c_zoe01__f_zoe', 'reviews/c_ben01/items/q_read', 'staffnotes/c_ben01__q_read', 'reviews/c_ben01/items/q_topic', 'staffnotes/c_ben01__q_topic', 'reviews/c_ben01/items/book-rsent', 'staffnotes/c_ben01__book-rsent', 'reviews/c_ben01/items/book-rdone', 'staffnotes/c_ben01__book-rdone', 'reviews/c_ben01/items/book-rdecl'];
+  const kept = ['flags/c_arcy1/items/fhold', 'staffnotes/c_arcy1__fhold', 'reviews/c_arcy1/items/qread', 'flags/c_leah1/items/fleah', 'flags/c_ben01/items/f_done_norec', 'staffnotes/c_ben01__f_done_norec', 'flags/c_ben01/items/f_open_rec', 'staffnotes/c_ben01__f_open_rec', 'flags/c_ben01/items/f_rel_undeliv', 'staffnotes/c_ben01__f_rel_undeliv', 'reviews/c_ben01/items/q_pending', 'reviews/c_ben01/items/book-rwait', 'reviews/c_ben01/items/book-rpend', 'reviews/c_ben01/items/book-rheld'];
+  for (const k of gone) check(!(k in after), `sweep: ${k} was not deleted`);
+  for (const k of kept) check(k in after, `sweep: ${k} was deleted although nobody had finished with it (or it had no record mark)`);
+  check(sh('c_ben01', after) === 2 && sh('c_zoe01', after) === 1 && sh('c_arcy1', after) === 1, `sweep: shelves changed: ben ${sh('c_ben01', after)}, zoe ${sh('c_zoe01', after)}, arcy ${sh('c_arcy1', after)}`);
+  check(['children/c_arcy1', 'children/c_ben01', 'children/c_zoe01', 'topics/c_arcy1/items/t_volc1'].every((k) => k in after), 'sweep: a child record or a topic was deleted');
+  check(after['flags/c_leah1/items/fleah'].status === 'new', 'sweep: an open alert changed');
+  check(after['staff/settings'].lastSweep === 2026 && after['staff/settings'].pinHash === sha256(KEEP_SALT + '2468') && after['staff/settings'].dslName === 'Ms Rivers', `sweep: lastSweep is ${after['staff/settings'].lastSweep} (expected 2026), or another setting was lost`);
+  check(JSON.stringify([after['flags/c_ben01']?.count, after['flags/c_ben01']?.open]) === '[3,1]' && after['reviews/c_ben01']?.pending === 2 && !('flags/c_zoe01' in after), `sweep: the summaries are ${JSON.stringify([after['flags/c_ben01'], after['reviews/c_ben01'], after['flags/c_zoe01']])}`);
+  const sum = (await T.page.locator('#sweepSummary').textContent()) || '';
+  check((await T.page.locator('[data-sweep-deleted]').textContent()) === '7' && (await T.page.locator('[data-sweep-kept]').textContent()) === '10', `sweep: the summary counts are deleted ${await T.page.locator('[data-sweep-deleted]').textContent()}, kept ${await T.page.locator('[data-sweep-kept]').textContent()} (expected 7 and 10)`);
+  check(/2 safety alerts/.test(sum) && /3 books to check/.test(sum) && /2 questions to read/.test(sum) && /Recorded in our safeguarding system/.test(sum) && /keepsake copy/.test(sum) && !/NORECORD|OPENRECORDED|Why do owls|Volcanoes|HELDNOALERT/.test(sum), `sweep: the summary text is "${sum.slice(0, 400)}"`);
+  for (const r of ['waitingBooks', 'waitingQuestions', 'openAlerts', 'unrecorded', 'undelivered', 'held', 'shelves']) check((await T.page.locator(`[data-sweep-reason="${r}"]`).count()) === 1, `sweep: the summary does not say why "${r}" was kept`);
+  check(/4 books/.test((await T.page.locator('[data-sweep-reason="shelves"]').textContent()) || ''), `sweep: the summary does not count the 4 shelf books it kept ("${await T.page.locator('[data-sweep-reason="shelves"]').textContent()}")`);
+  await noJunkText(T.page, 'sweep summary');
+  await shot(T.page, 'keeping-sweep-summary.png', true);
+  check((await T.page.evaluate(() => { const r = [...document.querySelectorAll('#sweepSummary button')].map((b) => b.getBoundingClientRect().height); return Math.min(...r); })) >= 44, 'sweep: the summary button is under 44 px');
+  await btn(T.page, 'Got it').click(); check((await T.page.locator('#sweepSummary').count()) === 0, 'sweep: "Got it" did not close the summary');
+  failures.push(...T.errs); await T.page.close();
+  // a second visit in the same year: nothing runs again, nothing is shown
+  const T2 = await openPageWith(browser, { context: cxS, opts: { shared: true, clock: '2026-11-20T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#teacherBack' });
+  await T2.page.waitForTimeout(1800);
+  check((await T2.page.evaluate(() => window.__stub.log.deletes.length)) === 0 && (await T2.page.locator('#sweepSummary').count()) === 0, 'sweep: it ran twice in the same year');
+  failures.push(...T2.errs); await T2.page.close();
+  // the next year it runs again (nothing is left to delete, and it is marked 2027)
+  const T3 = await openPageWith(browser, { context: cxS, opts: { shared: true, clock: '2027-09-02T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await T3.page.locator('#sweepSummary').waitFor({ timeout: 8000 }).catch(() => failures.push('sweep: it did not run in the next year'));
+  check((await T3.page.evaluate(() => window.__stub.store['staff/settings'].lastSweep)) === 2027 && (await T3.page.locator('[data-sweep-deleted]').textContent()) === '0', 'sweep: next year it did not mark 2027 or deleted something that was not handled');
+  failures.push(...T3.errs); await T3.page.close(); await cxS.close();
+
+  // a delete that fails: stop, say what was done, and do not mark the year as swept; the next visit finishes it
+  const sharedF = {}, cxF = await sharedCtx(browser, sharedF);
+  const F = await openPageWith(browser, { context: cxF, opts: { shared: true, clock: '2026-09-05T09:00:00', failDeletes: ['reviews/c_ben01/items/book-rsent'] }, seed: { store: sweepStore(), books: SWEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await F.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('sweep (failing): no summary'));
+  const fst = await stubStore(F.page), fsum = (await F.page.locator('#sweepSummary').textContent()) || '';
+  check(fst['staff/settings'].lastSweep === 2025, `sweep (failing): lastSweep is ${fst['staff/settings'].lastSweep}, a partial sweep must not mark the year`);
+  check('reviews/c_ben01/items/book-rsent' in fst && 'staffnotes/c_ben01__book-rsent' in fst, 'sweep (failing): the item that could not be deleted lost its note');
+  check(/stopped|did not finish|could not/i.test(fsum) && /run again|next time/i.test(fsum) && /deleted/i.test(fsum), `sweep (failing): the summary does not say it stopped and will run again: "${fsum.slice(0, 300)}"`);
+  check(['flags/c_ben01/items/f_open_rec', 'flags/c_ben01/items/f_done_norec', 'reviews/c_ben01/items/q_pending', 'reviews/c_ben01/items/book-rpend', 'reviews/c_ben01/items/book-rheld'].every((k) => k in fst), 'sweep (failing): an unhandled item was deleted');
+  await shot(F.page, 'keeping-sweep-stopped.png');
+  failures.push(...F.errs); await F.page.close();
+  const G = await openPageWith(browser, { context: cxF, opts: { shared: true, clock: '2026-09-06T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await G.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('sweep (retry): it did not run again after the failure'));
+  const gst = await stubStore(G.page);
+  check(gst['staff/settings'].lastSweep === 2026 && !('reviews/c_ben01/items/book-rsent' in gst) && !('staffnotes/c_ben01__book-rsent' in gst) && ['reviews/c_ben01/items/book-rpend', 'reviews/c_ben01/items/book-rheld', 'flags/c_ben01/items/f_open_rec'].every((k) => k in gst), 'sweep (retry): the second run did not finish the job, or deleted something unhandled');
+  failures.push(...G.errs); await G.page.close(); await cxF.close();
+
+  // 3) keepsake copies: nothing before 1 July; from 1 July one row for each child
+  const E = await teacherPage(browser, { clock: '2026-06-30T10:00:00' }, keepStore(), { books: KEEP_BOOKS });
+  await E.page.waitForTimeout(1200);
+  check((await E.page.locator('#keepsakes').count()) === 0 && !/keepsake/i.test((await E.page.locator('#panel').textContent()) || ''), 'keepsake: "Give keepsake copies" shows before 1 July');
+  failures.push(...E.errs); await E.page.close();
+  const sharedK = {}, cxK = await sharedCtx(browser, sharedK);
+  const K = await openPageWith(browser, { context: cxK, opts: { shared: true, clock: '2026-07-02T10:00:00' }, seed: { store: keepStore(), books: KEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#keepsakes [data-keep-child="c_arcy1"] [data-keep-book]' });
+  check(((await K.page.locator('#keepH').textContent()) || '').trim() === 'Give keepsake copies', 'keepsake: the heading is wrong');
+  for (const c of ['c_arcy1', 'c_xss01', 'c_ben01', 'c_leah1']) check((await K.page.locator(`[data-keep-child="${c}"]`).count()) === 1, `keepsake: no row for ${c}`);
+  const row = K.page.locator('[data-keep-child="c_arcy1"]');
+  const tick = async (id) => row.locator(`[data-keep-book="${id}"]`).isChecked();
+  check((await row.locator('[data-keep-book]').count()) === 4 && await tick('book-rsky') && await tick('book-rvolc') && await tick('sample-fox-camera') && !(await tick('book-fg1')), `keepsake: the book list for D'Arcy is wrong (4 books; the gentle one starts unticked): ${await row.locator('[data-keep-item]').allTextContents()}`);
+  check((await row.locator('[data-keep-item]').filter({ hasText: 'Unapproved' }).count()) === 0, 'keepsake: a book that was never approved is offered');
+  check(/The Sky Book/.test((await row.textContent()) || '') && /D'Arcy/.test((await row.locator('.fwho').textContent()) || ''), 'keepsake: the row does not show the child name and titles');
+  check((await row.getByRole('button', { name: 'Given to the child', exact: true }).isDisabled()), 'keepsake: "Given to the child" is available before a copy was made');
+  await shot(K.page, 'keeping-give-copies.png', true);
+  // phone width and dark mode are checked on a copy of this page below; first the copy itself
+  await row.locator('[data-keep-book="book-rvolc"]').uncheck(); // the teacher unticks one
+  check((await row.locator('[data-keep-book="book-rvolc"]').isChecked()) === false, 'keepsake: a book cannot be unticked');
+  await row.locator('[data-keep-book="book-rvolc"]').check();
+  await K.page.evaluate(() => { window.__stub.store['children/c_arcy1'] = { ...window.__stub.store['children/c_arcy1'], avatar: { skin: 's3', hair: 'long', hairCol: 'h2', glasses: true, coat: 'c2', carry: 'lantern' } }; window.__shareSet('children/c_arcy1', JSON.stringify(window.__stub.store['children/c_arcy1'])); }); // the child changes their avatar before the copy is made
+  await row.locator('[data-keep-book="book-fg1"]').uncheck(); await row.locator('[data-keep-book="sample-fox-camera"]').uncheck();
+  await row.getByRole('button', { name: 'Make copy', exact: true }).click();
+  await K.page.waitForFunction(() => window.__stub.log.downloads.length > 0, null, { timeout: 8000 }).catch(() => failures.push('keepsake: Make copy did not save a file'));
+  await K.page.waitForTimeout(400);
+  const dls = await K.page.evaluate(() => window.__stub.log.downloads);
+  check(dls.length === 1, `keepsake: Make copy called downloads.save ${dls.length} times (expected once)`);
+  const dl = dls[0] || { name: '', content: '' }, html = dl.content;
+  check(dl.name === "D'Arcy's books.html", `keepsake: the file is called "${dl.name}"`);
+  check(!/<script/i.test(html) && !/\son[a-z]+\s*=/i.test(html) && !/https?:\/\//i.test(html) && !/<link|<iframe|<object|<embed|@import|src\s*=\s*["']?http/i.test(html), 'keepsake: the file has a script, an event handler or an outside address');
+  check(/^<!doctype html>/i.test(html) && /<meta charset="utf-8">/i.test(html), 'keepsake: the file does not start as a page with its character set');
+  for (const t of ['The Sky Book', 'The Volcano Book', 'Volcanoes']) check(html.includes(t), `keepsake: the file does not hold "${t}"`);
+  for (const t of ['The Gentle Book', 'Unapproved', 'SAMPLEQUESTION', 'TYPEDQUESTION', 'HELDQUESTION', 'TEACHERNOTE', 'QUESTIONTOREAD', 'LEAHALERT', 'grandma', 'staffnotes', 'Ben One', 'Leah One']) check(!html.includes(t), `keepsake: the file holds "${t}", which must not be in it`);
+  check(html.includes('data-skin="s3"') && html.includes('data-hair="long"') && html.includes('data-carry="lantern"') && !html.includes('data-hair="braids"'), 'keepsake: the paintings do not show the avatar as it is now');
+  check(/D&#39;Arcy is about to find out|D&#39;Arcy saw a fox/.test(html) && !html.includes('[HERO]'), 'keepsake: the words do not carry the first name, or [HERO] is left');
+  check(/fonts?|font-face/i.test(html) && (html.match(/@font-face/g) || []).length >= 3 && (html.match(/@font-face/g) || []).length < 14, `keepsake: the fonts block has ${(html.match(/@font-face/g) || []).length} faces (only the faces used belong)`);
+  check(/@media print/.test(html) && /id="wash"/.test(html), 'keepsake: no print styles, or the paint filters are missing');
+  const grouped = (html.match(/<h2[^>]*>([^<]*)<\/h2>/g) || []).map((x) => x.replace(/<[^>]+>/g, ''));
+  check(grouped[0] === 'Volcanoes' && /Space and sky/.test(grouped.join('|')), `keepsake: the groups are ${JSON.stringify(grouped)} (a topic first, then the subjects)`);
+  fs.writeFileSync(path.join(outDir, 'keepsake-sample.html'), html);
+  check(/The copy is saved/.test((await row.locator('[data-keep-status]').textContent()) || '') && !(await row.getByRole('button', { name: 'Given to the child', exact: true }).isDisabled()), 'keepsake: after Make copy the row does not say so, or "Given to the child" stays off');
+  // changing the ticks after the copy means the copy is out of date
+  await row.locator('[data-keep-book="book-rvolc"]').uncheck();
+  check(await row.getByRole('button', { name: 'Given to the child', exact: true }).isDisabled(), 'keepsake: after changing the ticks the old copy can still be given');
+  await row.locator('[data-keep-book="book-rvolc"]').check();
+  await row.getByRole('button', { name: 'Make copy', exact: true }).click(); await K.page.waitForFunction(() => window.__stub.log.downloads.length === 2, null, { timeout: 6000 }).catch(() => failures.push('keepsake: the second copy was not saved'));
+  await K.page.waitForTimeout(300);
+  // "Given to the child": one confirmation, then only this child's books go
+  const beforeG = await stubStore(K.page);
+  await row.getByRole('button', { name: 'Given to the child', exact: true }).click();
+  const conf = (await row.locator('[data-keep-confirm]').textContent()) || '';
+  check(/all 5 books/.test(conf.replace(/\s+/g, ' ')) && /3 of them are not in the copy/.test(conf) && /can’t be undone/.test(conf), `keepsake: the confirmation is "${conf}"`);
+  check(Object.keys(await stubStore(K.page)).length === Object.keys(beforeG).length, 'keepsake: something was deleted before the confirmation');
+  await btn(K.page, 'Not yet').click(); check(sh('c_arcy1', await stubStore(K.page)) === 5, 'keepsake: "Not yet" deleted something');
+  await row.getByRole('button', { name: 'Given to the child', exact: true }).click(); await row.locator('[data-act="keep-given-yes"]').click();
+  await K.page.waitForFunction(() => !Object.keys(window.__stub.store).some((k) => k.startsWith('shelves/c_arcy1/books/')), null, { timeout: 8000 }).catch(() => failures.push('keepsake: the books were not deleted after "Given to the child"'));
+  const afterG = await stubStore(K.page);
+  const lost = Object.keys(beforeG).filter((k) => !(k in afterG)), want = keys(beforeG, 'shelves/c_arcy1/books/');
+  check(JSON.stringify(lost.sort()) === JSON.stringify(want), `keepsake: "Given to the child" deleted ${JSON.stringify(lost.filter((k) => !want.includes(k)))} as well as the books`);
+  check(sh('c_ben01', afterG) === 2 && sh('c_xss01', afterG) === 1 && sh('c_leah1', afterG) === 1, 'keepsake: another child lost books');
+  check(/deleted/i.test((await row.locator('[data-keep-status]').textContent()) || ''), 'keepsake: the row does not say the books were deleted');
+  await shot(K.page, 'keeping-given.png');
+  // "Delete without a copy": the PIN first (a wrong one does nothing), then a confirmation, then only this child's books
+  const ben = K.page.locator('[data-keep-child="c_ben01"]');
+  await ben.getByRole('button', { name: 'Delete without a copy', exact: true }).click();
+  await K.page.locator('#pinBox').waitFor();
+  check(sh('c_ben01', await stubStore(K.page)) === 2 && (await ben.locator('[data-keep-confirm]').count()) === 0, 'keepsake: "Delete without a copy" went ahead before the PIN');
+  await shot(K.page, 'keeping-delete-pin.png');
+  await K.page.locator('#pinInput').fill('1111'); await K.page.keyboard.press('Enter');
+  await K.page.waitForFunction(() => /isn’t right/.test(document.querySelector('#pinBoxMsg')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a wrong PIN was not refused'));
+  check((await ben.locator('[data-keep-confirm]').count()) === 0 && sh('c_ben01', await stubStore(K.page)) === 2, 'keepsake: a wrong PIN let the deletion go on');
+  await K.page.locator('#pinInput').fill('2468'); await K.page.keyboard.press('Enter');
+  await ben.locator('[data-keep-confirm]').waitFor({ timeout: 6000 }).catch(() => failures.push('keepsake: the right PIN did not lead to a confirmation'));
+  check(sh('c_ben01', await stubStore(K.page)) === 2, 'keepsake: books were deleted before the confirmation');
+  await ben.locator('[data-act="keep-delete-yes"]').click();
+  await K.page.waitForFunction(() => !Object.keys(window.__stub.store).some((k) => k.startsWith('shelves/c_ben01/books/')), null, { timeout: 8000 }).catch(() => failures.push('keepsake: Ben\'s books were not deleted'));
+  const afterB = await stubStore(K.page);
+  check(sh('c_xss01', afterB) === 1 && sh('c_leah1', afterB) === 1 && 'flags/c_leah1/items/fleah' in afterB && 'children/c_ben01' in afterB && 'staffnotes/c_arcy1__fhold' in afterB, 'keepsake: "Delete without a copy" deleted more than the books');
+  failures.push(...K.errs); await K.page.close();
+
+  // the file on its own: no JavaScript, no network, the hero's name and the paintings
+  const html2 = fs.readFileSync(path.join(outDir, 'keepsake-sample.html'), 'utf8');
+  const cxO = await browser.newContext({ javaScriptEnabled: false, offline: true, viewport: { width: 900, height: 1000 } }), O = await cxO.newPage(), reqs = [];
+  O.on('request', (r) => { if (!/^(file|data):/.test(r.url())) reqs.push(r.url()); });
+  await O.goto(pathToFileURL(path.join(outDir, 'keepsake-sample.html')).href); await O.waitForTimeout(600);
+  const view = await O.evaluate(() => ({ text: document.body.innerText, svgs: document.querySelectorAll('svg.scene').length, title: document.title, h1: document.querySelector('h1')?.textContent, shapes: document.querySelectorAll('svg.scene path').length, fonts: [...document.fonts].map((f) => `${f.family} ${f.weight} ${f.status}`), overflow: document.documentElement.scrollWidth > innerWidth + 2, pics: [...document.querySelectorAll('.pic')].every((p) => p.getBoundingClientRect().height > 100) }));
+  check(reqs.length === 0 && view.svgs === 26, `keepsake file: ${view.svgs} paintings (expected 26 for two books) or outside requests ${reqs.join(',')}`);
+  check(/D'Arcy is about to find out/.test(view.text) && /D'Arcy’s books/.test(view.h1 || view.title) && view.pics && view.shapes > 200 && !view.overflow, `keepsake file: the page does not show the name, or the paintings are empty: ${JSON.stringify({ h1: view.h1, shapes: view.shapes, overflow: view.overflow, pics: view.pics })}`);
+  await O.screenshot({ path: path.join(outDir, 'keeping-keepsake-file.png') });
+  await O.screenshot({ path: path.join(outDir, 'keeping-keepsake-file-full.png'), fullPage: true });
+  await O.emulateMedia({ media: 'print' }); await O.pdf({ path: path.join(outDir, 'keeping-keepsake-print.pdf'), format: 'A4' });
+  await O.emulateMedia({ media: null, colorScheme: 'dark' }); // a dark tablet still gets a light copy
+  await O.setViewportSize({ width: 390, height: 800 }); await O.screenshot({ path: path.join(outDir, 'keeping-keepsake-file-phone.png') });
+  check(!(await O.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)), 'keepsake file: it scrolls sideways on a phone');
+  await cxO.close(); await cxK.close();
+
+  // escaping: a child called <b>x</b>&" and a title with markup come out as text
+  const X = await teacherPage(browser, { clock: '2026-07-02T10:00:00' }, keepStore(), { books: KEEP_BOOKS });
+  await X.page.locator('[data-keep-child="c_xss01"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+  const xrow = X.page.locator('[data-keep-child="c_xss01"]');
+  check(((await xrow.locator('.fwho').textContent()) || '') === '<b>x</b>&"' && (await xrow.locator('b').count()) === 0, 'keepsake: the child\'s name was read as markup on the inbox');
+  await xrow.getByRole('button', { name: 'Make copy', exact: true }).click(); await X.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 });
+  const xd = (await X.page.evaluate(() => window.__stub.log.downloads))[0];
+  check(xd.name === "bxb's books.html", `keepsake: the name <b>x</b>&" gave the file "${xd.name}"`);
+  check(xd.content.includes('&lt;b&gt;x&lt;/b&gt;&amp;&quot;') && !xd.content.includes('<b>x</b>') && xd.content.includes('XSS &lt;i&gt;t&lt;/i&gt; &amp;') && !xd.content.includes('<i>t</i>') && !/<script/i.test(xd.content), 'keepsake: a name or a title was not escaped');
+  const cxX = await browser.newContext({ javaScriptEnabled: false, offline: true }), XP = await cxX.newPage(); await XP.setContent(xd.content);
+  check((await XP.evaluate(() => document.querySelector('h1').textContent)).includes('<b>x</b>&"') && (await XP.locator('h1 b').count()) === 0, 'keepsake: the escaped name does not come out as literal text in a browser');
+  await cxX.close();
+  // a book that arrives after the copy was made is not in it: "Given to the child" refuses and deletes nothing
+  await X.page.evaluate(() => { const d = window.__stub.store['shelves/c_xss01/books/book-rx1']; window.__stub.store['shelves/c_xss01/books/book-rnew'] = { ...JSON.parse(JSON.stringify(d)), createdAt: 99 }; });
+  await xrow.getByRole('button', { name: 'Given to the child', exact: true }).click(); await xrow.locator('[data-act="keep-given-yes"]').click();
+  await X.page.waitForFunction(() => /new book has arrived/.test(document.querySelector('[data-keep-child="c_xss01"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a book that arrived after the copy was not noticed'));
+  check(sh('c_xss01', await stubStore(X.page)) === 2, 'keepsake: books were deleted although one was not in the copy');
+  // no downloads: it says to open the page in Chrome on a computer, and saves nothing
+  failures.push(...X.errs); await X.page.close();
+  const N = await teacherPage(browser, { clock: '2026-07-02T10:00:00', noDownloads: true }, keepStore(), { books: KEEP_BOOKS });
+  await N.page.locator('[data-keep-child="c_ben01"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+  await N.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Make copy', exact: true }).click();
+  const nmsg = (await N.page.locator('[data-keep-child="c_ben01"] [data-keep-status]').textContent()) || '';
+  check(/Chrome on a computer/.test(nmsg) && !(await N.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Given to the child', exact: true }).isEnabled()), `keepsake: without downloads the row says "${nmsg}" (expected to open the page in Chrome on a computer), or "Given" is on`);
+  failures.push(...N.errs); await N.page.close();
+  const FL = await teacherPage(browser, { clock: '2026-07-02T10:00:00', downloadFail: true }, keepStore(), { books: KEEP_BOOKS });
+  await FL.page.locator('[data-keep-child="c_ben01"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+  await FL.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Make copy', exact: true }).click();
+  await FL.page.waitForFunction(() => /could not be made/.test(document.querySelector('[data-keep-child="c_ben01"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a failed save was not reported'));
+  check(await FL.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Given to the child', exact: true }).isDisabled(), 'keepsake: after a failed save "Given to the child" is on');
+  failures.push(...FL.errs); await FL.page.close();
+
+  // 4) set-up: "Remove" offers "Make copy" first, then the child has left; their tablet asks for set-up, their alerts stay
+  const sharedR = {}, cxR = await sharedCtx(browser, sharedR);
+  const R1 = await openPageWith(browser, { context: cxR, opts: { shared: true, clock: '2026-03-10T10:00:00' }, seed: { store: keepStore(), books: KEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#teacherBack' });
+  await R1.page.locator('#setupOpen').click(); await R1.page.locator('[data-child-row="c_leah1"]').waitFor();
+  check((await R1.page.locator('[data-child-row="c_leah1"]').getByRole('button', { name: 'Remove', exact: true }).count()) === 1, 'remove: no "Remove" button in the class list');
+  await R1.page.locator('[data-child-row="c_leah1"]').getByRole('button', { name: 'Remove', exact: true }).click();
+  const rb = R1.page.locator('[data-remove-box="c_leah1"]'); await rb.waitFor();
+  await rb.getByRole('button', { name: 'Make copy', exact: true }).waitFor({ timeout: 6000 }).catch(() => {});
+  check((await rb.getByRole('button', { name: 'Make copy', exact: true }).count()) === 1 && (await R1.page.evaluate(() => window.__stub.store['children/c_leah1'].status)) === 'active', 'remove: "Make copy" is not offered first, or the child was removed already');
+  await rb.getByRole('button', { name: 'Make copy', exact: true }).click();
+  await R1.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 }).catch(() => failures.push('remove: Make copy did not save a file'));
+  check((await R1.page.evaluate(() => window.__stub.log.downloads[0]?.name)) === "Leah's books.html", 'remove: the copy has the wrong file name');
+  await shot(R1.page, 'keeping-remove.png');
+  await rb.getByRole('button', { name: 'Yes, remove', exact: true }).click();
+  await R1.page.waitForFunction(() => window.__stub.store['children/c_leah1'].status === 'left', null, { timeout: 6000 }).catch(() => failures.push('remove: the child was not marked as left'));
+  const rst = await stubStore(R1.page);
+  check(rst['children/c_leah1'].name === 'Leah' && sh('c_leah1', rst) === 1 && 'flags/c_leah1/items/fleah' in rst, 'remove: removing a child changed more than their status (books and alerts stay)');
+  check((await R1.page.locator('[data-child-row="c_leah1"]').count()) === 0, 'remove: the child is still in the class list');
+  failures.push(...R1.errs); await R1.page.close();
+  const L = await openPageWith(browser, { context: await sharedCtx(browser, sharedR), opts: { shared: true }, session: { uid: 'c_leah1' }, waitFor: '#panel' });
+  await L.page.waitForFunction(() => /Ask your teacher to set up this tablet/.test(document.querySelector('#panel')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('remove: the tablet of a child who left does not ask for set-up'));
+  check((await L.page.locator('#hello').count()) === 0 && (await L.page.locator('#q').count()) === 0, 'remove: a child who left still sees Home');
+  check('flags/c_leah1/items/fleah' in sharedR && sharedR['flags/c_leah1/items/fleah'].status === 'new', 'remove: the child\'s alert did not stay');
+  failures.push(...L.errs);
+  // the teacher still sees the left child's alert with their name
+  const R2 = await openPageWith(browser, { context: await sharedCtx(browser, sharedR), opts: { shared: true, clock: '2026-03-10T10:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#inbox [data-flag-id]' });
+  check(/Leah/.test((await R2.page.locator('[data-flag-id="fleah"]').textContent()) || ''), 'remove: the alert of a child who left does not show their name');
+  failures.push(...R2.errs); await R2.page.close(); await L.page.close();
+
+  // 5) phone width and dark mode: the sweep summary and the copy rows are readable, never wider than the screen, and big enough to press
+  for (const [label, ctxO, vp] of [['phone', {}, { width: 390, height: 844 }], ['dark', { colorScheme: 'dark' }, { width: 1100, height: 900 }]]) {
+    const V = await openPageWith(browser, { opts: { clock: '2026-09-05T09:00:00' }, seed: { store: { ...sweepStore(), 'staff/settings': { ...KEEP_SETTINGS } }, books: KEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, viewport: vp, ctx: ctxO, waitFor: '#sweepSummary' });
+    await V.page.locator('#keepsakes [data-keep-child="c_arcy1"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+    const m = await V.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth + 2, small: [...document.querySelectorAll('#sweepSummary button, #keepsakes button, #keepsakes label, #keepsakes input')].filter((n) => n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height < 43.5).map((n) => n.textContent.trim().slice(0, 30)) }));
+    check(!m.over && m.small.length === 0, `keeping (${label}): sideways scroll ${m.over}, or controls under 44 px: ${m.small.join(', ')}`);
+    for (const sel of ['#sweepSummary p', '#keepsakes .label', '#keepsakes .fwho']) { const cr = await contrastOf(V.page, sel); check(cr === null || cr >= 4.5, `keeping (${label}): ${sel} has contrast ${cr && cr.toFixed(2)}`); }
+    await noJunkText(V.page, `keeping (${label})`);
+    await shot(V.page, `keeping-${label}.png`, true);
+    failures.push(...V.errs); await V.page.close();
+  }
+}
+
+// t8) the library's own "Delete" on a child's tablet removes that book from the child's shelf (it stays for now; the user is asked whether it should)
+async function libraryDelete(browser) {
+  const store = { 'children/c_del01': kidRec('Dee'), 'staff/settings': { ...KEEP_SETTINGS } };
+  const { page, errs } = await openPageWith(browser, { opts: {}, seed: { store, books: [{ uid: 'c_del01', id: 'book-rdel1', title: 'Delete me', createdAt: 10 }, { uid: 'c_del01', id: 'book-rkeep', title: 'Keep me', createdAt: 11 }] }, session: { uid: 'c_del01' } });
+  await openLib(page);
+  const card = page.locator('[data-book-id="book-rdel1"]');
+  await card.waitFor();
+  check('shelves/c_del01/books/book-rdel1' in (await stubStore(page)), 'library delete: the book is not on the shelf to begin with');
+  await card.locator('[data-act="delete"]').click(); await btn(page, 'Keep it').click();
+  check('shelves/c_del01/books/book-rdel1' in (await stubStore(page)), 'library delete: "Keep it" deleted the book');
+  await card.locator('[data-act="delete"]').click(); await card.locator('[data-act="confirm-delete"]').click();
+  await page.waitForFunction(() => !('shelves/c_del01/books/book-rdel1' in window.__stub.store), null, { timeout: 6000 }).catch(() => failures.push('library delete: shelves/<cid>/books/<id> was not removed'));
+  const st = await stubStore(page);
+  check((await page.locator('[data-book-id="book-rdel1"]').count()) === 0 && 'shelves/c_del01/books/book-rkeep' in st && 'children/c_del01' in st, 'library delete: the book is still on screen, or another record went with it');
+  check((await page.evaluate(() => window.__stub.log.deletes)).every((p) => p === 'shelves/c_del01/books/book-rdel1'), 'library delete: it deleted something other than that book');
+  failures.push(...errs); await page.close();
+}
+
+const ALL_PARTS = [keepingData, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, removeMine: 1, dictationStops: 1 };
+const PART_SECONDS = { keepingData: 100, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
