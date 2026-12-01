@@ -5405,7 +5405,7 @@ async function keepDeleteBooks(cid, { afterCopy = false } = {}) { /* afterCopy: 
   let n = 0;
   for (const d of docs) { if (!(await dbTry(() => dbCap.doc(`shelves/${cid}/books/${d.id}`).delete()))) return { ok: false, deleted: n, left: docs.length - n, why: "delete" }; n++; }
   Keep.data.delete(cid); Keep.made.delete(cid);
-  if (!(await reportDelete(cid))) return { ok: false, deleted: n, left: 0, why: "delete" }; /* the child's Wonder Journey report goes with their books; if it cannot be deleted, say so, so it is tried again */
+  if (!(await reportDelete(cid))) return { ok: false, deleted: n, why: "report" }; /* the child's Wonder Journey report goes with their books; if only it could not be deleted, the books are gone and the action is offered again (keepRow) */
   return { ok: true, deleted: n };
 }
 /* "Given to the child": only after a copy was saved in this visit, and only if no book has arrived on the shelf since (it would not be in the copy). The caller has asked for the one confirmation. */
@@ -5502,6 +5502,7 @@ function validReport(raw, refs) {
 /* Make a child's report and store it, replacing any earlier one. `off`: the books the teacher took out (not given: every gentle version starts out). One AI call; if it is refused, fails, is late or gives an answer that cannot be used, the report is still stored, with ai: "none" and no suggestions. */
 async function makeReport(cid, { off } = {}) {
   if (!dbCap || !keepAllowed()) return { ok: false, why: "write" };
+  if (!School.ok) await schoolBounded(); if (!School.ok) return { ok: false, why: "read" }; /* every child's name must be known, or another child's name would reach the AI unmasked (keepLoad below reads only this child's record) */
   let data, raw; try { data = await keepLoad(cid); const sn = await dbCap.doc("staff/settings").get(); raw = sn.exists ? sn.data() : null; } catch { return { ok: false, why: "read" }; }
   const child = School.children.get(cid); if (!child) return { ok: false, why: "read" }; /* keepLoad has just read the child's record */
   const S = readSettings(raw), start = schoolYearOf(raw).start, books = reportBooks(cid, data, start);
@@ -5536,7 +5537,7 @@ function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
   const status = el("p", { class: "status", role: "status", "data-keep-status": "1" }), say = (t) => { status.textContent = t; };
   const list = el("ul", { class: "keeplist" }), acts = el("div", { class: "row keepacts" });
   const node = el("article", { class: "keeprow", "data-keep-child": cid, hidden: hideIfEmpty }, el("div", { class: "kr-head" }, el("span", { class: "fwho", text: who() }), c.status === "left" ? el("span", { class: "label", text: " has left the class" }) : null), list, acts, status);
-  let ents = [], ticks = new Map(), mode = "main", busy = false, loaded = false, shelf = 0;
+  let ents = [], ticks = new Map(), mode = "main", busy = false, loaded = false, shelf = 0, hasReport = false; /* hasReport: a Wonder Journey report is still stored, so "Delete without a copy" is offered even with an empty shelf */
   const picked = () => ents.filter((e) => ticks.get(e.id) !== false).map((e) => e.id);
   const item = (e) => {
     const t = keepTopics(Keep.data.get(cid)?.topics || new Map()), tid = keepTopicOf(e, t), tname = tid ? (t.list.find((x) => x.id === tid) || {}).name : "";
@@ -5545,21 +5546,22 @@ function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
     const meta = [subjectName(e.book), tname ? `Topic: ${tname}` : null, e.sample ? "Sample book" : null, e.gentle ? "Released after a teacher chat, so not ticked" : null].filter(Boolean).join(" · ");
     return el("li", { class: "keepitem", "data-keep-item": e.id }, el("label", { class: "keeptick" }, cb, el("span", {}, el("span", { class: "kt", text: heroText(e.book.title, School.children.get(cid) || c) }), el("span", { class: "label", text: meta }))));
   };
-  const empty = () => { Keep.made.delete(cid); ents = []; ticks = new Map(); shelf = 0; drawList(); drawActs(); };
+  const empty = () => { Keep.made.delete(cid); ents = []; ticks = new Map(); shelf = 0; hasReport = false; drawList(); drawActs(); };
   const drawList = () => { list.replaceChildren(...(ents.length ? ents.map(item) : [el("li", { class: "label", text: loaded ? "No books on the shelf." : "Looking at the books…" })])); };
   const confirmBox = (text, yes, yesAct, onYes, no, onNo) => el("div", { class: "confirm", "data-keep-confirm": "1" }, el("span", { text }), el("div", { class: "row" }, el("button", { class: "btn small", type: "button", "data-act": yesAct, text: yes, onclick: onYes }), el("button", { class: "btn small ghost", type: "button", text: no, onclick: onNo })));
   function drawActs() {
     const n = ents.length, made = Keep.made.has(cid), name = who();
     if (mode === "given") { const notIn = shelf - Math.min(shelf, picked().length); acts.replaceChildren(confirmBox(`Delete all ${plural(shelf, "book")} on ${name}’s shelf? Only do this once the copy has been given to ${name}’s family.${notIn ? ` ${notIn} of them ${notIn === 1 ? "is" : "are"} not in the copy.` : ""} This can’t be undone.`, "Yes, delete the books", "keep-given-yes", given, "Not yet", () => { mode = "main"; drawActs(); })); return; }
-    if (mode === "delete") { acts.replaceChildren(confirmBox(`Delete all ${plural(shelf, "book")} on ${name}’s shelf without making a copy? Nobody will be able to get them back. This can’t be undone.`, "Yes, delete without a copy", "keep-delete-yes", deleteNow, "Cancel", () => { mode = "main"; drawActs(); })); return; }
+    if (mode === "delete") { acts.replaceChildren(confirmBox(shelf ? `Delete all ${plural(shelf, "book")} on ${name}’s shelf without making a copy? Nobody will be able to get them back. This can’t be undone.` : `Delete ${name}’s Wonder Journey report? This can’t be undone.`, "Yes, delete without a copy", "keep-delete-yes", deleteNow, "Cancel", () => { mode = "main"; drawActs(); })); return; }
     const mk = el("button", { class: "btn small teal", type: "button", "data-act": "keep-make", text: "Make copy", disabled: busy || !n, onclick: make });
     const gv = el("button", { class: "btn small", type: "button", "data-act": "keep-given", text: "Given to the child", disabled: busy || !made, onclick: () => { mode = "given"; drawActs(); acts.querySelector("[data-act=keep-given-yes]")?.focus(); } });
-    const dl = el("button", { class: "btn small ghost", type: "button", "data-act": "keep-delete", text: "Delete without a copy", disabled: busy || !shelf, onclick: (e) => openPinBox({ title: "Teacher PIN", why: `Enter the teacher PIN to delete ${name}’s books without a copy.`, opener: e.currentTarget, onOk: () => { mode = "delete"; drawActs(); setTimeout(() => acts.querySelector("[data-act=keep-delete-yes]")?.focus(), 60); } }) });
-    acts.replaceChildren(...(shelf ? [mk, gv, dl] : []));
+    const dl = el("button", { class: "btn small ghost", type: "button", "data-act": "keep-delete", text: "Delete without a copy", disabled: busy || !(shelf || hasReport), onclick: (e) => openPinBox({ title: "Teacher PIN", why: shelf ? `Enter the teacher PIN to delete ${name}’s books without a copy.` : `Enter the teacher PIN to delete ${name}’s report.`, opener: e.currentTarget, onOk: () => { mode = "delete"; drawActs(); setTimeout(() => acts.querySelector("[data-act=keep-delete-yes]")?.focus(), 60); } }) });
+    acts.replaceChildren(...(shelf ? [mk, gv, dl] : hasReport ? [dl] : []));
   }
   async function load() {
     let data; try { data = await keepLoad(cid); } catch { loaded = false; drawList(); drawActs(); say(`The books could not be read just now. Check the connection and try again.`); return false; }
     ents = keepEntries(data); shelf = data.books.size; loaded = true;
+    try { hasReport = (await dbCap.doc(`reports/${cid}`).get()).exists === true; } catch { hasReport = false; }
     const keep = new Map(); for (const e of ents) keep.set(e.id, ticks.has(e.id) ? ticks.get(e.id) : !e.gentle); ticks = keep; /* a gentle version starts unticked */
     drawList(); drawActs(); if (hideIfEmpty) node.hidden = !shelf;
     return true;
@@ -5585,7 +5587,8 @@ function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
   }
   const finish = (r) => {
     busy = false; mode = "main";
-    if (r.ok) { const done = `Done. ${plural(r.deleted, "book")} deleted from ${who()}’s shelf.`; empty(); say(done); if (hideIfEmpty) node.hidden = true; if (onDone) onDone(done); return; }
+    if (r.ok) { const done = r.deleted ? `Done. ${plural(r.deleted, "book")} deleted from ${who()}’s shelf.` : `Done. ${who()}’s Wonder Journey report is deleted.`; empty(); say(done); if (hideIfEmpty) node.hidden = true; if (onDone) onDone(done); return; }
+    if (r.why === "report") { Keep.made.delete(cid); ents = []; ticks = new Map(); shelf = 0; hasReport = true; drawList(); drawActs(); say("The books are deleted, but the report could not be. Try again."); return; } /* the shelf is empty now, and "Delete without a copy" is still there for the report */
     const msg = r.why === "notallowed" ? "Set-up has closed. Enter the PIN again to carry on." : r.why === "nocopy" ? "Make the copy first." : r.why === "undelivered" ? `${plural(r.n, "approved book")} ${r.n === 1 ? "hasn’t" : "haven’t"} reached ${who()}’s tablet yet. Open ${who()}’s tablet once so ${r.n === 1 ? "it arrives" : "they arrive"}, then make the copy again.` : r.why === "newer" ? "A new book has arrived on the shelf since the copy was made. Make the copy again." : r.why === "read" ? "The books could not be read just now, so nothing was deleted. Try again." : `Some books could not be deleted (${r.deleted ? plural(r.deleted, "book") + " went; " : ""}the rest are still there). Try again.`;
     drawActs(); say(msg);
     if (r.why === "delete") load().then(() => say(msg)); /* some went: show what is left */

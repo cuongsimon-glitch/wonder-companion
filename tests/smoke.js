@@ -5050,6 +5050,15 @@ async function reportData(browser) {
   check(!/York/.test(NA[0]) && /kinds of places/i.test(NA[0]) && /York/.test(P1) && !/Ben/.test(NA[1]), 'report: with no area the prompt names a town, or asks for named places; or a child\'s name got through as the area');
   failures.push(...T.errs); await T.page.close();
 
+  // 6b) the school's children cannot be read: other children's names are not known, so nothing is sent to the AI
+  const CR = await teacherPage(browser, { clock: '2026-12-01T10:00:00', failGets: ['children'] }, store({ 'shelves/c_ben01/books/book-q': { book: { title: 'x' }, question: 'Why is Amira slow?', createdAt: D('2026-09-05'), approved: true } }), { books: BOOKS.filter((b) => b.uid === 'c_amira1'), pg: { hash: '#fast' } });
+  const CR1 = await CR.page.evaluate(async () => ({ r: await window.__report.makeReport('c_amira1'), calls: window.__stub.log.reports.length }));
+  check(CR1.r.ok === false && CR1.r.why === 'read' && CR1.calls === 0 && !('reports/c_amira1' in (await stubStore(CR.page))), `report: with the children unreadable makeReport gave ${JSON.stringify(CR1)}`);
+  await CR.page.evaluate(() => { window.__stub.failGets.length = 0; });
+  const CR2 = await CR.page.evaluate(async () => ({ r: await window.__report.makeReport('c_amira1'), calls: window.__stub.log.reports.length, p: (window.__stub.log.reports[0] || {}).prompt || '' }));
+  check(CR2.r.ok === true && CR2.calls === 1 && /my friend faster than \[HERO\]/.test(CR2.p), `report: once the children can be read makeReport gave ${JSON.stringify(CR2.r).slice(0, 100)}, ${CR2.calls} calls`);
+  failures.push(...CR.errs); await CR.page.close();
+
   // 7) the AI that never answers, and one that answers late
   const H = await teacherPage(browser, { clock: '2026-12-01T10:00:00', reportHang: true }, store(), { books: BOOKS });
   const t0 = Date.now();
@@ -5077,7 +5086,7 @@ async function reportData(browser) {
   const X = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, withReports(), { books: BOOKS.filter((b) => b.uid === 'c_amira1'), pg: { hash: '#test' } });
   await X.page.evaluate(() => { window.__stub.failDeletes = ['reports/c_amira1']; });
   const x1 = await X.page.evaluate(() => window.__keep.keepDeleteBooks('c_amira1'));
-  check(x1.ok === false && x1.why === 'delete' && 'reports/c_amira1' in (await stubStore(X.page)), `report delete: a report that could not be deleted gave ${JSON.stringify(x1)}`);
+  check(x1.ok === false && x1.why === 'report' && x1.deleted > 0 && 'reports/c_amira1' in (await stubStore(X.page)), `report delete: a report that could not be deleted gave ${JSON.stringify(x1)}`);
   await X.page.evaluate(() => { window.__stub.failDeletes = []; });
   const x2 = await X.page.evaluate(() => window.__keep.keepDeleteBooks('c_amira1'));
   const xs = await stubStore(X.page);
@@ -5085,6 +5094,24 @@ async function reportData(browser) {
   const x3 = await X.page.evaluate(() => window.__report.reportDelete('c_ben01'));
   check(x3 === true && !('reports/c_ben01' in (await stubStore(X.page))) && (await X.page.evaluate(() => window.__report.reportDelete('c_nobody'))) === true, 'report delete: reportDelete did not delete or did not say true');
   failures.push(...X.errs); await X.page.close();
+  // only the report cannot be deleted: the books are gone, the row says so, "Delete without a copy" is still offered for an empty shelf, and a retry deletes the report
+  const RW = await teacherPage(browser, { clock: '2026-12-01T10:00:00', failDeletes: ['reports/c_amira1'] }, withReports(), { books: BOOKS.filter((b) => b.uid === 'c_amira1') });
+  await RW.page.locator('#setupOpen').click(); await RW.page.locator('[data-child-row="c_amira1"] [data-act="child-books"]').click();
+  const rrow = RW.page.locator('[data-child-row="c_amira1"] [data-keep-child="c_amira1"]');
+  await rrow.locator('[data-keep-book]').first().waitFor({ timeout: 8000 }).catch(() => failures.push('report row: the books were not listed'));
+  const delGo = async () => { await rrow.getByRole('button', { name: 'Delete without a copy', exact: true }).click(); await RW.page.locator('#pinBox').waitFor(); await RW.page.locator('#pinInput').fill('2468'); await RW.page.keyboard.press('Enter'); await rrow.locator('[data-act="keep-delete-yes"]').click({ timeout: 6000 }); };
+  await delGo();
+  await RW.page.waitForFunction(() => /report could not be/.test(document.querySelector('[data-child-row="c_amira1"] [data-keep-status]')?.textContent || ''), null, { timeout: 10000 }).catch(() => failures.push('report row: no message when only the report could not be deleted'));
+  const rs1 = await stubStore(RW.page);
+  check(((await rrow.locator('[data-keep-status]').textContent()) || '').trim() === 'The books are deleted, but the report could not be. Try again.' && keys(rs1, 'shelves/c_amira1/books/').length === 0 && 'reports/c_amira1' in rs1, `report row: message "${await rrow.locator('[data-keep-status]').textContent()}", books left ${keys(rs1, 'shelves/c_amira1/books/').length}, report there ${'reports/c_amira1' in rs1}`);
+  check((await rrow.getByRole('button', { name: 'Delete without a copy', exact: true }).isEnabled()) && (await rrow.getByRole('button', { name: 'Make copy', exact: true }).count()) === 0, 'report row: with an empty shelf and a report left, "Delete without a copy" is not offered alone');
+  await RW.page.evaluate(() => { window.__stub.failDeletes = []; });
+  await delGo();
+  await RW.page.waitForFunction(() => !('reports/c_amira1' in window.__stub.store), null, { timeout: 10000 }).catch(() => failures.push('report row: the retry did not delete the report'));
+  await RW.page.waitForFunction(() => /report is deleted/.test(document.querySelector('[data-child-row="c_amira1"] [data-keep-status]')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('report row: no "Done" message after the retry'));
+  const rs2 = await stubStore(RW.page);
+  check(keys(rs2, 'shelves/c_amira1/books/').length === 0 && 'reports/c_ben01' in rs2 && (await rrow.getByRole('button', { name: 'Delete without a copy', exact: true }).count()) === 0, 'report row: after the retry the shelf is not empty, Ben\'s report went, or the button is still there');
+  failures.push(...RW.errs); await RW.page.close();
   // removing a child from the class (Set-up) deletes that child's report
   const V = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, withReports(), { books: [{ uid: 'c_ben01', id: 'book-b1', createdAt: D('2026-09-02') }] });
   await V.page.locator('#setupOpen').click(); await V.page.locator('[data-child-row="c_ben01"] [data-act="child-remove"]').click();
