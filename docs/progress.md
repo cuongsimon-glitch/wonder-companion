@@ -87,7 +87,8 @@
     topic names masked) plus six small fixes.
   - How it was checked: each task by the engineer, the reviewer and the orchestrator's own full smoke
     run, fonts check and screenshots; screening code unchanged throughout (no held-out screening test was
-    needed). The final double full-smoke run is recorded below once it finishes.
+    needed). The final code (after the final review's fixes) passed the full smoke twice in a row,
+    FONTS PASS, and the screening code is byte-identical.
   - Not yet published or merged.
 
 ## Repository
