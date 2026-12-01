@@ -57,7 +57,10 @@
   and failed only in full runs. A direct check that forces the timing (a save started, then a
   change 40 ms later) found it every time.
 - A child whose only books are approved but not yet on their shelf has no "Delete without a copy"
-  button (the row shows only when the shelf has a book). "Given to the child" deletes such books too,
-  although the copy could not hold them (found 2026-12-01).
+  button (the row shows only when the shelf has a book). "Given to the child" refuses while such a
+  book has not reached the shelf (2026-12-01).
+- A child whose first name is also an ordinary word (Rose, Hope, Will) has that word replaced with
+  "my friend" (or `[HERO]` on their own tablet) in every question sent to the AI, so a question about
+  a rose may read oddly. Privacy wins over meaning here (decided 2026-12-01).
 - `window.__shelfTest` (with `#test`) lists the shelf and takes a book away, for the late-read test.
 

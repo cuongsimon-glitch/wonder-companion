@@ -110,3 +110,11 @@ Each entry gives the date, the decision and the reason.
   empty the book of a released gentle version that was never delivered (the alert itself stays).
 - 2026-12-01: **"Make my book" and "Start a topic" stop waiting after 10 seconds (4 under `#fast`)
   for the capabilities and the school's records**, and then tell the child to find a grown-up.
+- 2026-12-01: **For the AI, only the hero is `[HERO]`; every other child's first name is "my friend".**
+  The hero is this tablet's child, or, in the teacher's fact check and assistant, the child the book
+  is for. On the teacher's own tablet every name is "my friend". Reason: "Why is Ben sad?" on Zoë's
+  tablet must not read as a question about Zoë.
+- 2026-12-01: **"Given to the child" refuses while an approved or released book has not reached the
+  child's shelf** (the copy is made from the shelf and cannot hold it), and the teacher is told to open
+  the child's tablet once and make the copy again. "Delete without a copy" still deletes everything.
+

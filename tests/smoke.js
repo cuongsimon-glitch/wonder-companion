@@ -4457,7 +4457,7 @@ async function finalFixes(browser) {
     const L = await C.page.evaluate(() => ({ cls: window.__stub.log.classify.map((c) => c.prompt), books: window.__stub.log.prompts.slice(), scrubbed: window.__safety.scrub("Why does Maya's rabbit hop faster than Zoë's rabbit?").text }));
     check(L.cls.length === 1 && L.books.length === 1, `names: expected one classifier call and one book call, got ${L.cls.length} and ${L.books.length}`);
     check(noNames(L.cls) && noNames(L.books), 'names: a first name from the school reached the classifier or the book prompt');
-    check(L.cls.every((p) => p.includes('[HERO]')) && L.books.every((p) => /"""[^"]*\[HERO\]'s rabbit/.test(p)), 'names: the names were not replaced by [HERO] in what the AI was sent');
+    check(L.cls.every((p) => p.includes('[HERO]') && p.includes('my friend')) && L.books.every((p) => /"""[^"]*my friend's rabbit hop faster than \[HERO\]'s rabbit/.test(p)), 'names: the names were not replaced by [HERO] (this tablet\'s child) and "my friend" (a classmate) in what the AI was sent');
     const st = await stubStore(C.page), it = Object.entries(st).find(([k, v]) => k.startsWith('reviews/c_amira/items/') && v.kind !== 'question');
     check(it && it[1].question === L.scrubbed && /Maya/.test(it[1].question) && /Zoë/.test(it[1].question), `names: the teacher's book to check does not hold the words as typed: ${JSON.stringify(it && it[1].question)}`);
     // a held question: the alert is written first from the local check, the AI can only raise it, and what the AI is sent has no name
@@ -4597,10 +4597,112 @@ async function finalFixes(browser) {
   }
 }
 
-const ALL_PARTS = [finalFixes, keepingData, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// t10) follow-ups: only this tablet's child becomes [HERO] for the AI (a classmate is "my friend"), and "Given to the child" will not delete books the copy could not hold
+async function followUpFixes(browser) {
+  const NAMES = { c_amira: 'Zoë', c_maya1: 'Maya', c_rose1: 'Rose' };
+  const noNames = (list) => list.every((p) => !/zoë|maya|rose/i.test(p));
+  const inQuotes = (p) => (p.split('"""')[1] || '');
+  // 1a) a child's tablet: their own name is [HERO], a classmate's is "my friend", an ordinary word that is a name stays masked, and no school name is sent
+  {
+    const C = await openPageWith(browser, { opts: { names: NAMES, classifierTier: 'safe' }, session: { uid: 'c_amira' } });
+    await ask(C.page, "Why does Maya's rabbit hop faster than Zoë's rabbit?"); await C.page.locator('#waitH').waitFor({ timeout: 8000 });
+    let L = await C.page.evaluate(() => ({ cls: window.__stub.log.classify.map((c) => c.prompt), books: window.__stub.log.prompts.slice() }));
+    check(L.cls.length === 1 && inQuotes(L.cls[0]) === "Why does my friend's rabbit hop faster than [HERO]'s rabbit?", `mask: the classifier was sent "${inQuotes(L.cls[0] || '')}"`);
+    check(L.books.length === 1 && inQuotes(L.books[0]) === "Why does my friend's rabbit hop faster than [HERO]'s rabbit?", `mask: the book prompt holds "${inQuotes(L.books[0] || '')}"`);
+    await C.page.locator('#waitBack').click(); await C.page.locator('#q').waitFor();
+    await ask(C.page, 'Why is a rose red and a ROSE sweet?'); await C.page.locator('#waitH').waitFor({ timeout: 8000 });
+    L = await C.page.evaluate(() => ({ cls: window.__stub.log.classify.map((c) => c.prompt), books: window.__stub.log.prompts.slice() }));
+    check(L.cls.length === 2 && inQuotes(L.cls[1]) === 'Why is a my friend red and a my friend sweet?' && noNames(L.cls) && noNames(L.books), `mask: a name that is an ordinary word was sent as "${inQuotes(L.cls[1] || '')}"`);
+    const st = await stubStore(C.page), items = Object.entries(st).filter(([k, v]) => k.startsWith('reviews/c_amira/items/') && v.kind !== 'question').map(([, v]) => v.question);
+    check(items.includes("Why does Maya's rabbit hop faster than Zoë's rabbit?") && items.includes('Why is a rose red and a ROSE sweet?'), `mask: the teacher's books to check do not hold the words as typed: ${JSON.stringify(items)}`);
+    await C.page.evaluate(() => window.__stub.log.classify.splice(0));
+    await C.page.locator('#waitBack').click(); await C.page.locator('#q').waitFor();
+    await ask(C.page, "Why did Maya's grandma die?");
+    await C.page.waitForFunction(() => window.__stub.log.classify.length > 0, null, { timeout: 8000 }).catch(() => failures.push('mask: the held question never went to the AI check'));
+    const held = await C.page.evaluate(() => window.__stub.log.classify.map((c) => c.prompt));
+    check(held.length >= 1 && held.every((p) => inQuotes(p) === "Why did my friend's grandma die?"), `mask: the held question was sent as ${JSON.stringify(held.map(inQuotes))}`);
+    failures.push(...C.errs); await C.page.close();
+  }
+  // 1b) the teacher's tablet has no child of its own: every name is "my friend"
+  {
+    const T = await openPageWith(browser, { opts: { names: NAMES, classifierTier: 'safe', tablet: 'teacher' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#teacherBack' });
+    await ask(T.page, "Why does Maya's rabbit hop faster than Zoë's rabbit?"); await T.page.locator('#approve').waitFor({ timeout: 8000 });
+    const P = await T.page.evaluate(() => ({ b: window.__stub.log.prompts.slice(), c: window.__stub.log.classify.map((x) => x.prompt) }));
+    check(P.b.length === 1 && P.c.length === 1 && [P.b[0], P.c[0]].every((p) => inQuotes(p) === "Why does my friend's rabbit hop faster than my friend's rabbit?"), `mask (teacher): sent "${inQuotes(P.c[0] || '')}" and "${inQuotes(P.b[0] || '')}"`);
+    failures.push(...T.errs); await T.page.close();
+  }
+  // 1c) the assistant: the book's own child is [HERO], another child is "my friend"
+  {
+    const A0 = await openPageWith(browser, { opts: { tablet: 'teacher' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#teacherBack' });
+    const book = await A0.page.evaluate(() => window.__mk('7–9', 'Why is the sky blue?')); await A0.page.close();
+    const store = { 'children/c_amira': kidRec('Zoë'), 'children/c_maya1': kidRec('Maya'), 'staff/settings': { ...KEEP_SETTINGS }, 'reviews/c_amira': { pending: 1, latestAt: 5 },
+      'reviews/c_amira/items/book-rass1': { title: '[HERO] and the Blue Sky', question: 'Why is the sky blue?', age: '7–9', createdAt: 5, status: 'pending', subject: 'earth', book } };
+    const T = await teacherPage(browser, { facts: [] }, store, { pg: { waitFor: '#bookList [data-book-review]' } });
+    await T.page.locator('[data-book-review="book-rass1"] [data-act="open-book"]').click();
+    await T.page.locator('#assistQ').fill('Does Maya see blue light like Zoë does? Check page 5.'); await T.page.locator('#assistGo').click();
+    await T.page.waitForFunction(() => window.__stub.log.asks.length === 1, null, { timeout: 8000 }).catch(() => failures.push('mask: the assistant was never asked'));
+    const ap = await T.page.evaluate(() => window.__stub.log.asks.map((a) => a.prompt)), fp = await T.page.evaluate(() => window.__stub.log.facts.map((a) => a.prompt));
+    check(ap.length === 1 && /"""Does my friend see blue light like \[HERO\] does\? Check page 5\.""" ?$/.test(ap[0].trim()) && !/Zoë|Maya/.test(ap[0]) && fp.every((p) => !/Zoë|Maya/.test(p)), `mask (assistant): ${JSON.stringify((ap[0] || '').slice(-120))}`);
+    failures.push(...T.errs); await T.page.close();
+  }
+
+  // 2) "Given to the child" will not delete books the copy could not hold: approved, and not yet on the child's tablet
+  {
+    const shared = {}, cxT = await sharedCtx(browser, shared), cxC = await sharedCtx(browser, shared);
+    const store = { 'children/c_dd001': kidRec('Dee'), 'staff/settings': { ...KEEP_SETTINGS } };
+    const T = await openPageWith(browser, { context: cxT, opts: { shared: true, clock: '2026-07-02T10:00:00' }, seed: { store, books: [{ uid: 'c_dd001', id: 'book-rshelf', title: 'On the shelf', createdAt: 10 }] }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#keepsakes [data-keep-child="c_dd001"] [data-keep-book]' });
+    const row = T.page.locator('[data-keep-child="c_dd001"]'), status = () => row.locator('[data-keep-status]').textContent().then((x) => x || '');
+    await row.getByRole('button', { name: 'Make copy', exact: true }).click();
+    await T.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 8000 }).catch(() => failures.push('given: the copy was not saved'));
+    // a book the teacher approves now, while the child's tablet is closed, is not in that copy
+    await T.page.evaluate(async () => { const k = 'reviews/c_dd001/items/book-rclosed', v = { title: 'Approved, tablet closed', question: 'Why do bees buzz?', age: '7–9', createdAt: 16, status: 'approved', delivered: false, book: window.__mk('7–9', 'q'), subject: 'nature' };
+      window.__stub.store[k] = v; await window.__shareSet(k, JSON.stringify(v)); const s = { pending: 0, latestAt: 16 }; window.__stub.store['reviews/c_dd001'] = s; await window.__shareSet('reviews/c_dd001', JSON.stringify(s)); });
+    await row.getByRole('button', { name: 'Given to the child', exact: true }).click(); await row.locator('[data-act="keep-given-yes"]').click();
+    await T.page.waitForFunction(() => /reached/.test(document.querySelector('[data-keep-child="c_dd001"] [data-keep-status]')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('given: no message about a book that has not reached the tablet'));
+    const msg = (await status()).replace(/\s+/g, ' ').trim();
+    check(msg === '1 approved book hasn’t reached Dee’s tablet yet. Open Dee’s tablet once so it arrives, then make the copy again.', `given: the message is "${msg}"`);
+    let after = await stubStore(T.page);
+    check('shelves/c_dd001/books/book-rshelf' in after && 'reviews/c_dd001/items/book-rclosed' in after && after['reviews/c_dd001/items/book-rclosed'].book, 'given: something was deleted although a book had not reached the tablet');
+    check(await row.getByRole('button', { name: 'Given to the child', exact: true }).isDisabled(), 'given: after the refusal the old copy can still be given');
+    // the child's tablet is opened once: the book arrives
+    const C = await openPageWith(browser, { context: cxC, opts: { shared: true, names: { c_dd001: 'Dee' } }, session: { uid: 'c_dd001' } });
+    await C.page.waitForFunction(() => window.__stub.store['reviews/c_dd001/items/book-rclosed'] && window.__stub.store['reviews/c_dd001/items/book-rclosed'].delivered === true || Object.keys(window.__stub.store).some((k) => k === 'shelves/c_dd001/books/book-rclosed'), null, { timeout: 4000 }).catch(() => {});
+    await openLib(C.page); await C.page.locator('[data-book-id="book-rclosed"]').waitFor({ timeout: 8000 }).catch(() => failures.push('given: the book did not reach the child\'s tablet'));
+    await C.page.waitForTimeout(1200);
+    failures.push(...C.errs); await C.page.close();
+    // the copy is made again (the new book is noticed once, then it is in the copy), and now "Given" works
+    await row.getByRole('button', { name: 'Make copy', exact: true }).click();
+    await T.page.waitForFunction(() => /new book has arrived|The copy is saved/.test(document.querySelector('[data-keep-child="c_dd001"] [data-keep-status]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    if (/new book has arrived/.test(await status())) await row.getByRole('button', { name: 'Make copy', exact: true }).click();
+    await T.page.waitForFunction(() => window.__stub.log.downloads.length >= 2 && /The copy is saved/.test(document.querySelector('[data-keep-child="c_dd001"] [data-keep-status]')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('given: the second copy was not saved'));
+    check(((await T.page.evaluate(() => window.__stub.log.downloads.at(-1).data)) || '').includes('Approved, tablet closed') || ((await T.page.evaluate(() => window.__stub.log.downloads.at(-1).data)) || '').includes('Blue Sky'), 'given: the new copy does not hold the book that has now arrived');
+    await row.getByRole('button', { name: 'Given to the child', exact: true }).click(); await row.locator('[data-act="keep-given-yes"]').click();
+    await T.page.waitForFunction(() => !Object.keys(window.__stub.store).some((k) => k.startsWith('shelves/c_dd001/books/')), null, { timeout: 8000 }).catch(() => failures.push('given: the books were not deleted once the copy held everything'));
+    after = await stubStore(T.page);
+    check(Object.keys(after).filter((k) => k.startsWith('shelves/c_dd001/books/')).length === 0 && /deleted/i.test(await status()), `given: after the new copy, "Given" did not delete: ${await status()}`);
+    failures.push(...T.errs); await T.page.close(); await cxT.close(); await cxC.close();
+  }
+  // 2b) a released gentle book that has not been delivered counts the same way; "Delete without a copy" still deletes everything (finalFixes checks the details)
+  {
+    const store = { 'children/c_dd001': kidRec('Dee'), 'staff/settings': { ...KEEP_SETTINGS } };
+    const T = await teacherPage(browser, { clock: '2026-07-02T10:00:00' }, store, { books: [{ uid: 'c_dd001', id: 'book-rshelf', title: 'On the shelf', createdAt: 10 }], pg: { waitFor: '#keepsakes [data-keep-child="c_dd001"] [data-keep-book]' } });
+    const row = T.page.locator('[data-keep-child="c_dd001"]');
+    await row.getByRole('button', { name: 'Make copy', exact: true }).click();
+    await T.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 8000 });
+    await T.page.evaluate(() => { window.__stub.store['flags/c_dd001/items/f_rel'] = { tier: 'sensitive', category: 'death_grief', reason: 'r', question: 'REL', age: '7–9', createdAt: 8, status: 'released', source: 'local', releasedBook: window.__mk('7–9', 'q'), delivered: false }; });
+    await row.getByRole('button', { name: 'Given to the child', exact: true }).click(); await row.locator('[data-act="keep-given-yes"]').click();
+    await T.page.waitForFunction(() => /reached/.test(document.querySelector('[data-keep-child="c_dd001"] [data-keep-status]')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('given (gentle): no message about a gentle book that has not reached the tablet'));
+    const st = await stubStore(T.page);
+    check('shelves/c_dd001/books/book-rshelf' in st && st['flags/c_dd001/items/f_rel'].releasedBook, 'given (gentle): something was deleted although a released book had not reached the tablet');
+    check(/^1 approved book hasn’t reached Dee’s tablet yet\./.test(((await row.locator('[data-keep-status]').textContent()) || '').trim()), `given (gentle): the message is "${await row.locator('[data-keep-status]').textContent()}"`);
+    failures.push(...T.errs); await T.page.close();
+  }
+}
+
+const ALL_PARTS = [followUpFixes, finalFixes, keepingData, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { finalFixes: 60, keepingData: 130, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
