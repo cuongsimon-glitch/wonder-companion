@@ -4604,6 +4604,19 @@ async function schoolYear(browser) {
   check(!(await N.page.locator('#newYear').isVisible()), 'school year: the new-year note stayed after new dates were saved');
   check(JSON.stringify((await stubStore(N.page))['staff/settings'].schoolYear) === JSON.stringify({ start: '2027-09-01', end: '2028-07-18' }), 'school year: the new dates were not saved');
   failures.push(...N.errs); await N.page.close();
+
+  // 6) an end date in the past is refused in Set-up (a mistyped one would start the clear-out at once); the day itself and later are fine
+  const PS = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, withYear({ start: '2026-09-01', end: '2027-08-31' }, { lastSweep: 2026 }), { books: [] });
+  await PS.page.locator('#setupOpen').click(); await PS.page.locator('#schoolStart').waitFor();
+  const settingsBefore = JSON.stringify((await stubStore(PS.page))['staff/settings']), yrSave = () => PS.page.locator('[data-item="yearEnd"] [data-act="good"]').click();
+  await PS.page.locator('#schoolStart').fill('01/09/2025'); await PS.page.locator('#schoolEnd').fill('31/08/2026'); await yrSave();
+  await PS.page.waitForFunction(() => /can.t be in the past/.test(document.querySelector('#setupStatus')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('school year: no message for an end date in the past'));
+  check(/The end of the school year can't be in the past\./.test(((await PS.page.locator('#setupStatus').textContent()) || '').replace(/[‘’]/g, "'")) && JSON.stringify((await stubStore(PS.page))['staff/settings']) === settingsBefore, 'school year: an end date in the past was saved, or the message is wrong');
+  await PS.page.locator('#schoolStart').fill('01/09/2026'); await PS.page.locator('#schoolEnd').fill('01/12/2026'); await yrSave();
+  await PS.page.waitForFunction(() => (window.__stub.store['staff/settings'].schoolYear || {}).end === '2026-12-01', null, { timeout: 5000 }).catch(() => failures.push('school year: an end date of today was not saved'));
+  await PS.page.locator('#schoolStart').fill('01/09/2026'); await PS.page.locator('#schoolEnd').fill('31/08/2027'); await yrSave();
+  await PS.page.waitForFunction(() => (window.__stub.store['staff/settings'].schoolYear || {}).end === '2027-08-31', null, { timeout: 5000 }).catch(() => failures.push('school year: an end date next year was not saved'));
+  failures.push(...PS.errs); await PS.page.close();
 }
 
 // t8 fix) a child's tablet never writes a book back that a teacher gave or deleted, and the keeping functions refuse outside a teacher's tablet or open set-up
@@ -4992,6 +5005,7 @@ async function reportData(browser) {
   check(/REPORTPARA/.test(doc.paragraph || '') && Array.isArray(doc.activities) && doc.activities.length === 3 && doc.activities[0].id === 'a1' && doc.activities[0].book === 'book-p1' && doc.activities[1].book === 'book-p2' && /REPORTACT1/.test(doc.activities[0].text), `report: the activities are ${JSON.stringify(doc.activities)}`);
   check(Array.isArray(doc.places) && doc.places.length === 3 && doc.places[0].id === 'p1' && doc.places[0].far === false && doc.places[2].far === true && doc.places[2].book === 'book-p3' && doc.places[1].name === 'The city library', `report: the places are ${JSON.stringify(doc.places)}`);
   check(!JSON.stringify(st1['reports/c_amira1']).match(/Amira|Ben\b|c_amira1/) , 'report: the stored report holds a name');
+  check(doc.end === '2027-08-31' && JSON.stringify(doc.seen) === JSON.stringify(['book-p1', 'book-p2', 'book-p3', 'book-gentle', 'book-p4']), `report: end ${doc.end}, seen ${JSON.stringify(doc.seen)} (every book that counts when it was made, the gentle version too)`);
 
   // a teacher's ticks: Make again with a different off list; a gentle version ticked in; an off id that is not a book is dropped
   const M2 = await T.page.evaluate(() => window.__report.makeReport('c_amira1', { off: ['book-p2', 'book-nothere'] }));
@@ -5080,6 +5094,15 @@ async function reportData(browser) {
   check(MN.ok === true && MN.report.ai === 'none' && (await stubStore(NS.page))['reports/c_amira1']?.ai === 'none', `report: with no sample capability gave ${JSON.stringify(MN).slice(0, 120)}`);
   failures.push(...NS.errs); await NS.page.close();
 
+  // 7b) a report deleted while it is being made is not written back
+  const DF = await teacherPage(browser, { clock: '2026-12-01T10:00:00', reportDelay: 1200 }, store({ 'reports/c_amira1': { v: 1, madeAt: 5, start: '2026-09-01', aiBooks: [], off: [], paragraph: 'OLD', activities: [], places: [], ai: 'ok', checkedAt: null, checkedBy: null } }), { books: BOOKS.filter((b) => b.uid === 'c_amira1'), pg: { hash: '#test' } });
+  const dfr = await DF.page.evaluate(async () => { const r = window.__report, p = r.makeReport('c_amira1'); await new Promise((x) => setTimeout(x, 300)); const gone = await r.reportDelete('c_amira1'); return { gone, made: await p, there: 'reports/c_amira1' in window.__stub.store }; });
+  check(dfr.gone === true && dfr.made.ok === false && dfr.made.why === 'deleted' && dfr.there === false, `report delete (in flight): ${JSON.stringify({ gone: dfr.gone, made: dfr.made && { ok: dfr.made.ok, why: dfr.made.why }, there: dfr.there })}`);
+  await DF.page.evaluate(() => { window.__opts.reportDelay = 0; });
+  const dfr2 = await DF.page.evaluate(async () => ({ made: await window.__report.makeReport('c_amira1') }));
+  check(dfr2.made.ok === true && 'reports/c_amira1' in (await stubStore(DF.page)), 'report delete (in flight): a report made after the delete was not stored');
+  failures.push(...DF.errs); await DF.page.close();
+
   // 8) deletion: "Delete without a copy" (and a failed delete), a child who has left, and the year-end sweep
   const rep = (extra = {}) => ({ v: 1, madeAt: 5, start: '2026-09-01', aiBooks: [], off: [], paragraph: 'p', activities: [], places: [], ai: 'ok', checkedAt: null, checkedBy: null, ...extra });
   const withReports = (more = {}) => store({ 'reports/c_amira1': rep(), 'reports/c_ben01': rep(), ...more });
@@ -5112,6 +5135,25 @@ async function reportData(browser) {
   const rs2 = await stubStore(RW.page);
   check(keys(rs2, 'shelves/c_amira1/books/').length === 0 && 'reports/c_ben01' in rs2 && (await rrow.getByRole('button', { name: 'Delete without a copy', exact: true }).count()) === 0, 'report row: after the retry the shelf is not empty, Ben\'s report went, or the button is still there');
   failures.push(...RW.errs); await RW.page.close();
+  // an empty shelf and a report left: "Delete without a copy" deletes only the report; an approved book waiting for the child's tablet stays
+  const WAIT = { 'reviews/c_amira1': { pending: 0, latestAt: D('2026-10-26') }, 'reviews/c_amira1/items/book-wait': { title: 'WAITINGTITLE', question: 'Why is the sky blue?', age: '7–9', createdAt: D('2026-10-26'), status: 'approved', subject: 'earth', book: { title: 'WAITINGTITLE' } } };
+  const roStore = withReports(WAIT); delete roStore['shelves/c_amira1/books/sample-fox-camera']; // nothing at all on the shelf (the sample book counts as a book there)
+  const RO = await teacherPage(browser, { clock: '2026-12-01T10:00:00', failDeletes: ['reports/c_amira1'] }, roStore, { books: [] });
+  await RO.page.locator('#setupOpen').click(); await RO.page.locator('[data-child-row="c_amira1"] [data-act="child-books"]').click();
+  const orow = RO.page.locator('[data-child-row="c_amira1"] [data-keep-child="c_amira1"]');
+  await orow.getByRole('button', { name: 'Delete without a copy', exact: true }).waitFor({ timeout: 8000 }).catch(() => failures.push('report only: "Delete without a copy" is not offered for an empty shelf with a report'));
+  const odel = async () => { await orow.getByRole('button', { name: 'Delete without a copy', exact: true }).click(); await RO.page.locator('#pinBox').waitFor(); await RO.page.locator('#pinInput').fill('2468'); await RO.page.keyboard.press('Enter'); await orow.locator('[data-act="keep-delete-yes"]').click({ timeout: 6000 }); };
+  await odel();
+  await RO.page.waitForFunction(() => /report could not be deleted/.test(document.querySelector('[data-child-row="c_amira1"] [data-keep-status]')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('report only: no message when the report could not be deleted'));
+  const ro1 = await stubStore(RO.page);
+  check('reports/c_amira1' in ro1 && 'reviews/c_amira1/items/book-wait' in ro1 && (await orow.getByRole('button', { name: 'Delete without a copy', exact: true }).isEnabled()), 'report only: a failed delete took the waiting book or the button went');
+  await RO.page.evaluate(() => { window.__stub.failDeletes = []; });
+  await odel();
+  await RO.page.waitForFunction(() => !('reports/c_amira1' in window.__stub.store), null, { timeout: 8000 }).catch(() => failures.push('report only: the report was not deleted'));
+  await RO.page.waitForFunction(() => /report is deleted/.test(document.querySelector('[data-child-row="c_amira1"] [data-keep-status]')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('report only: no "Done" message'));
+  const ro2 = await stubStore(RO.page);
+  check(!('reports/c_amira1' in ro2) && 'reviews/c_amira1/items/book-wait' in ro2 && ro2['reviews/c_amira1/items/book-wait'].status === 'approved' && 'reports/c_ben01' in ro2, `report only: after the delete the report is ${'reports/c_amira1' in ro2 ? 'still there' : 'gone'} and the waiting book is ${'reviews/c_amira1/items/book-wait' in ro2 ? 'kept' : 'DELETED'}`);
+  failures.push(...RO.errs); await RO.page.close();
   // removing a child from the class (Set-up) deletes that child's report
   const V = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, withReports(), { books: [{ uid: 'c_ben01', id: 'book-b1', createdAt: D('2026-09-02') }] });
   await V.page.locator('#setupOpen').click(); await V.page.locator('[data-child-row="c_ben01"] [data-act="child-remove"]').click();
@@ -5351,6 +5393,58 @@ async function reportScreens(browser) {
   for (const [name, sel] of Object.entries({ 'the title': '#reportTitle', 'the question': '#reportScreen .rcask', 'a lesson': '#reportScreen .rlesson', 'an activity': '#reportScreen [data-part="4"] .ritext', 'Take out': '#reportScreen [data-act="report-takeout"]', 'Looks good': '[data-act="report-good"]', 'the hint': '#reportSide .rhint', 'a book tick': '#reportSide .rtick span' })) { const c = await contrastOf(K.page, sel); check(c !== null && c >= 4.5, `dark mode check screen: ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
   await shot(K.page, 'reportcheck-dark.png'); await shot(K.page, 'reportcheck-dark-full.png', true);
   failures.push(...K.errs); await K.page.close();
+
+  // 7) a book that arrives after the report was made starts unticked ("New since this report"); ticking it in adds it; Make again leaves an unticked new book out
+  const NEWB = [{ uid: 'c_amira1', id: 'book-n1', title: 'The Frog Book', subject: 'nature', createdAt: D('2026-11-20'), question: 'Why do frogs jump?' }, { uid: 'c_amira1', id: 'book-ng', title: 'The Gentle Frog', createdAt: D('2026-11-22'), extra: { fromTeacher: true, question: '' } }];
+  const seenDoc = (extra = {}) => ({ ...amiraDoc(), seen: ['book-p1', 'book-p2', 'book-p3', 'book-p4'], ...extra });
+  const NB = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store({ 'reports/c_amira1': seenDoc({ checkedAt: D('2026-11-30'), checkedBy: 'u_teacher' }) }), { books: [...BOOKS, ...NEWB], pg: { viewport: { width: 1280, height: 800 } } });
+  await ready(NB.page, 6);
+  check(/New books since/.test(await text(rowOf(NB.page, 'c_amira1'))), `new books: Amira's row says "${await text(rowOf(NB.page, 'c_amira1'))}" (a book that is not in the report counts as new)`);
+  await rowOf(NB.page, 'c_amira1').locator('[data-act="report-open"]').click(); await NB.page.locator('#reportTitle').waitFor();
+  const ticksOf = () => NB.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-report-tick]')].map((x) => [x.dataset.reportTick, x.checked])));
+  const tk = await ticksOf();
+  check(Object.keys(tk).length === 6 && tk['book-n1'] === false && tk['book-ng'] === false && ['book-p1', 'book-p2', 'book-p3', 'book-p4'].every((id) => tk[id] === true), `new books: the ticks are ${JSON.stringify(tk)}`);
+  const labels = await NB.page.locator('#reportSide [data-report-new]').evaluateAll((xs) => xs.map((x) => [x.dataset.reportNew, x.textContent.trim()]));
+  check(JSON.stringify(labels) === JSON.stringify([['book-n1', 'New since this report'], ['book-ng', 'New since this report']]), `new books: the labels are ${JSON.stringify(labels)}`);
+  check((await NB.page.locator('#reportScreen [data-report-book]').count()) === 4 && !/Frog/.test(await text(NB.page.locator('#reportPaper'))), 'new books: a new book is on the report before the teacher ticked it');
+  await NB.page.locator('#reportSide [data-report-tick="book-n1"]').check();
+  await NB.page.waitForFunction(() => (window.__stub.store['reports/c_amira1'].seen || []).includes('book-n1'), null, { timeout: 6000 }).catch(() => failures.push('new books: ticking in a new book did not store it as seen'));
+  const nb1 = (await stubStore(NB.page))['reports/c_amira1'];
+  check((await NB.page.locator('#reportScreen [data-report-book="book-n1"]').count()) === 1 && (await NB.page.locator('#reportScreen [data-report-book]').count()) === 5 && !nb1.off.includes('book-n1') && !nb1.seen.includes('book-ng') && (await NB.page.locator('#reportSide [data-report-new]').count()) === 1 && (await NB.page.locator('#reportSide [data-report-new="book-n1"]').count()) === 0, `new books: after ticking in, off ${JSON.stringify(nb1.off)}, seen ${JSON.stringify(nb1.seen)}, covers ${await NB.page.locator('#reportScreen [data-report-book]').count()}, labels ${await NB.page.locator('#reportSide [data-report-new]').count()}`);
+  await NB.page.locator('#reportSide [data-report-tick="book-n1"]').uncheck();
+  await NB.page.waitForFunction(() => (window.__stub.store['reports/c_amira1'].off || []).includes('book-n1'), null, { timeout: 6000 }).catch(() => failures.push('new books: unticking a seen new book was not stored'));
+  check((await NB.page.locator('#reportScreen [data-report-book]').count()) === 4, 'new books: a book ticked out again is still on the report');
+  await NB.page.locator('#reportSide [data-report-tick="book-n1"]').check();
+  await NB.page.waitForFunction(() => !(window.__stub.store['reports/c_amira1'].off || []).includes('book-n1'), null, { timeout: 6000 });
+  // Make again: the ticked new book is counted, the unticked one is not; afterwards both have been seen
+  await NB.page.locator('[data-act="report-again"]').click(); await NB.page.locator('[data-act="report-again-yes"]').click();
+  await NB.page.waitForFunction(() => window.__stub.store['reports/c_amira1'].checkedAt === null && window.__stub.log.reports.length === 1, null, { timeout: 8000 }).catch(() => failures.push('new books: Make again did not finish'));
+  const pn = await NB.page.evaluate(() => window.__stub.log.reports.at(-1).prompt), nb2 = (await stubStore(NB.page))['reports/c_amira1'];
+  check(/Frog Book/.test(pn) && !/Gentle Frog/.test(pn) && nb2.off.includes('book-ng') && !nb2.off.includes('book-n1') && nb2.seen.includes('book-ng') && nb2.seen.includes('book-n1') && (await NB.page.locator('#reportSide [data-report-new]').count()) === 0, `new books: after Make again off ${JSON.stringify(nb2.off)}, seen ${JSON.stringify(nb2.seen)}, prompt has the unticked book: ${/Gentle Frog/.test(pn)}`);
+  failures.push(...NB.errs); await NB.page.close();
+  // a stored report with no list of seen books (none are stored in real use) treats every book as seen
+  const LG = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store(), { books: [...BOOKS, ...NEWB] });
+  await ready(LG.page, 6);
+  await rowOf(LG.page, 'c_amira1').locator('[data-act="report-open"]').click(); await LG.page.locator('#reportTitle').waitFor();
+  check((await LG.page.locator('#reportSide [data-report-tick]:checked').count()) === 6 && (await LG.page.locator('#reportSide [data-report-new]').count()) === 0, 'new books: a report with no seen list does not treat the books as seen');
+  failures.push(...LG.errs); await LG.page.close();
+
+  // 8) the year line is the report's own, and Show needs a PIN
+  const YL = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store({ 'staff/settings': { ...SETTINGS, schoolYear: { start: '2026-09-01', end: '2026-12-31' } }, 'reports/c_amira1': { ...amiraDoc(), end: '2027-08-31' }, 'reports/c_dev001': rep(['book-d1']) }), { books: BOOKS });
+  await ready(YL.page, 6);
+  await rowOf(YL.page, 'c_amira1').locator('[data-act="report-open"]').click(); await YL.page.locator('#reportTitle').waitFor();
+  check(/School year 2026 to 2027, so far/.test((await YL.page.locator('#reportScreen .rchero').textContent()) || ''), `year line: with the report's own end it says "${await YL.page.locator('#reportScreen .rchero').textContent()}"`);
+  check((await YL.page.locator('#repPara').getAttribute('maxlength')) === '2000', 'the paragraph box has no 2000-character limit');
+  await btn(YL.page, 'Back to reports').click(); await ready(YL.page, 6);
+  await rowOf(YL.page, 'c_dev001').locator('[data-act="report-open"]').click(); await YL.page.locator('#reportTitle').waitFor();
+  check(/School year 2026 to 2027, so far/.test((await YL.page.locator('#reportScreen .rchero').textContent()) || ''), `year line: with no end stored it says "${await YL.page.locator('#reportScreen .rchero').textContent()}"`);
+  failures.push(...YL.errs); await YL.page.close();
+  const { pinHash: _h, pinSalt: _s, ...NOPIN } = SETTINGS;
+  const NP = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store({ 'staff/settings': NOPIN, 'reports/c_amira1': { ...amiraDoc(), checkedAt: D('2026-11-30'), checkedBy: 'u_teacher' } }), { books: BOOKS, pg: { hash: '#test' } });
+  await ready(NP.page, 6);
+  await rowOf(NP.page, 'c_amira1').locator('[data-act="report-open"]').click(); await NP.page.locator('#reportTitle').waitFor();
+  check(await btn(NP.page, 'Show').isDisabled() && (await btn(NP.page, 'Save a copy').isEnabled()) && ((await NP.page.locator('#repNoPin').textContent()) || '').trim() === 'Set a teacher PIN in Set-up before showing a report.' && (await NP.page.evaluate(() => window.__report.showReport('c_amira1'))) === false && (await NP.page.locator('#repShow').count()) === 0, 'show with no PIN: Show is on, the line is missing, or the report could be shown');
+  failures.push(...NP.errs); await NP.page.close();
 }
 
 // t10) the Wonder Journey report on the evening: Show (paged, locked behind the PIN, kept over a reload) and Save a copy
@@ -5550,6 +5644,33 @@ async function reportShow(browser) {
     if (i < 5) await btn(P.page, 'Next').click();
   }
   failures.push(...P.errs); await P.page.close();
+
+  // 11) a book that arrives after the report was checked is in neither Show nor the copy until it is ticked in; a topic named after another child shows as "my friend"
+  const NEWB = [{ uid: 'c_amira1', id: 'book-n1', title: 'The Frog Book', subject: 'nature', createdAt: D('2026-11-20'), question: 'Why do frogs jump?' }, { uid: 'c_amira1', id: 'book-ng', title: 'The Gentle Frog', createdAt: D('2026-11-22'), extra: { fromTeacher: true, question: '' } }];
+  const TOPICBOOKS = SHOWN_BOOKS.map((b) => (b.id === 'book-p4' ? { ...b, topicId: 't_train1' } : b)).concat(NEWB);
+  const seenChecked = checked(amiraDoc(), { seen: ['book-p1', 'book-p2', 'book-p3', 'book-p4'] });
+  const NB = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': seenChecked, 'topics/c_amira1/items/t_train1': { name: "Ben's trains", createdAt: D('2026-11-05') } }), { books: TOPICBOOKS, pg: pv });
+  await open(NB.page, 'c_amira1');
+  const chips = await NB.page.locator('#reportScreen .rgchip').allTextContents();
+  check(chips.includes("my friend's trains") && !chips.some((c) => /Ben/.test(c)), `topic names: the check screen chips are ${JSON.stringify(chips)}`);
+  check((await NB.page.locator('#reportSide [data-report-tick]:checked').count()) === 4 && (await NB.page.locator('#reportSide [data-report-new]').count()) === 2, 'new books (show): the new books are ticked, or not labelled');
+  const showAll = async () => { // the text of every page of the shown report, then back to the check screen
+    await btn(NB.page, 'Show').click(); await NB.page.locator('#repShow').waitFor({ timeout: 8000 });
+    let all = '';
+    for (let i = 0; i < 6; i++) { all += ' ' + (await text(NB.page.locator('#repShow'))); const nx = btn(NB.page, 'Next'); if (await nx.isDisabled()) break; await nx.click(); }
+    await btn(NB.page, 'Close').click();
+    const r = await leaveWithPin(NB.page); if (!r.back) failures.push(`new books (show): the PIN did not leave the report (${r.msg})`);
+    return all;
+  };
+  const copyOf = async () => { const n = await NB.page.evaluate(() => window.__stub.log.downloads.length); await btn(NB.page, 'Save a copy').click(); await NB.page.waitForFunction((k) => window.__stub.log.downloads.length === k + 1, n, { timeout: 8000 }).catch(() => failures.push('new books (copy): nothing was saved')); return (await NB.page.evaluate(() => window.__stub.log.downloads.at(-1).data)).replace(/<style[\s\S]*?<\/style>/g, ''); };
+  const shown1 = await showAll(), copy1 = await copyOf();
+  check(!/Frog/.test(shown1) && !/Frog/.test(copy1) && /Moon Book/.test(shown1) && /Moon Book/.test(copy1), 'new books (show): a book that was not in the checked report is in Show or the copy');
+  check(shown1.includes("my friend's trains") && copy1.includes("my friend's trains") && !/Ben's trains/.test(shown1 + copy1) && !/Ben\b/.test(shown1.replace(/Why does the moon[^?]*\?/, '')), `topic names: Show says ${JSON.stringify(shown1.match(/\S+ trains/g))}, the copy says ${JSON.stringify(copy1.match(/\S+ trains/g))}`);
+  await NB.page.locator('#reportSide [data-report-tick="book-n1"]').check();
+  await NB.page.waitForFunction(() => (window.__stub.store['reports/c_amira1'].seen || []).includes('book-n1'), null, { timeout: 6000 }).catch(() => failures.push('new books (show): the tick was not stored'));
+  const shown2 = await showAll(), copy2 = await copyOf();
+  check(/Frog Book/.test(shown2) && /Frog Book/.test(copy2) && /Why do frogs jump\?/.test(copy2) && !/Gentle Frog/.test(shown2 + copy2), 'new books (show): the book ticked in is not in Show and the copy, or the one that was not ticked is');
+  failures.push(...NB.errs); await NB.page.close();
 }
 
 const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];

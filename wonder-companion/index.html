@@ -475,6 +475,7 @@ textarea.rpara { flex: none; width: 100%; min-height: 9.5em; font-family: var(--
 .rside h3 { font-size: 1.3rem; }
 .rticks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .rtick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.rnew { display: block; }
 .rtick input { width: 26px; height: 26px; flex: none; accent-color: var(--teal-btn); }
 .racts { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .racts .btn { width: 100%; }
@@ -5635,10 +5636,11 @@ function validReport(raw, refs) {
 /* Make a child's report and store it, replacing any earlier one. `off`: the books the teacher took out (not given: every gentle version starts out). One AI call; if it is refused, fails, is late or gives an answer that cannot be used, the report is still stored, with ai: "none" and no suggestions. */
 async function makeReport(cid, { off, keepOnFail = false } = {}) { /* keepOnFail: when the AI gives nothing usable nothing is written and the answer is { ok: false, why: "ai" } (Make again on a report that has the AI's parts) */
   if (!dbCap || !keepAllowed()) return { ok: false, why: "write" };
+  const gone0 = RepGone.get(cid) || 0; /* if the report is deleted while this one is being made, this one is not written back */
   if (!School.ok) await schoolBounded(); if (!School.ok) return { ok: false, why: "read" }; /* every child's name must be known, or another child's name would reach the AI unmasked (keepLoad below reads only this child's record) */
   let data, raw; try { data = await keepLoad(cid); const sn = await dbCap.doc("staff/settings").get(); raw = sn.exists ? sn.data() : null; } catch { return { ok: false, why: "read" }; }
   const child = School.children.get(cid); if (!child) return { ok: false, why: "read" }; /* keepLoad has just read the child's record */
-  const S = readSettings(raw), start = schoolYearOf(raw).start, books = reportBooks(cid, data, start);
+  const S = readSettings(raw), year = schoolYearOf(raw), start = year.start, books = reportBooks(cid, data, start);
   if (!books.length) return { ok: false, why: "nobooks" };
   const out = Array.isArray(off) ? books.filter((b) => off.includes(b.id)).map((b) => b.id) : books.filter((b) => b.gentle).map((b) => b.id); /* ticks that are no longer on the shelf are dropped */
   const counted = books.filter((b) => !out.includes(b.id)), { prompt, used } = reportBuild(counted, { age: child.age, area: S.area }, cid);
@@ -5649,11 +5651,19 @@ async function makeReport(cid, { off, keepOnFail = false } = {}) { /* keepOnFail
     catch { ctl.abort(); }
   }
   if (keepOnFail && ai === "none" && counted.length) return { ok: false, why: "ai" };
-  const report = { v: 1, madeAt: Date.now(), start: isoOf(start), aiBooks: ai === "ok" ? used.map((e) => e.id) : [], off: out, ...parts, ai, checkedAt: null, checkedBy: null };
+  const now = School.children.get(cid); /* the child may have been taken out of the class, or the report deleted, while the AI was working */
+  if ((RepGone.get(cid) || 0) !== gone0 || !now || now.status === "left") return { ok: false, why: "deleted" };
+  const report = { v: 1, madeAt: Date.now(), start: isoOf(start), end: isoOf(year.end), seen: books.map((b) => b.id), aiBooks: ai === "ok" ? used.map((e) => e.id) : [], off: out, ...parts, ai, checkedAt: null, checkedBy: null }; /* seen: every book the teacher could see when this was made, ticked or not; a book that arrives later starts out unticked */
   if (!(await dbTry(() => dbCap.doc(reportPath(cid)).set(report)))) return { ok: false, why: "write" };
   return { ok: true, report };
 }
-async function reportDelete(cid) { return !!dbCap && (await dbTry(() => dbCap.doc(reportPath(cid)).delete())); } /* true when it is gone (or was never there) */
+const RepGone = new Map(); /* child -> how many times their report has been deleted since the page opened (makeReport looks at it before it writes) */
+async function reportDelete(cid) { RepGone.set(cid, (RepGone.get(cid) || 0) + 1); return !!dbCap && (await dbTry(() => dbCap.doc(reportPath(cid)).delete())); } /* true when it is gone (or was never there) */
+
+/* the books a teacher has not seen in this report yet: counted now, but not there when it was made. They start unticked. A report with no list (none are stored) treats every book as seen. */
+const repIsNew = (doc, id) => Array.isArray(doc.seen) && !doc.seen.includes(id);
+const repIsOn = (doc, id) => !doc.off.includes(id) && !repIsNew(doc, id);
+const repOffIds = (doc, books) => books.filter((b) => !repIsOn(doc, b.id)).map((b) => b.id);
 
 /* what the downloads capability rejects with (its .code), in words a teacher can use. An unknown code counts as "unavailable". */
 function saveMessage(e, button = "Make copy") { /* button: the name of the button that was pressed */
@@ -5723,12 +5733,17 @@ function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
     busy = false; mode = "main";
     if (r.ok) { const done = r.deleted ? `Done. ${plural(r.deleted, "book")} deleted from ${who()}’s shelf.` : `Done. ${who()}’s Wonder Journey report is deleted.`; empty(); say(done); if (hideIfEmpty) node.hidden = true; if (onDone) onDone(done); return; }
     if (r.why === "report") { Keep.made.delete(cid); ents = []; ticks = new Map(); shelf = 0; hasReport = true; drawList(); drawActs(); say("The books are deleted, but the report could not be. Try again."); return; } /* the shelf is empty now, and "Delete without a copy" is still there for the report */
+    if (r.why === "reportonly") { drawActs(); say("The report could not be deleted. Try again."); return; }
     const msg = r.why === "notallowed" ? "Set-up has closed. Enter the PIN again to carry on." : r.why === "nocopy" ? "Make the copy first." : r.why === "undelivered" ? `${plural(r.n, "approved book")} ${r.n === 1 ? "hasn’t" : "haven’t"} reached ${who()}’s tablet yet. Open ${who()}’s tablet once so ${r.n === 1 ? "it arrives" : "they arrive"}, then make the copy again.` : r.why === "newer" ? "A new book has arrived on the shelf since the copy was made. Make the copy again." : r.why === "read" ? "The books could not be read just now, so nothing was deleted. Try again." : `Some books could not be deleted (${r.deleted ? plural(r.deleted, "book") + " went; " : ""}the rest are still there). Try again.`;
     drawActs(); say(msg);
     if (r.why === "delete") load().then(() => say(msg)); /* some went: show what is left */
   };
   async function given() { mode = "main"; busy = true; drawActs(); say("Deleting…"); finish(await markGiven(cid)); }
-  async function deleteNow() { mode = "main"; busy = true; drawActs(); say("Deleting…"); finish(await keepDeleteBooks(cid)); }
+  async function deleteNow() { /* an empty shelf and a report left: only the report goes (an approved book still waiting for the child's tablet stays) */
+    mode = "main"; busy = true; drawActs(); say("Deleting…");
+    if (shelf) { finish(await keepDeleteBooks(cid)); return; }
+    finish(keepAllowed() ? ((await reportDelete(cid)) ? { ok: true, deleted: 0 } : { ok: false, deleted: 0, why: "reportonly" }) : { ok: false, deleted: 0, why: "notallowed" });
+  }
   drawList(); drawActs();
   return { node, load };
 }
@@ -5775,6 +5790,7 @@ function readReport(raw) {
   const list = (a, f) => (Array.isArray(a) ? a.filter((x) => x && typeof x === "object" && !Array.isArray(x)).map(f).filter(Boolean) : []);
   return {
     v: 1, madeAt: Number(raw.madeAt) || 0, start: typeof raw.start === "string" && /^\d{4}-\d\d-\d\d$/.test(raw.start) ? raw.start : "",
+    end: typeof raw.end === "string" && /^\d{4}-\d\d-\d\d$/.test(raw.end) ? raw.end : "", seen: Array.isArray(raw.seen) ? ids(raw.seen) : undefined,
     aiBooks: ids(raw.aiBooks), off: ids(raw.off), paragraph: strOf(raw.paragraph, "", 2000),
     activities: list(raw.activities, (a, i) => { const text = strOf(a.text, "", 400); return text ? { id: typeof a.id === "string" && a.id ? a.id : "a" + (i + 1), text, book: ref(a.book) } : null; }),
     places: list(raw.places, (p, i) => { const name = strOf(p.name, "", 200); return name ? { id: typeof p.id === "string" && p.id ? p.id : "p" + (i + 1), name, why: strOf(p.why, "", 400), book: ref(p.book), far: p.far === true } : null; }),
@@ -5798,7 +5814,7 @@ async function repRunAll(cls, todo) {
         RepMaking.add(cid); ui()?.row(cid);
         let r; try { r = await makeReport(cid); } finally { RepMaking.delete(cid); }
         if (r.ok && r.report.ai === "none" && r.report.off.length < n) { await reportDelete(cid); good = false; } /* the AI was wanted and gave nothing: no report without suggestions is kept */
-        else if (!r.ok && r.why !== "nobooks") good = false;
+        else if (!r.ok && r.why !== "nobooks" && r.why !== "deleted") good = false; /* a report deleted while it was being made is not a fault */
       }
     } catch { good = false; }
     await ui()?.reload(cid);
@@ -5831,7 +5847,7 @@ function reportsSection() {
     if (RepMaking.has(cid)) return;
     RepMaking.add(cid); msgs.delete(cid); draws.get(cid)?.();
     let r; try { r = await makeReport(cid); } finally { RepMaking.delete(cid); }
-    if (node.isConnected) { await loadOne(cid); if (!r.ok) msgs.set(cid, repWhy(r.why)); draws.get(cid)?.(); drawHead(clsOf(cid)); }
+    if (node.isConnected) { await loadOne(cid); if (!r.ok && r.why !== "deleted") msgs.set(cid, repWhy(r.why)); draws.get(cid)?.(); drawHead(clsOf(cid)); }
     if (r.ok && node.isConnected && state.step === "teacher") renderReport(cid);
   };
   const clsOf = (cid) => (School.children.get(cid) || {}).cls || "";
@@ -5842,7 +5858,7 @@ function reportsSection() {
     draws.set(cid, () => {
       const st = stOf(cid), i = info.get(cid) || { books: [], doc: null }, n = i.books.length; row.dataset.state = st;
       num.textContent = st === "loading" || st === "error" ? "" : plural(n, "book");
-      const doc = i.doc, news = st === "checked" && i.books.some((b) => !doc.off.includes(b.id) && b.at > doc.checkedAt);
+      const doc = i.doc, news = st === "checked" && i.books.some((b) => !doc.off.includes(b.id) && (b.at > doc.checkedAt || repIsNew(doc, b.id)));
       chips.replaceChildren(...(st === "none" ? [el("span", { class: "label", text: "No books yet" })] : st === "new" ? [chip("Not made", "new0")] : st === "made" ? [chip("Made: please read", "made")] : st === "checked" ? [chip(`Checked · ${repDay(doc.checkedAt)}`, "checked"), news ? chip("New books since", "news") : null] : st === "making" ? [chip("Making…", "made")] : st === "error" ? [el("span", { class: "label", text: "The books could not be read." })] : []).filter(Boolean)); /* replaceChildren(null) would print "null" */
       const b = st === "new" ? el("button", { class: "btn small ghost", type: "button", "data-act": "report-make", text: "Make report", onclick: () => makeOne(cid) })
         : st === "made" ? el("button", { class: "btn small teal", type: "button", "data-act": "report-open", text: "Read", onclick: () => renderReport(cid) })
@@ -5891,7 +5907,7 @@ async function renderReport(cid) {
   let books = reportBooks(cid, data, from), busy = false, confirming = false, copying = false, chain = Promise.resolve();
   const lockOk = showMarkWorks(); /* can this tablet keep "a report is showing" over a reload? */
   const ht = (t) => heroText(t, child), titleOf = (id) => { const b = books.find((x) => x.id === id); return b ? ht(b.book.title) : ""; };
-  const isOn = (id) => !doc.off.includes(id), live = () => RC.tok === tok && !!$("#reportScreen");
+  const isOn = (id) => repIsOn(doc, id), live = () => RC.tok === tok && !!$("#reportScreen");
   const status = el("p", { class: "status", role: "status", id: "repStatus" }), say = (t) => { status.textContent = t; };
   /* saved in the order it was changed, and the whole report each time */
   const save = () => {
@@ -5910,12 +5926,12 @@ async function renderReport(cid) {
       return el("div", { class: "rcard", "data-report-book": b.id }, cover, el("p", { class: "rctitle", text: hb.title }), b.question ? el("p", { class: "rcask" }, el("b", { text: "You asked:" }), document.createTextNode(" " + ht(shownQuestion(b.question, cid)))) : null);
     };
     const grp = (title, list, topic) => el("div", { class: "rgroup" }, el("span", { class: `rgchip${topic ? " topic" : ""}`, text: title }), el("div", { class: "rgrow" }, ...list.map(card)));
-    P[1].replaceChildren(el("div", { class: "rgroups" }, ...reportGroups(mine, T).map((g) => grp(g.title, g.books, g.topic))));
+    P[1].replaceChildren(el("div", { class: "rgroups" }, ...reportGroups(mine, T, cid).map((g) => grp(g.title, g.books, g.topic))));
   };
   /* 2. what you found out */
-  const d2 = () => { const f = foundOut(books, doc.off); P[2].replaceChildren(f.length ? el("ul", { class: "rlist" }, ...f.map((x) => el("li", { class: "rlesson", "data-book": x.book, text: ht(x.text) }))) : none("No lessons to show.")); };
+  const d2 = () => { const f = foundOut(books, repOffIds(doc, books)); P[2].replaceChildren(f.length ? el("ul", { class: "rlist" }, ...f.map((x) => el("li", { class: "rlesson", "data-book": x.book, text: ht(x.text) }))) : none("No lessons to show.")); };
   /* 3. what your questions show: the paragraph can be edited here */
-  const note = el("p", { class: "rnote", role: "status", id: "repStale", text: REP_STALE }), para = el("textarea", { class: "rpara", id: "repPara", rows: "6" });
+  const note = el("p", { class: "rnote", role: "status", id: "repStale", text: REP_STALE }), para = el("textarea", { class: "rpara", id: "repPara", rows: "6", maxlength: "2000" });
   para.addEventListener("change", () => { doc.paragraph = para.value; save(); });
   const dNote = () => { note.hidden = !doc.aiBooks.some((id) => doc.off.includes(id)); };
   const d3 = () => { para.value = ht(doc.paragraph); P[3].replaceChildren(...(doc.ai === "ok" ? [note, el("label", { class: "rlabel", for: "repPara", text: "Edit this paragraph" }), para] : [none(REP_NO_AI)])); dNote(); };
@@ -5942,9 +5958,10 @@ async function renderReport(cid) {
   const again = async () => {
     confirming = false; busy = true; drawActs(); say("Making the report again…");
     await chain;
-    const r = await makeReport(cid, { off: [...doc.off], keepOnFail: doc.ai === "ok" }); /* a report with the AI's parts is never swapped for an empty one */
+    const r = await makeReport(cid, { off: repOffIds(doc, books), keepOnFail: doc.ai === "ok" }); /* a report with the AI's parts is never swapped for an empty one */
     if (!live()) return;
     busy = false;
+    if (!r.ok && r.why === "deleted") { await renderTeacher(); const st = $("#teacherStatus"); if (st) st.textContent = "This report was deleted."; return; } /* the report was deleted while it was being made again: back to the list */
     if (!r.ok) { drawActs(); say(r.why === "ai" ? "The suggestions couldn't be made just now. Your report is unchanged. Try Make again later." : repWhy(r.why)); return; }
     doc = readReport(r.report) || doc; books = reportBooks(cid, Keep.data.get(cid) || data, from); build(); say("Made again. Read it, then press Looks good.");
   };
@@ -5955,7 +5972,7 @@ async function renderReport(cid) {
     if (live()) { const d = $("#repDone"); if (d) d.focus(); }
   };
   const showNow = async () => { /* what the teacher has read is what is shown: wait for every edit to be saved first */
-    if (busy || !doc.checkedAt) return;
+    if (busy || !doc.checkedAt || !hasPin()) return;
     await chain; if (!live() || busy || !doc.checkedAt) return;
     if (!(await showReport(cid, { doc: JSON.parse(JSON.stringify(doc)), data: Keep.data.get(cid) || data, from })) && live()) say("The report could not be shown. Try again.");
   };
@@ -5981,7 +5998,8 @@ async function renderReport(cid) {
       checked ? el("div", { class: "rdone", id: "repDone", role: "status", tabindex: "-1", text: "Checked" }) : el("button", { class: "btn teal", type: "button", "data-act": "report-good", text: "Looks good", disabled: busy, onclick: good }),
       checked ? null : el("p", { class: "rhint", text: "Press Looks good when you've read it" }),
       lockOk ? null : el("p", { class: "rhint warn", id: "repLockWarn", text: REP_LOCK_WARN }),
-      el("button", { class: "btn", type: "button", "data-act": "report-show", text: "Show", disabled: !checked || busy, onclick: showNow }),
+      el("button", { class: "btn", type: "button", "data-act": "report-show", text: "Show", disabled: !checked || busy || !hasPin(), onclick: showNow }),
+      hasPin() ? null : el("p", { class: "rhint warn", id: "repNoPin", text: REP_NO_PIN }),
       el("button", { class: "btn ghost", type: "button", "data-act": "report-save", text: "Save a copy", disabled: !checked || busy || copying, onclick: saveCopy }),
       el("p", { class: "rhint", text: "Saves one file to email from your school's account or print." })].filter(Boolean));
     for (const x of $$("[data-report-tick], [data-act=report-takeout]", $("#reportScreen") || document)) x.disabled = busy; /* while it is being made again nothing else can be changed */
@@ -5989,7 +6007,8 @@ async function renderReport(cid) {
   }
   const toggle = (id, on) => {
     if (busy) return;
-    if (on) doc.off = doc.off.filter((x) => x !== id); else if (!doc.off.includes(id)) doc.off = [...doc.off, id];
+    if (on) { doc.off = doc.off.filter((x) => x !== id); if (Array.isArray(doc.seen) && !doc.seen.includes(id)) doc.seen = [...doc.seen, id]; } else if (!doc.off.includes(id)) doc.off = [...doc.off, id]; /* ticking in a new book means the teacher has seen it */
+    if (on) for (const x of $$("[data-report-new]", side)) if (x.dataset.reportNew === id) x.replaceWith();
     if (!on) { doc.activities = doc.activities.filter((a) => a.book !== id); doc.places = doc.places.filter((p) => p.book !== id); }
     save(); drawParts(); drawActs();
   };
@@ -6001,7 +6020,7 @@ async function renderReport(cid) {
       el("div", { class: "rchero" }, hero, el("div", {}, el("h3", { id: "reportTitle", text: `${child.name}'s Wonder Journey` }), el("p", { text: `${year} · made ${repFull(doc.madeAt || Date.now())}` }))),
       part(1, "Where your wonder went"), part(2, "What you found out"), part(3, "What your questions show"), part(4, "Things to try at home"), part(5, "Places to visit"));
     side.replaceChildren(el("h3", { text: "Books in this report" }),
-      books.length ? el("ul", { class: "rticks" }, ...books.map((b) => { const cb = el("input", { type: "checkbox", "data-report-tick": b.id }); cb.checked = isOn(b.id); cb.addEventListener("change", () => toggle(b.id, cb.checked)); return el("li", {}, el("label", { class: "rtick" }, cb, el("span", { text: ht(b.book.title) }))); })) : none("No books on the shelf this year."),
+      books.length ? el("ul", { class: "rticks" }, ...books.map((b) => { const cb = el("input", { type: "checkbox", "data-report-tick": b.id }); cb.checked = isOn(b.id); cb.addEventListener("change", () => toggle(b.id, cb.checked)); return el("li", {}, el("label", { class: "rtick" }, cb, el("span", {}, el("span", { text: ht(b.book.title) }), repIsNew(doc, b.id) ? el("span", { class: "label rnew", "data-report-new": b.id, text: "New since this report" }) : null))); })) : none("No books on the shelf this year."),
       acts, status);
     setPanel(el("div", { class: "rcheck", id: "reportScreen" }, top, el("div", { class: "rcgrid" }, paper, side)));
     d1(); d2(); d3(); d4(); d5(); drawActs();
@@ -6011,6 +6030,8 @@ async function renderReport(cid) {
 /* ---------- the Wonder Journey report: showing and the copy ---------- */
 /* On the evening the teacher shows a checked report on the teacher's tablet, and can save one file of it for a family. Only what the checked report holds is ever shown or saved: the ticked books' covers with the child's own questions (another child's first name is "my friend"), some lessons, the paragraph as the teacher left it, the activities and places still in it. While it shows, the page holds nothing else on the screen (no inbox, no header, no other names), and leaving asks for the teacher PIN. A small mark in this browser's storage ("1", no words and no name; nothing else is kept) makes a reload open on the PIN box alone, and after the PIN the teacher's screen opens at the Reports. */
 const SHOW_KEY = "wonder-showing";
+const REP_NO_PIN = "Set a teacher PIN in Set-up before showing a report.";
+const hasPin = () => !!(School.settings && School.settings.pinHash); /* Show locks the tablet until the PIN is typed, so there has to be one */
 const REP_LOCK_WARN = "This tablet can't keep the report locked after a reload. Pin the screen first.";
 const REP_TITLES = { went: "Where your wonder went", found: "What you found out", asks: "What your questions show", try: "Things to try at home", visit: "Places to visit" };
 const REP_LEAVE = "Enter the teacher PIN to leave";
@@ -6022,24 +6043,24 @@ function showMarkWorks() { /* can this tablet keep the mark? The key is written 
   if (showMarkIs()) return true;
   try { localStorage.setItem(SHOW_KEY, "1"); const ok = localStorage.getItem(SHOW_KEY) === "1"; localStorage.removeItem(SHOW_KEY); return ok; } catch { try { localStorage.removeItem(SHOW_KEY); } catch {} return false; }
 }
-const reportYearLine = (doc, from) => { const y0 = (doc.start ? dateOfIso(doc.start) : from).getFullYear(), y1 = schoolYearOf(School.settings).end.getFullYear(); return y1 > y0 ? `School year ${y0} to ${y1}, so far` : `School year ${y0}, so far`; };
+const reportYearLine = (doc, from) => { const y0 = (doc.start ? dateOfIso(doc.start) : from).getFullYear(), y1 = doc.end ? dateOfIso(doc.end).getFullYear() : y0 + 1; return y1 > y0 ? `School year ${y0} to ${y1}, so far` : `School year ${y0}, so far`; };
 /* the ticked books in groups: a topic first (its books by subject), then the subjects; oldest first within a group */
-function reportGroups(mine, T) {
+function reportGroups(mine, T, cid) {
   const byTopic = new Map(), bySubject = new Map(), sj = (b) => SUBJECTS.findIndex((x) => x.id === subjectOf(b.book));
   for (const b of mine) { const t = keepTopicOf({ book: b.book }, T), m = t ? byTopic : bySubject, k = t || subjectOf(b.book); if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
   return [
-    ...T.list.filter((t) => byTopic.has(t.id)).map((t) => ({ title: t.name, topic: true, books: byTopic.get(t.id).sort((a, b) => sj(a) - sj(b) || byAtThenId(a, b)) })),
+    ...T.list.filter((t) => byTopic.has(t.id)).map((t) => ({ title: shownQuestion(t.name, cid), topic: true, books: byTopic.get(t.id).sort((a, b) => sj(a) - sj(b) || byAtThenId(a, b)) })),
     ...SUBJECTS.filter((x) => bySubject.has(x.id)).map((x) => ({ title: x.name, topic: false, books: bySubject.get(x.id) }))
   ];
 }
 /* everything a checked report says, as plain text (the child's name already in place of [HERO]), for the shown report and the copy alike */
 function reportContent(child, doc, books, T, from) {
-  const ht = (t) => heroText(t, child), mine = books.filter((b) => !doc.off.includes(b.id)), ai = doc.ai === "ok";
+  const ht = (t) => heroText(t, child), mine = books.filter((b) => repIsOn(doc, b.id)), ai = doc.ai === "ok";
   const titleOf = (id) => { const b = books.find((x) => x.id === id); return b ? ht(b.book.title) : ""; };
-  const groups = reportGroups(mine, T).map((g) => ({ title: g.title, topic: g.topic, cards: g.books.map((b) => { const hb = heroBook(b.book, child); return { id: b.id, title: hb.title, cover: thumbHtml(hb, hb.pages[0]), ask: b.question ? ht(shownQuestion(b.question, child.cid)) : "" }; }) }));
+  const groups = reportGroups(mine, T, child.cid).map((g) => ({ title: g.title, topic: g.topic, cards: g.books.map((b) => { const hb = heroBook(b.book, child); return { id: b.id, title: hb.title, cover: thumbHtml(hb, hb.pages[0]), ask: b.question ? ht(shownQuestion(b.question, child.cid)) : "" }; }) }));
   return {
     title: `${child.name}'s Wonder Journey`, year: reportYearLine(doc, from), made: `Made ${repFull(doc.madeAt || Date.now())}`, avatar: child.avatar, name: child.name, groups,
-    found: foundOut(books, doc.off).map((x) => ht(x.text)),
+    found: foundOut(books, repOffIds(doc, books)).map((x) => ht(x.text)),
     paragraph: ai ? ht(doc.paragraph).trim() : "",
     activities: ai ? doc.activities.map((a) => ({ text: ht(a.text), from: a.book ? titleOf(a.book) : "" })) : [],
     places: ai ? doc.places.map((p) => ({ name: ht(p.name), why: p.why ? ht(p.why) : "", far: p.far })) : []
@@ -6071,7 +6092,7 @@ const wash = () => [el("span", { class: "rs-wash a", "aria-hidden": "true" }), e
 function askToLeave(leave, { required = false, opener = null } = {}) { openPinBox({ title: REP_LEAVE, why: "", goText: "Leave", required, opener, onOk: leave }); }
 /* Show a checked report: full screen, one part to a page. src: { doc, data, from } as the check screen has them; without it everything is read again. false when nothing is shown. */
 async function showReport(cid, src = null) {
-  if (!Teacher.is || Showing.on) return false;
+  if (!Teacher.is || Showing.on || !hasPin()) return false; /* Show locks the screen until the PIN is typed: with no PIN it could never be left */
   let doc, data, from;
   if (src) ({ doc, data, from } = src);
   else { try { if (!School.ok) await schoolBounded(); const sn = await dbCap.doc(reportPath(cid)).get(); doc = sn.exists ? readReport(sn.data()) : null; data = await keepLoad(cid); } catch { return false; } }
@@ -6549,6 +6570,7 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
       const a = parseUkDate(startIn.value), b = parseUkDate(endIn.value);
       if (!a || !b) { (a ? endIn : startIn).focus(); return "Check the dates: type each as day/month/year, like 01/09/2026."; }
       if (b <= a) { endIn.focus(); return "The school year has to end after it starts."; }
+      if (b < isoOf(new Date())) { endIn.focus(); return "The end of the school year can't be in the past."; } /* a mistyped past end would start the year-end clear-out at once */
       if (!schoolYearOk({ start: a, end: b })) { endIn.focus(); return "A school year can be at most 13 months long."; }
       /* An end date moved to more than 92 days after the saved one (a new school year, or an attempt to dodge the sweep) while the saved year is not yet swept: the saved end is kept (the earliest one) as the date to sweep, so next year's dates never delay the clear-out. */
       let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch { return false; }
