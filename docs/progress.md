@@ -107,6 +107,13 @@
   Also found: one old test book from 2026-11-27 ("why do i have to do chores?", made on version 5) in the
   owner's own private `data/users/` area. Version 8 does not read that area.
 - 2026-12-01: The user confirmed that a child has no Delete button (the open question from 2026-11-29).
+- 2026-12-01: **Teacher's tablet demo** (`tests/tools/teacher-demo.js`, engineer; run and screenshots
+  checked by the orchestrator). It opens the local page as the teacher's tablet with a made-up class of 8
+  (Robins) and stand-in storage. Every child shows in "What your class is curious about", in "Reports for
+  parents' evening" and in Set-up's "Children in the school". The inbox opens by itself and lists every
+  waiting item, oldest first: 1 safety alert, 5 books to check, 2 questions to read ("Teacher (8)"). A book
+  that arrives while the inbox is open only changes the count; it appears after reopening (see known-issues).
+- 2026-12-01: `docs/live-checks.md`: the step-by-step live checks for Version 8, for the user to run inside Claude.
 
 ## Next
 1. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,

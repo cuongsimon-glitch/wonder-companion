@@ -75,6 +75,14 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   than 40 characters typed twice may be filed twice (errs towards the teacher seeing it). A child
   tablet that cannot read its records files with age 7-9.
 - The teacher's fact-check summary shows only after the book has been opened once (by design).
+- **The open inbox does not add new items by itself.** The teacher's tablet reads every child's waiting
+  books, questions and alerts when the inbox is drawn. While it stays open, the 2-minute refresh updates
+  only the "Teacher (n)" count (and urgent banners). A new book appears in the list after the teacher
+  leaves and reopens the inbox, or does something that redraws it. Seen 2026-12-01 with
+  `tests/tools/teacher-demo.js` (stand-ins): 5 rows before and after, "Teacher (8)" → "Teacher (9)",
+  6 rows after reopening.
+- The teacher's own tablet opens the inbox and Set-up without the PIN (by design: the PIN keeps teacher
+  screens off a child's tablet). Keep the teacher's tablet with the teacher, or lock its screen.
 
 ## Data and deletion
 - A narrow race: a teacher's delete can land between a child tablet's read and its write, and the
