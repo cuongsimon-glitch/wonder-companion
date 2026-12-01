@@ -64,7 +64,7 @@ function contrastOf(page, selector) {
 async function noJunkText(page, label) {
   const t = await page.evaluate(() => { const bits = [document.body.innerText]; for (const n of document.body.querySelectorAll('*')) { if (/^(SCRIPT|STYLE)$/.test(n.tagName)) continue; for (const a of n.attributes) bits.push(a.value); for (const c of n.childNodes) if (c.nodeType === 3) bits.push(c.nodeValue); } return bits.join(' \n '); }); // text (also what is hidden) and every attribute
   const m = t.match(/(null|undefined|NaN|\[HERO\])/);
-  check(!m, `${label}: the screen shows the text "${m && m[1]}"`);
+  check(!m, `${label}: the screen shows the text "${m && m[1]}" (…${m ? t.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ') : ''}…)`);
 }
 const btn = (page, name) => page.getByRole('button', { name, exact: true });
 async function newPage(browser, viewport, ctxOpts = {}) {
@@ -5134,10 +5134,204 @@ async function reportData(browser) {
   failures.push(...SF.errs); await SF.page.close();
 }
 
-const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// t9) the Wonder Journey report: the Reports section on the teacher's screen and the check screen
+async function reportScreens(browser) {
+  const D = (d) => Date.parse(d + 'T10:00:00');
+  const SETTINGS = { ...KEEP_SETTINGS, schoolYear: { start: '2026-09-01', end: '2027-08-31' }, area: 'York' };
+  const rec = (name, extra = {}) => kidRec(name, { cls: 'Robins', avatar: KEEP_AV, ...extra });
+  const rep = (aiBooks, extra = {}) => ({ v: 1, madeAt: D('2026-11-30'), start: '2026-09-01', aiBooks, off: [], paragraph: 'You wonder about the sky and the ground. PARAAMIRA', activities: [], places: [], ai: 'ok', checkedAt: null, checkedBy: null, ...extra });
+  const amiraDoc = () => rep(['book-p1', 'book-p2', 'book-p3', 'book-p4'], {
+    activities: [{ id: 'a1', text: 'Look at the sky at noon and at sunset. ACTONE', book: 'book-p1' }, { id: 'a2', text: 'Make a paper volcano. ACTTWO', book: 'book-p2' }, { id: 'a3', text: 'Draw the colours you can see. ACTTHREE', book: 'book-p3' }],
+    places: [{ id: 'p1', name: 'A park with a pond', why: 'Because you asked about the sky.', book: 'book-p1', far: false }, { id: 'p2', name: 'The city library', why: 'Because you asked about volcanoes.', book: 'book-p2', far: false }, { id: 'p3', name: 'A big science museum', why: 'Because you like to find out.', book: 'book-p3', far: true }]
+  });
+  const BOOKS = [
+    { uid: 'c_amira1', id: 'book-p1', title: 'The Sky Book', subject: 'space', createdAt: D('2026-09-10'), question: 'Why is the sky blue?', reads: 1, extra: { finished: true } },
+    { uid: 'c_amira1', id: 'book-p2', title: 'The Volcano Book', subject: 'earth', topicId: 't_volc1', createdAt: D('2026-09-25'), question: 'Why is Ben faster than Amira?' },
+    { uid: 'c_amira1', id: 'book-p3', title: 'The Owl Book', subject: 'nature', createdAt: D('2026-10-15'), question: 'Why do owls see at night?' },
+    { uid: 'c_amira1', id: 'book-p4', title: 'The Moon Book', subject: 'space', createdAt: D('2026-11-10'), question: 'Why does the moon change shape?' },
+    { uid: 'c_ben01', id: 'book-b1', title: 'Ben One', createdAt: D('2026-11-10') }, { uid: 'c_ben01', id: 'book-b2', title: 'Ben Two', createdAt: D('2026-11-20') },
+    { uid: 'c_chloe1', id: 'book-c1', title: 'Chloe One', createdAt: D('2026-10-01') },
+    { uid: 'c_femi01', id: 'book-f1', title: 'Femi One', createdAt: D('2026-10-01') },
+    { uid: 'c_dev001', id: 'book-d1', title: 'Dev One', createdAt: D('2026-11-20') }, { uid: 'c_dev001', id: 'book-d2', title: 'Dev Two', createdAt: D('2026-11-28') }
+  ];
+  const store = (extra = {}) => ({
+    'children/c_amira1': rec('Amira'), 'children/c_ben01': rec('Ben'), 'children/c_chloe1': rec('Chloe'), 'children/c_dev001': rec('Dev'), 'children/c_ella01': rec('Ella'), 'children/c_femi01': rec('Femi', { status: 'left' }), 'children/c_zoe001': rec('Zoe', { cls: 'Wrens' }),
+    'staff/settings': { ...SETTINGS }, 'topics/c_amira1/items/t_volc1': { name: 'Volcanoes', createdAt: D('2026-09-20') },
+    'reports/c_amira1': amiraDoc(), 'reports/c_ben01': rep(['book-b1', 'book-b2'], { checkedAt: D('2026-11-30'), checkedBy: 'u_teacher' }), 'reports/c_dev001': rep(['book-d1'], { checkedAt: D('2026-11-27'), checkedBy: 'u_teacher' }), ...extra
+  });
+  const text = async (loc) => ((await loc.innerText()) || '').replace(/\s+/g, ' ').trim();
+  const rowOf = (page, cid) => page.locator(`#reports [data-report-row="${cid}"]`);
+  const ready = (page, n) => page.waitForFunction((k) => { const rs = [...document.querySelectorAll('#reports [data-report-row]')]; return rs.length === k && !rs.some((r) => r.dataset.state === 'loading'); }, n, { timeout: 12000 }).catch(() => failures.push('report screens: the rows did not finish loading'));
+  const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+
+  // 1) the rows
+  const T = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store(), { books: BOOKS, pg: { viewport: { width: 1280, height: 800 } } });
+  await ready(T.page, 6);
+  check(((await T.page.locator('#reportsH').textContent()) || '').trim() === 'Reports for parents’ evening', 'report rows: the heading is wrong');
+  check((await T.page.locator('#reports').count()) === 1, 'report rows: no Reports section');
+  const order = await T.page.evaluate(() => [...document.querySelectorAll('.tmain > section')].map((s) => s.id));
+  check(order.indexOf('reports') > order.indexOf('questionInbox') && order.indexOf('reports') > 0, `report rows: the Reports section is in the wrong place: ${JSON.stringify(order)}`);
+  const names = await T.page.locator('#reports [data-report-row] .fwho').allTextContents();
+  check(JSON.stringify(names) === JSON.stringify(['Amira', 'Ben', 'Chloe', 'Dev', 'Ella', 'Zoe']), `report rows: the rows are ${JSON.stringify(names)} (Femi has left, so is not listed)`);
+  check((await rowOf(T.page, 'c_femi01').count()) === 0, 'report rows: a child who has left is listed');
+  const heads = await T.page.locator('#reports .rephead h4').allTextContents();
+  check(JSON.stringify(heads) === JSON.stringify(['Robins', 'Wrens']), `report rows: the classes are ${JSON.stringify(heads)}`);
+  const A = await text(rowOf(T.page, 'c_amira1')), B = await text(rowOf(T.page, 'c_ben01')), C = await text(rowOf(T.page, 'c_chloe1')), V = await text(rowOf(T.page, 'c_dev001')), E = await text(rowOf(T.page, 'c_ella01'));
+  check(/4 books/.test(A) && /Made: please read/.test(A) && /\bRead\b/.test(A) && !/Checked/.test(A) && !/New books since/.test(A), `report rows: Amira is "${A}"`);
+  check(/2 books/.test(B) && /Checked · 30 November/.test(B) && /\bOpen\b/.test(B) && !/New books since/.test(B), `report rows: Ben is "${B}"`);
+  check(/1 book\b/.test(C) && !/1 books/.test(C) && /Not made/.test(C) && /Make report/.test(C), `report rows: Chloe is "${C}"`);
+  check(/2 books/.test(V) && /Checked · 27 November/.test(V) && /New books since/.test(V) && /\bOpen\b/.test(V), `report rows: Dev is "${V}"`);
+  check(/0 books/.test(E) && /No books yet/.test(E) && (await rowOf(T.page, 'c_ella01').locator('button').count()) === 0, `report rows: Ella is "${E}" or has a button`);
+  check((await text(T.page.locator('#reports .repgroup').first().locator('.rephead'))).includes('1 not made') && (await T.page.locator('#reports [data-act="report-all"]').count()) === 2, 'report rows: the class line does not say "1 not made", or there is not a Make all for each class');
+  check(await wide(T.page), 'report rows: the screen is wider than the window at 1280');
+  await noJunkText(T.page, 'report rows');
+  await T.page.locator('#reports').scrollIntoViewIfNeeded();
+  await T.page.locator('#reports').screenshot({ path: path.join(outDir, 'reports-list-1280.png') });
+
+  // 2) Make all: a refusal stops it and nothing is kept; then it makes the report
+  const allBtn = T.page.locator('#reports [data-act="report-all"]').first(), allSt = () => T.page.locator('#reports .repgroup').first().locator('[data-report-all-status]');
+  await T.page.evaluate(() => { window.__opts.reportFail = true; });
+  await allBtn.click();
+  await T.page.waitForFunction(() => /Stopped at 1 of 1/.test(document.querySelector('#reports [data-report-all-status]')?.textContent || ''), null, { timeout: 10000 }).catch(() => failures.push('make all: no "Stopped at" line after a refusal'));
+  const s1 = await stubStore(T.page);
+  check(((await allSt().textContent()) || '').trim() === 'Stopped at 1 of 1. Press Make all to carry on.' && !('reports/c_chloe1' in s1) && /Not made/.test(await text(rowOf(T.page, 'c_chloe1'))) && (await T.page.evaluate(() => window.__stub.log.reports.length)) === 1, `make all: after a refusal the line is "${await allSt().textContent()}", Chloe's report is ${'reports/c_chloe1' in s1 ? 'stored' : 'not stored'}, the AI was called ${await T.page.evaluate(() => window.__stub.log.reports.length)} times`);
+  await T.page.evaluate(() => { delete window.__opts.reportFail; window.__opts.reportDelay = 700; });
+  await allBtn.click();
+  await T.page.waitForFunction(() => /Making 1 of 1/.test(document.querySelector('#reports [data-report-all-status]')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('make all: no "Making 1 of 1" line'));
+  check(await allBtn.isDisabled(), 'make all: the button is not off while it works');
+  await T.page.waitForFunction(() => /Made: please read/.test(document.querySelector('#reports [data-report-row="c_chloe1"]')?.textContent || ''), null, { timeout: 12000 }).catch(() => failures.push('make all: Chloe\'s row did not change to "Made: please read"'));
+  const s2 = await stubStore(T.page);
+  check((s2['reports/c_chloe1'] || {}).ai === 'ok' && JSON.stringify(s2['reports/c_amira1']) === JSON.stringify(amiraDoc()) && (await T.page.evaluate(() => window.__stub.log.reports.length)) === 2, 'make all: Chloe\'s report is not stored with the AI\'s parts, or an existing report was made again, or the AI was called more than once more');
+  check(/0 not made/.test(await text(T.page.locator('#reports .repgroup').first().locator('.rephead'))) && await allBtn.isDisabled(), 'make all: with nothing left to make the line or button is wrong');
+  await T.page.evaluate(() => { delete window.__opts.reportDelay; });
+
+  // 3) the check screen
+  await rowOf(T.page, 'c_amira1').locator('[data-act="report-open"]').click();
+  await T.page.locator('#reportTitle').waitFor({ timeout: 8000 }).catch(() => failures.push('check screen: it did not open'));
+  check(((await T.page.locator('#reportTitle').textContent()) || '').trim() === "Amira's Wonder Journey" && /School year 2026 to 2027, so far/.test((await T.page.locator('#reportScreen').textContent()) || ''), 'check screen: the title or the school year line is wrong');
+  check(await T.page.locator('#reportBack').isVisible() && ((await T.page.locator('#reportBack').textContent()) || '').trim() === 'Back to reports', 'check screen: no "Back to reports"');
+  check((await T.page.locator('#reportScreen .repavatar svg').count()) === 1, 'check screen: no avatar on the cover');
+  const covers = await T.page.locator('#reportScreen [data-report-book]').count(), asked = await T.page.locator('#reportScreen .rcask').allTextContents();
+  check(covers === 4 && asked.length === 4 && asked.every((a) => /^You asked: /.test(a.trim())) && asked.some((a) => /You asked: Why is my friend faster than Amira\?/.test(a)) && asked.some((a) => /You asked: Why is the sky blue\?/.test(a)), `check screen: ${covers} covers; the questions are ${JSON.stringify(asked)}`);
+  check((await T.page.locator('#reportScreen .rcover svg').count()) === 4 && (await T.page.locator('#reportScreen .rgchip').allTextContents()).join('|') === 'Volcanoes|Animals and nature|Space and sky', `check screen: the groups are ${JSON.stringify(await T.page.locator('#reportScreen .rgchip').allTextContents())} (a topic first, then the subjects)`);
+  const lessons = await T.page.locator('#reportScreen .rlesson').count();
+  check(lessons >= 3 && lessons <= 4, `check screen: ${lessons} lessons`);
+  check((await T.page.locator('#reportScreen #repPara').inputValue()).includes('PARAAMIRA') && (await T.page.locator('#reportScreen [data-part="4"] .ritem').count()) === 3 && (await T.page.locator('#reportScreen [data-part="5"] .ritem').count()) === 3, 'check screen: the paragraph, activities or places are missing');
+  check(/Check opening times and prices before you go\./.test(await text(T.page.locator('[data-part="5"]'))) && /One day/.test(await text(T.page.locator('[data-part="5"] .ritem').nth(2))), 'check screen: the places lack the opening-times note or the "One day" mark');
+  check(/Books in this report/.test(await text(T.page.locator('#reportSide'))) && (await T.page.locator('#reportSide [data-report-tick]').count()) === 4 && (await T.page.locator('#reportSide [data-report-tick]:checked').count()) === 4, 'check screen: the book ticks are wrong');
+  check(await btn(T.page, 'Show').isDisabled() && await btn(T.page, 'Save a copy').isDisabled() && /Press Looks good when you.ve read it/.test(await text(T.page.locator('#reportSide'))) && /Saves one file to email from your school.s account or print\./.test(await text(T.page.locator('#reportSide'))), 'check screen: Show and Save a copy are not off before Looks good, or the hint lines are missing');
+  check(/Made: please read/.test(await text(T.page.locator('#reportScreen .rctop'))) && /Robins/.test(await text(T.page.locator('#reportScreen .rctop'))), 'check screen: the top line lacks the class or the state');
+  check(await wide(T.page), 'check screen: wider than the window at 1280');
+  await noJunkText(T.page, 'check screen');
+  await shot(T.page, 'reportcheck-1280.png'); await shot(T.page, 'reportcheck-1280-full.png', true);
+  // Take out, the paragraph, a book unticked
+  const act1 = T.page.locator('#reportScreen [data-part="4"] .ritem').first();
+  check(/ACTONE/.test(await text(act1)), 'check screen: the first activity is not the first one');
+  await act1.locator('[data-act="report-takeout"]').click();
+  await T.page.waitForFunction(() => !(window.__stub.store['reports/c_amira1'].activities || []).some((a) => a.id === 'a1'), null, { timeout: 6000 }).catch(() => failures.push('take out: the activity is still stored'));
+  check(!/ACTONE/.test(await text(T.page.locator('#reportScreen'))) && (await T.page.locator('#reportScreen [data-part="4"] .ritem').count()) === 2, 'take out: the activity is still on the screen');
+  await T.page.locator('#repPara').fill('zzedited'); await T.page.locator('#repPara').blur();
+  await T.page.waitForFunction(() => window.__stub.store['reports/c_amira1'].paragraph === 'zzedited', null, { timeout: 6000 }).catch(() => failures.push('paragraph: the edit was not stored'));
+  const callsBefore = await T.page.evaluate(() => window.__stub.log.reports.length);
+  await T.page.locator('#reportSide [data-report-tick="book-p2"]').uncheck();
+  await T.page.waitForFunction(() => (window.__stub.store['reports/c_amira1'].off || []).includes('book-p2'), null, { timeout: 6000 }).catch(() => failures.push('untick: off was not stored'));
+  const s3 = (await stubStore(T.page))['reports/c_amira1'];
+  check((await T.page.locator('#reportScreen [data-report-book="book-p2"]').count()) === 0 && (await T.page.locator('#reportScreen [data-report-book]').count()) === 3 && !/ACTTWO|The city library/.test(await text(T.page.locator('#reportScreen'))), 'untick: the cover, an activity or a place of the book is still on the screen');
+  check(!s3.activities.some((a) => a.book === 'book-p2') && !s3.places.some((p) => p.book === 'book-p2') && s3.activities.length === 1 && s3.places.length === 2 && JSON.stringify(s3.off) === JSON.stringify(['book-p2']) && s3.paragraph === 'zzedited', `untick: the stored report is ${JSON.stringify(s3).slice(0, 400)}`);
+  check((await text(T.page.locator('#reportScreen [data-part="3"]'))).includes('A book was taken out. Read this again, or press Make again.') && (await T.page.evaluate(() => window.__stub.log.reports.length)) === callsBefore, 'untick: no "A book was taken out" note, or the AI was called');
+  check(await btn(T.page, 'Show').isDisabled(), 'untick: Show is on before Looks good');
+  // Looks good
+  await T.page.locator('[data-act="report-good"]').click();
+  await T.page.waitForFunction(() => typeof window.__stub.store['reports/c_amira1'].checkedAt === 'number', null, { timeout: 6000 }).catch(() => failures.push('Looks good: checkedAt was not stored'));
+  const s4 = (await stubStore(T.page))['reports/c_amira1'];
+  check(s4.checkedAt > 0 && typeof s4.checkedBy === 'string' && s4.checkedBy.length > 0, `Looks good: checkedAt ${s4.checkedAt}, checkedBy ${s4.checkedBy}`);
+  check((await btn(T.page, 'Show').isEnabled()) && (await btn(T.page, 'Save a copy').isEnabled()) && (await T.page.locator('[data-act="report-show"]').count()) === 1 && (await T.page.locator('[data-act="report-save"]').count()) === 1 && /Checked · 1 December/.test(await text(T.page.locator('#reportScreen .rctop'))), 'Looks good: Show and Save a copy are not on, or the top line does not say Checked');
+  await shot(T.page, 'reportcheck-checked-1280.png');
+  // an edit after Looks good is saved and keeps it checked
+  await T.page.locator('#reportScreen [data-part="5"] .ritem').first().locator('[data-act="report-takeout"]').click();
+  await T.page.waitForFunction(() => (window.__stub.store['reports/c_amira1'].places || []).length === 1, null, { timeout: 6000 }).catch(() => failures.push('take out after Looks good: not stored'));
+  check((await stubStore(T.page))['reports/c_amira1'].checkedAt === s4.checkedAt && await btn(T.page, 'Show').isEnabled(), 'take out after Looks good: it is no longer checked');
+  // Make again on a checked report asks first; Cancel changes nothing
+  const before = JSON.stringify((await stubStore(T.page))['reports/c_amira1']);
+  await T.page.locator('[data-act="report-again"]').click();
+  check(/Make this report again\?/.test(await text(T.page.locator('#reportSide'))) && (await T.page.evaluate(() => window.__stub.log.reports.length)) === callsBefore, 'make again: it did not ask first, or it called the AI at once');
+  await btn(T.page, 'Cancel').click();
+  check((await T.page.locator('#reportSide [data-keep-confirm], #reportSide .confirm').count()) === 0 && JSON.stringify((await stubStore(T.page))['reports/c_amira1']) === before && (await T.page.evaluate(() => window.__stub.log.reports.length)) === callsBefore, 'make again: Cancel changed something');
+  // ... and Yes makes it again, with the ticks, and it needs checking again
+  await T.page.locator('[data-act="report-again"]').click(); await T.page.locator('[data-act="report-again-yes"]').click();
+  await T.page.waitForFunction((n) => window.__stub.log.reports.length === n + 1, callsBefore, { timeout: 8000 }).catch(() => failures.push('make again: the AI was not asked'));
+  await T.page.waitForFunction(() => window.__stub.store['reports/c_amira1'].checkedAt === null && window.__stub.store['reports/c_amira1'].paragraph !== 'zzedited', null, { timeout: 8000 }).catch(() => failures.push('make again: the report was not replaced'));
+  const s5 = (await stubStore(T.page))['reports/c_amira1'];
+  check(JSON.stringify(s5.off) === JSON.stringify(['book-p2']) && !/Volcano/.test(await T.page.evaluate(() => window.__stub.log.reports.at(-1).prompt)) && s5.ai === 'ok', `make again: off ${JSON.stringify(s5.off)}`);
+  await T.page.locator('#repPara').waitFor();
+  check(/REPORTPARA/.test(await T.page.locator('#repPara').inputValue()) && !(await text(T.page.locator('#reportScreen [data-part="3"]'))).includes('A book was taken out') && await btn(T.page, 'Show').isDisabled() && /Made: please read/.test(await text(T.page.locator('#reportScreen .rctop'))), `make again: the screen did not show the new report as needing a read (paragraph "${(await T.page.locator('#repPara').inputValue()).slice(0, 60)}", part 3 "${(await text(T.page.locator('#reportScreen [data-part="3"]'))).slice(0, 120)}", Show ${await btn(T.page, 'Show').isDisabled() ? 'off' : 'on'}, top "${await text(T.page.locator('#reportScreen .rctop'))}")`);
+  // Back to reports
+  await btn(T.page, 'Back to reports').click();
+  await T.page.waitForSelector('#reports [data-report-row="c_amira1"][data-state="made"]', { timeout: 10000 }).catch(() => failures.push('back to reports: Amira\'s row is not "made"'));
+  // phone width: the list and the check screen
+  await T.page.setViewportSize({ width: 390, height: 800 });
+  await ready(T.page, 6);
+  check(await wide(T.page), 'report rows: the screen is wider than the window at 390');
+  await T.page.locator('#reports').scrollIntoViewIfNeeded(); await T.page.locator('#reports').screenshot({ path: path.join(outDir, 'reports-list-phone.png') });
+  await rowOf(T.page, 'c_amira1').locator('[data-act="report-open"]').click(); await T.page.locator('#reportTitle').waitFor();
+  check(await wide(T.page), 'check screen: wider than the window at 390');
+  await shot(T.page, 'reportcheck-phone.png', true);
+  failures.push(...T.errs); await T.page.close();
+
+  // 4) Make report on a row opens the report; Make all goes on after the teacher leaves the screen
+  const store2 = () => ({ ...store(), 'children/c_gita01': rec('Gita'), 'children/c_hari01': rec('Hari') });
+  const M = await teacherPage(browser, { clock: '2026-12-01T10:00:00', reportDelay: 600 }, store2(), { books: [...BOOKS, { uid: 'c_gita01', id: 'book-g1', createdAt: D('2026-10-01') }, { uid: 'c_hari01', id: 'book-h1', createdAt: D('2026-10-02') }] });
+  await ready(M.page, 8);
+  await rowOf(M.page, 'c_hari01').locator('[data-act="report-make"]').click();
+  await M.page.locator('#reportTitle').waitFor({ timeout: 10000 }).catch(() => failures.push('make report: it did not open the report'));
+  check(((await M.page.locator('#reportTitle').textContent().catch(() => '')) || '').trim() === "Hari's Wonder Journey" && (await stubStore(M.page))['reports/c_hari01']?.ai === 'ok', 'make report: no report for Hari, or it did not open Hari\'s');
+  await btn(M.page, 'Back to reports').click(); await ready(M.page, 8);
+  await M.page.locator('#reports .repgroup').first().locator('[data-act="report-all"]').click();
+  await M.page.waitForFunction(() => /Making 1 of 2/.test(document.querySelector('#reports [data-report-all-status]')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push('make all: no "Making 1 of 2"'));
+  await M.page.locator('#teacherBack').click(); // leave the screen at once
+  await M.page.waitForFunction(() => 'reports/c_chloe1' in window.__stub.store && 'reports/c_gita01' in window.__stub.store, null, { timeout: 15000 }).catch(() => failures.push('make all: it did not carry on after the teacher left the screen'));
+  check((await M.page.evaluate(() => window.__stub.log.reports.length)) === 3, `make all: the AI was called ${await M.page.evaluate(() => window.__stub.log.reports.length)} times for 3 reports`);
+  failures.push(...M.errs); await M.page.close();
+
+  // 5) bad text is only ever text; [HERO] shows as the name; no AI
+  const evil = '<img src=x onerror=alert(1)>', dialogs = [];
+  const badDoc = rep(['book-p1'], { paragraph: `${evil} and [HERO] wonder`, activities: [{ id: 'a1', text: `${evil} and [HERO] try`, book: 'book-p1' }], places: [{ id: 'p1', name: `<b>${evil}</b>`, why: 'Because [HERO] asked', book: null, far: false }] });
+  const X = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store({ 'reports/c_amira1': badDoc }), { books: [{ ...BOOKS[0], title: `${evil} [HERO] Book`, question: `${evil} why` }, BOOKS[1]] });
+  X.page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+  await ready(X.page, 6);
+  await rowOf(X.page, 'c_amira1').locator('[data-act="report-open"]').click(); await X.page.locator('#reportTitle').waitFor();
+  const screenText = await text(X.page.locator('#reportScreen'));
+  check((await X.page.locator('#reportScreen img').count()) === 0 && dialogs.length === 0 && screenText.includes('<img src=x onerror=alert(1)> and Amira try') && screenText.includes('<b><img'), `bad text: ${await X.page.locator('#reportScreen img').count()} img elements, ${dialogs.length} dialogs; the screen holds "${screenText.slice(0, 200)}"`);
+  const para = await X.page.locator('#repPara').inputValue();
+  check(para.includes('Amira wonder') && !para.includes('[HERO]') && /Amira Book/.test(screenText) && /Because Amira asked/.test(screenText), `[HERO]: the paragraph is "${para}", the screen "${screenText.slice(0, 160)}"`);
+  await noJunkText(X.page, 'check screen with bad text');
+  failures.push(...X.errs); await X.page.close();
+  // no AI: parts 3 to 5 say so
+  const N = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store({ 'reports/c_amira1': rep([], { ai: 'none', paragraph: '' }) }), { books: BOOKS });
+  await ready(N.page, 6);
+  await rowOf(N.page, 'c_amira1').locator('[data-act="report-open"]').click(); await N.page.locator('#reportTitle').waitFor();
+  const noAi = 'The suggestions need this page open in Claude. Try Make again later.';
+  const parts = [];
+  for (const k of [1, 2, 3, 4, 5]) parts.push(await text(N.page.locator(`#reportScreen [data-part="${k}"]`)));
+  check(parts[2].includes(noAi) && parts[3].includes(noAi) && parts[4].includes(noAi) && !parts[0].includes(noAi) && !parts[1].includes(noAi) && (await N.page.locator('#repPara').count()) === 0, `no AI: the parts say ${JSON.stringify(parts.map((p) => p.slice(-80)))}`);
+  check((await N.page.locator('#reportScreen [data-report-book]').count()) === 4 && (await N.page.locator('#reportScreen .rlesson').count()) >= 3, 'no AI: the cover and parts 1 and 2 are missing');
+  failures.push(...N.errs); await N.page.close();
+
+  // 6) dark mode
+  const K = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, store(), { books: BOOKS, pg: { viewport: { width: 1280, height: 800 }, ctx: { colorScheme: 'dark' } } });
+  await ready(K.page, 6);
+  for (const [name, sel] of Object.entries({ 'a chip': '[data-report-row="c_amira1"] .repchip', 'a checked chip': '[data-report-row="c_ben01"] .repchip', 'the new-books chip': '[data-report-row="c_dev001"] .repchip.news', 'the row name': '[data-report-row="c_amira1"] .fwho', 'the count': '[data-report-row="c_amira1"] .repn', 'Make all': '#reports [data-act="report-all"]' })) { const c = await contrastOf(K.page, sel); check(c !== null && c >= 4.5, `dark mode: ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
+  await K.page.locator('#reports').scrollIntoViewIfNeeded(); await K.page.locator('#reports').screenshot({ path: path.join(outDir, 'reports-list-dark.png') });
+  await rowOf(K.page, 'c_amira1').locator('[data-act="report-open"]').click(); await K.page.locator('#reportTitle').waitFor();
+  for (const [name, sel] of Object.entries({ 'the title': '#reportTitle', 'the question': '#reportScreen .rcask', 'a lesson': '#reportScreen .rlesson', 'an activity': '#reportScreen [data-part="4"] .ritext', 'Take out': '#reportScreen [data-act="report-takeout"]', 'Looks good': '[data-act="report-good"]', 'the hint': '#reportSide .rhint', 'a book tick': '#reportSide .rtick span' })) { const c = await contrastOf(K.page, sel); check(c !== null && c >= 4.5, `dark mode check screen: ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
+  await shot(K.page, 'reportcheck-dark.png'); await shot(K.page, 'reportcheck-dark-full.png', true);
+  failures.push(...K.errs); await K.page.close();
+}
+
+const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, reportScreens, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));

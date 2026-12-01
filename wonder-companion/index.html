@@ -409,6 +409,79 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .keeptick .kt, .keeptick .label { display: block; }
 .keeptick .kt { font-weight: 700; }
 .keepacts .btn { min-height: 44px; }
+/* the Wonder Journey report: the teacher's list, and the screen where a teacher reads it */
+.repgroups { display: flex; flex-direction: column; gap: 16px; }
+.repgroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rephead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 10px 8px 16px; border-radius: 16px; background: var(--teal-soft); color: var(--ink); }
+.rephead h4 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.2rem; overflow-wrap: anywhere; }
+.rephead .repcount { font-weight: 700; font-size: .95rem; }
+.rephead .btn { margin-left: auto; }
+.rephead .repallst { flex: 1 0 100%; font-weight: 700; font-size: .95rem; margin: 0; }
+.rephead .repallst:empty { display: none; }
+.reprow { display: grid; grid-template-columns: minmax(6rem, 11rem) 5.5rem minmax(0, 1fr) auto; grid-template-areas: "who num state act" "msg msg msg msg"; gap: 6px 14px; align-items: center; border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 8px 12px 8px 16px; min-height: 60px; min-width: 0; }
+.reprow .fwho { grid-area: who; font-family: var(--display); font-weight: 600; font-size: 1.25rem; overflow-wrap: anywhere; }
+.reprow .repn { grid-area: num; font-size: 1rem; }
+.reprow .repstate { grid-area: state; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; min-width: 0; }
+.reprow .repact { grid-area: act; display: flex; justify-content: flex-end; }
+.reprow .repmsg { grid-area: msg; margin: 0; }
+.reprow .repmsg:empty { display: none; }
+.repchip { font-size: .9rem; font-weight: 700; padding: 2px 12px; border-radius: 99px; background: var(--line); color: var(--ink); }
+.repchip.made, .repchip.news { background: var(--gold-soft); box-shadow: inset 0 0 0 1px var(--saffron-deep); }
+.repchip.checked { background: var(--teal-soft); box-shadow: inset 0 0 0 1px var(--teal-btn); }
+@media (max-width: 700px) { .reprow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who act" "num act" "state state" "msg msg"; } }
+.rcheck { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rctop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rctop h2 { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.rcgrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 899px) { .rcgrid { grid-template-columns: minmax(0, 1fr); } }
+.rcpaper { background: var(--leaf); border: 1px solid var(--line); border-radius: 22px; padding: clamp(14px, 3vw, 26px); display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.rchero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.repavatar { width: 124px; height: 124px; flex: none; border-radius: 30px; background: radial-gradient(circle at 50% 40%, var(--gold-soft) 0, var(--teal-soft) 70%); border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; }
+.repavatar svg { width: 100%; height: 100%; }
+.rchero > div:last-child { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 240px; }
+.rchero h3 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.1; overflow-wrap: anywhere; }
+.rchero p { color: var(--ink-soft); font-size: 1.1rem; }
+.rpart { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rphead { display: flex; align-items: center; gap: 12px; }
+.rphead h4 { margin: 0; font-family: var(--display); font-weight: 600; font-size: clamp(1.3rem, 3vw, 1.75rem); line-height: 1.15; }
+.rpnum { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--saffron); color: #2a1d05; font-family: var(--display); font-weight: 700; font-size: 1.3rem; display: grid; place-items: center; }
+.rgroups { display: flex; flex-wrap: wrap; gap: 22px 30px; align-items: flex-start; }
+.rgroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rgchip { align-self: flex-start; padding: 2px 14px; border-radius: 99px; font-weight: 700; font-size: .95rem; background: var(--teal-soft); color: var(--ink); }
+.rgchip.topic { background: var(--gold-soft); box-shadow: inset 0 0 0 1px var(--saffron-deep); }
+.rgrow { position: relative; display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-start; }
+.rgrow::before { content: ""; position: absolute; left: -6px; right: -6px; top: 70px; border-top: 3px dotted var(--saffron); opacity: .6; }
+.rcard { position: relative; width: 200px; max-width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.rcover { border-radius: 14px; overflow: hidden; background: var(--card); border: 1px solid var(--line); aspect-ratio: 4 / 3; box-shadow: 0 10px 20px -16px rgba(20,30,60,.55); }
+.rcover svg { display: block; width: 100%; height: 100%; }
+.rctitle { font-family: var(--display); font-weight: 600; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+.rcask { font-family: var(--read); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.rcask b { color: var(--teal-text); }
+.rlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rlesson { padding: 12px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); font-family: var(--read); font-size: 1.2rem; line-height: 1.4; overflow-wrap: anywhere; }
+.ritem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px 10px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.ritem .rbody { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ritext { font-family: var(--read); font-size: 1.2rem; line-height: 1.4; overflow-wrap: anywhere; }
+.rfrom { font-size: .95rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+.rname { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-family: var(--display); font-weight: 600; font-size: 1.25rem; overflow-wrap: anywhere; }
+.rname .rchip { font-family: var(--body); font-size: .85rem; font-weight: 700; padding: 1px 12px; border-radius: 99px; background: var(--gold-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--saffron-deep); }
+.ritem .btn { flex: none; }
+.rnote { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 14px; background: var(--gold-soft); color: var(--ink); box-shadow: inset 0 0 0 2px var(--saffron-deep); font-weight: 700; margin: 0; }
+.rlabel { font-weight: 700; color: var(--teal-text); }
+textarea.rpara { flex: none; width: 100%; min-height: 9.5em; font-family: var(--read); font-size: 1.2rem; line-height: 1.5; background: var(--card); border: 2px dashed var(--teal-btn); }
+.rfoot { color: var(--ink-soft); font-size: 1rem; }
+.rside { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); padding: 14px 16px; min-width: 0; }
+@media (max-width: 899px) { .rside { position: static; } }
+.rside h3 { font-size: 1.3rem; }
+.rticks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rtick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.rtick input { width: 26px; height: 26px; flex: none; accent-color: var(--teal-btn); }
+.racts { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.racts .btn { width: 100%; }
+.rhint { color: var(--ink-soft); font-size: .95rem; margin: 0; }
+.rdone { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 99px; background: var(--teal-soft); color: var(--ink); box-shadow: inset 0 0 0 2px var(--up); font-family: var(--display); font-weight: 600; font-size: 1.3rem; }
+.rside .status { min-height: 1.2em; margin: 0; }
+.racts .btn:disabled { opacity: 1; background: var(--line); color: var(--ink-soft); box-shadow: none; cursor: not-allowed; }
 .pinback { position: fixed; inset: 0; z-index: 40; background: rgba(20,30,60,.5); display: grid; place-items: center; padding: 14px; }
 .pinbox { background: var(--card); border: 2px solid var(--teal); border-radius: 20px; padding: 18px 20px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 40px -18px rgba(20,30,60,.7); }
 .pinbox input { font: inherit; font-size: 1.5rem; letter-spacing: .35em; text-align: center; color: var(--ink); background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
@@ -5111,13 +5184,14 @@ async function renderTeacher(msg = "") {
   const curious = el("aside", { class: "curious", id: "curious", "aria-labelledby": "curiousH" }, el("h3", { id: "curiousH", text: "What your class is curious about" }), el("div", { id: "curiousBody" }, el("p", { class: "label", text: "Loading…" })));
   const just = Teacher.decision && Date.now() < Teacher.decision.until ? decisionBar(Teacher.decision, () => renderTeacher("Taken back. The book is waiting in your inbox again.")) : null; /* a decision made a moment ago can still be undone from here */
   const keep = keepSection(); /* "Give keepsake copies": from 1 July */
+  const reports = reportsSection(); /* the Wonder Journey reports for parents' evening */
   setPanel(el("div", { class: "tinbox" },
     el("div", { class: "tmain" },
       el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
       el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
       el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, just, sweepBox(), newYearNote(),
       el("section", { class: "tsec", "aria-labelledby": "alertsH" }, el("h3", { id: "alertsH", text: "Safety alerts" }), el("div", { class: "row" }, all), list, unrecordedLine()),
-      books, questions, keep ? keep.node : null, tryBox(),
+      books, questions, reports ? reports.node : null, keep ? keep.node : null, tryBox(),
       el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))),
     curious));
   if (!dbCap) { list.replaceChildren(el("p", { text: "The inbox needs this page open in Claude with its database." })); bookList.replaceChildren(); questionList.replaceChildren(); $("#curiousBody").replaceChildren(); return; }
@@ -5140,6 +5214,7 @@ async function renderTeacher(msg = "") {
   }
   if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, done))); } /* under the safety alerts */
   updateTeacherBtn();
+  if (reports) reports.fill().catch(() => {}); /* the reports' rows read each child's shelf and report, one at a time */
   if (keep) keep.fill().catch(() => {}); /* the copies' rows read each child's shelf, one at a time */
   Teacher.curious().then((per) => { if (state.step === "teacher") drawCurious(per); }).catch(() => {}); /* the side panel fills in last */
 }
@@ -5626,6 +5701,233 @@ function keepSection() {
     if (!shown()) node.hidden = true;
   };
   return { node, fill };
+}
+/* ---------- the Wonder Journey report: teacher screens ---------- */
+/* The Reports section of the teacher's screen (a row for each child, and "Make all" for each class) and the screen where a teacher reads a report, takes things out of it, edits the paragraph and marks it checked. Everything in a report is set with textContent: the AI's words, the teacher's and the child's are never read as HTML. */
+const REP_NO_AI = "The suggestions need this page open in Claude. Try Make again later.";
+const REP_STALE = "A book was taken out. Read this again, or press Make again.";
+const repDay = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+const repFull = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const repWhy = (w) => (w === "nobooks" ? "There are no books to put in a report yet." : w === "read" ? "The books could not be read just now. Check the connection and try again." : "The report could not be saved. Check the connection and try again.");
+/* a stored report as the screens use it (null when it is not a report) */
+function readReport(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.v !== 1) return null;
+  const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : []), ref = (x) => (typeof x === "string" && x ? x : null);
+  const list = (a, f) => (Array.isArray(a) ? a.filter((x) => x && typeof x === "object" && !Array.isArray(x)).map(f).filter(Boolean) : []);
+  return {
+    v: 1, madeAt: Number(raw.madeAt) || 0, start: typeof raw.start === "string" && /^\d{4}-\d\d-\d\d$/.test(raw.start) ? raw.start : "",
+    aiBooks: ids(raw.aiBooks), off: ids(raw.off), paragraph: strOf(raw.paragraph, "", 2000),
+    activities: list(raw.activities, (a, i) => { const text = strOf(a.text, "", 400); return text ? { id: typeof a.id === "string" && a.id ? a.id : "a" + (i + 1), text, book: ref(a.book) } : null; }),
+    places: list(raw.places, (p, i) => { const name = strOf(p.name, "", 200); return name ? { id: typeof p.id === "string" && p.id ? p.id : "p" + (i + 1), name, why: strOf(p.why, "", 400), book: ref(p.book), far: p.far === true } : null; }),
+    ai: raw.ai === "ok" ? "ok" : "none", checkedAt: Number(raw.checkedAt) > 0 ? Number(raw.checkedAt) : null, checkedBy: typeof raw.checkedBy === "string" && raw.checkedBy ? raw.checkedBy : null
+  };
+}
+const RepAll = new Map(); /* class -> { total, at, state: "run" | "stop" | "done" }: a "Make all" goes on while the page is open, wherever the teacher is */
+const RepMaking = new Set(); /* children whose report is being made right now */
+const RepUI = { cur: null }; /* the Reports section on the screen (if any), so a "Make all" that is running can update it */
+/* Make all: one child at a time. A report that exists is never made again. A refusal (the AI could not be reached, or gave nothing usable) stops it, and that child stays "Not made". */
+async function repRunAll(cls, todo) {
+  const run = { total: todo.length, at: 0, state: "run" }; RepAll.set(cls, run);
+  const ui = () => { const u = RepUI.cur; return u && u.node.isConnected ? u : null; };
+  ui()?.head(cls);
+  for (let i = 0; i < todo.length; i++) {
+    const { cid, n } = todo[i]; run.at = i + 1; ui()?.head(cls);
+    let good = true;
+    try {
+      const sn = await dbCap.doc(reportPath(cid)).get();
+      if (!sn.exists && !RepMaking.has(cid)) {
+        RepMaking.add(cid); ui()?.row(cid);
+        let r; try { r = await makeReport(cid); } finally { RepMaking.delete(cid); }
+        if (r.ok && r.report.ai === "none" && r.report.off.length < n) { await reportDelete(cid); good = false; } /* the AI was wanted and gave nothing: no report without suggestions is kept */
+        else if (!r.ok && r.why !== "nobooks") good = false;
+      }
+    } catch { good = false; }
+    await ui()?.reload(cid);
+    if (!good) { run.state = "stop"; ui()?.head(cls); return; }
+  }
+  run.state = "done"; ui()?.head(cls);
+}
+function reportsSection() {
+  if (!dbCap) return null;
+  for (const [k, v] of [...RepAll]) if (v.state !== "run") RepAll.delete(k); /* only a run still going is shown again */
+  const body = el("div", { class: "repgroups", id: "repList" }, el("p", { class: "label", text: "Loading…" }));
+  const node = el("section", { class: "tsec", id: "reports", "aria-labelledby": "reportsH" }, el("h3", { id: "reportsH", text: "Reports for parents’ evening" }),
+    el("p", { class: "label", text: "Each report is read by you before anyone else sees it." }), body);
+  const info = new Map(), draws = new Map(), heads = new Map(), msgs = new Map(), byClass = new Map();
+  const stOf = (cid) => { const i = info.get(cid); if (!i) return "loading"; if (RepMaking.has(cid)) return "making"; if (!i.ok) return "error"; if (!i.books.length) return "none"; return !i.doc ? "new" : i.doc.checkedAt ? "checked" : "made"; };
+  const loadOne = async (cid) => {
+    try {
+      const data = await keepLoad(cid), sn = await dbCap.doc(reportPath(cid)).get();
+      info.set(cid, { ok: true, books: reportBooks(cid, data, schoolYearOf(School.settings).start), doc: sn.exists ? readReport(sn.data()) : null });
+    } catch { info.set(cid, { ok: false, books: [], doc: null }); }
+  };
+  const drawHead = (cls) => {
+    const h = heads.get(cls); if (!h) return;
+    const ids = byClass.get(cls), todo = ids.filter((cid) => stOf(cid) === "new"), run = RepAll.get(cls), going = !!run && run.state === "run", ready = ids.every((cid) => stOf(cid) !== "loading");
+    h.count.textContent = ready ? `${todo.length} not made` : "";
+    h.btn.disabled = !ready || !todo.length || going;
+    h.st.textContent = !run ? "" : run.state === "run" ? `Making ${run.at} of ${run.total}` : run.state === "stop" ? `Stopped at ${run.at} of ${run.total}. Press Make all to carry on.` : "All made.";
+  };
+  const makeOne = async (cid) => {
+    if (RepMaking.has(cid)) return;
+    RepMaking.add(cid); msgs.delete(cid); draws.get(cid)?.();
+    let r; try { r = await makeReport(cid); } finally { RepMaking.delete(cid); }
+    if (node.isConnected) { await loadOne(cid); if (!r.ok) msgs.set(cid, repWhy(r.why)); draws.get(cid)?.(); drawHead(clsOf(cid)); }
+    if (r.ok && node.isConnected && state.step === "teacher") renderReport(cid);
+  };
+  const clsOf = (cid) => (School.children.get(cid) || {}).cls || "";
+  const rowFor = (c) => {
+    const cid = c.cid, num = el("span", { class: "repn label" }), chips = el("span", { class: "repstate" }), act = el("span", { class: "repact" }), msg = el("p", { class: "repmsg warn", role: "status" });
+    const row = el("article", { class: "reprow", "data-report-row": cid, "data-state": "loading" }, el("span", { class: "fwho", text: c.name }), num, chips, act, msg);
+    const chip = (t, k) => el("span", { class: `repchip ${k}`, text: t });
+    draws.set(cid, () => {
+      const st = stOf(cid), i = info.get(cid) || { books: [], doc: null }, n = i.books.length; row.dataset.state = st;
+      num.textContent = st === "loading" || st === "error" ? "" : plural(n, "book");
+      const doc = i.doc, news = st === "checked" && i.books.some((b) => !doc.off.includes(b.id) && b.at > doc.checkedAt);
+      chips.replaceChildren(...(st === "none" ? [el("span", { class: "label", text: "No books yet" })] : st === "new" ? [chip("Not made", "new0")] : st === "made" ? [chip("Made: please read", "made")] : st === "checked" ? [chip(`Checked · ${repDay(doc.checkedAt)}`, "checked"), news ? chip("New books since", "news") : null] : st === "making" ? [chip("Making…", "made")] : st === "error" ? [el("span", { class: "label", text: "The books could not be read." })] : []).filter(Boolean)); /* replaceChildren(null) would print "null" */
+      const b = st === "new" ? el("button", { class: "btn small ghost", type: "button", "data-act": "report-make", text: "Make report", onclick: () => makeOne(cid) })
+        : st === "made" ? el("button", { class: "btn small teal", type: "button", "data-act": "report-open", text: "Read", onclick: () => renderReport(cid) })
+        : st === "checked" ? el("button", { class: "btn small ghost", type: "button", "data-act": "report-open", text: "Open", onclick: () => renderReport(cid) }) : null;
+      act.replaceChildren(...(b ? [b] : []));
+      msg.textContent = msgs.get(cid) || "";
+    });
+    draws.get(cid)();
+    return row;
+  };
+  const fill = async () => {
+    RepUI.cur = { node, head: drawHead, row: (cid) => { if (node.isConnected) { draws.get(cid)?.(); drawHead(clsOf(cid)); } }, reload: async (cid) => { if (!node.isConnected) return; await loadOne(cid); draws.get(cid)?.(); drawHead(clsOf(cid)); } };
+    if (!School.ok) { body.replaceChildren(el("p", { class: "warn", text: "The children could not be read just now. Open the inbox again in a moment." })); return; }
+    const kids = [...School.children.values()].filter((c) => c.status !== "left").sort((a, b) => (a.cls || "").localeCompare(b.cls || "") || a.name.localeCompare(b.name));
+    if (!kids.length) { body.replaceChildren(el("p", { class: "label", text: "No children yet. Add your class in Set-up." })); return; }
+    for (const c of kids) { if (!byClass.has(c.cls || "")) byClass.set(c.cls || "", []); byClass.get(c.cls || "").push(c.cid); }
+    const groups = [];
+    for (const [cls, ids] of byClass) {
+      const btn = el("button", { class: "btn small teal", type: "button", "data-act": "report-all", text: "Make all", disabled: true, onclick: () => { const todo = ids.filter((cid) => stOf(cid) === "new").map((cid) => ({ cid, n: info.get(cid).books.length })); if (todo.length) repRunAll(cls, todo); } });
+      const count = el("span", { class: "repcount" }), st = el("p", { class: "repallst", role: "status", "data-report-all-status": "1" });
+      heads.set(cls, { btn, count, st });
+      groups.push(el("section", { class: "repgroup", "data-report-class": cls, "aria-label": `Class ${cls || "not set"}` }, el("div", { class: "rephead" }, el("h4", { text: cls || "Class not set" }), count, btn, st), ...ids.map((cid) => rowFor(School.children.get(cid)))));
+    }
+    body.replaceChildren(...groups);
+    for (const cls of byClass.keys()) drawHead(cls);
+    for (const c of kids) { if (!node.isConnected) return; await loadOne(c.cid); draws.get(c.cid)(); drawHead(c.cls || ""); } /* one child at a time */
+  };
+  return { node, fill };
+}
+const RC = { tok: null };
+/* the screen where a teacher reads one child's report */
+async function renderReport(cid) {
+  if (!Teacher.is) { renderAsk(); return; }
+  setStep("check");
+  const tok = (RC.tok = {});
+  const back = () => { renderTeacher(); setTimeout(() => { const r = $("#reports"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "start" }); }, 0); };
+  const backBtn = () => el("button", { class: "btn small ghost", type: "button", id: "reportBack", "data-act": "report-back", onclick: back }, icon("back"), el("span", { text: "Back to reports" }));
+  const shell = (...kids) => setPanel(el("div", { class: "rcheck", id: "reportScreen" }, el("div", { class: "rctop" }, backBtn()), ...kids));
+  shell(el("p", { class: "label", text: "Loading…" }));
+  let data = null, doc = null, ok = true;
+  try { if (!School.ok) await schoolBounded(); const sn = await dbCap.doc(reportPath(cid)).get(); doc = sn.exists ? readReport(sn.data()) : null; data = await keepLoad(cid); } catch { ok = false; }
+  if (RC.tok !== tok) return;
+  const child = School.children.get(cid);
+  if (!ok || !child || !doc) { shell(el("p", { class: ok && child ? "label" : "warn", text: !ok ? "The report could not be read. Check the connection and try again." : !child ? "This child is not in the class any more." : "There is no report for this child yet. Go back and press Make report." })); return; }
+  const from = doc.start ? dateOfIso(doc.start) : schoolYearOf(School.settings).start, T = keepTopics(data.topics);
+  let books = reportBooks(cid, data, from), busy = false, confirming = false, chain = Promise.resolve();
+  const ht = (t) => heroText(t, child), titleOf = (id) => { const b = books.find((x) => x.id === id); return b ? ht(b.book.title) : ""; };
+  const isOn = (id) => !doc.off.includes(id), live = () => RC.tok === tok && !!$("#reportScreen");
+  const status = el("p", { class: "status", role: "status", id: "repStatus" }), say = (t) => { status.textContent = t; };
+  /* saved in the order it was changed, and the whole report each time */
+  const save = () => {
+    const snap = JSON.parse(JSON.stringify(doc));
+    chain = chain.then(async () => { const good = await dbTry(() => dbCap.doc(reportPath(cid)).set(snap)); if (live()) say(good ? "Saved." : "That did not save. Check the connection and try again."); return good; });
+    return chain;
+  };
+  const P = {}, part = (n, title) => { const h = el("h4", { id: `rp${n}`, tabindex: "-1", text: title }), box = el("div", { class: "rpbody" }); P[n] = box; return el("section", { class: "rpart", "aria-labelledby": `rp${n}`, "data-part": String(n) }, el("div", { class: "rphead" }, el("span", { class: "rpnum", "aria-hidden": "true", text: String(n) }), h), box); };
+  const none = (t) => el("p", { class: "label", text: t });
+  /* 1. where your wonder went: the covers, a topic first and then the subjects, oldest first */
+  const d1 = () => {
+    const mine = books.filter((b) => isOn(b.id)), byTopic = new Map(), bySubject = new Map(), sj = (b) => SUBJECTS.findIndex((x) => x.id === subjectOf(b.book));
+    if (!mine.length) { P[1].replaceChildren(none("No books are ticked.")); return; }
+    for (const b of mine) { const t = keepTopicOf({ book: b.book }, T), m = t ? byTopic : bySubject, k = t || subjectOf(b.book); if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
+    const card = (b) => {
+      const hb = heroBook(b.book, child), cover = el("div", { class: "rcover" }); cover.innerHTML = thumbHtml(hb, hb.pages[0]);
+      return el("div", { class: "rcard", "data-report-book": b.id }, cover, el("p", { class: "rctitle", text: hb.title }), b.question ? el("p", { class: "rcask" }, el("b", { text: "You asked:" }), document.createTextNode(" " + ht(shownQuestion(b.question, cid)))) : null);
+    };
+    const grp = (title, list, topic) => el("div", { class: "rgroup" }, el("span", { class: `rgchip${topic ? " topic" : ""}`, text: title }), el("div", { class: "rgrow" }, ...list.map(card)));
+    P[1].replaceChildren(el("div", { class: "rgroups" },
+      ...T.list.filter((t) => byTopic.has(t.id)).map((t) => grp(t.name, byTopic.get(t.id).sort((a, b) => sj(a) - sj(b) || byAtThenId(a, b)), true)),
+      ...SUBJECTS.filter((x) => bySubject.has(x.id)).map((x) => grp(x.name, bySubject.get(x.id), false))));
+  };
+  /* 2. what you found out */
+  const d2 = () => { const f = foundOut(books, doc.off); P[2].replaceChildren(f.length ? el("ul", { class: "rlist" }, ...f.map((x) => el("li", { class: "rlesson", "data-book": x.book, text: ht(x.text) }))) : none("No lessons to show.")); };
+  /* 3. what your questions show: the paragraph can be edited here */
+  const note = el("p", { class: "rnote", role: "status", id: "repStale", text: REP_STALE }), para = el("textarea", { class: "rpara", id: "repPara", rows: "6" });
+  para.addEventListener("change", () => { doc.paragraph = para.value; save(); });
+  const dNote = () => { note.hidden = !doc.aiBooks.some((id) => doc.off.includes(id)); };
+  const d3 = () => { para.value = ht(doc.paragraph); P[3].replaceChildren(...(doc.ai === "ok" ? [note, el("label", { class: "rlabel", for: "repPara", text: "Edit this paragraph" }), para] : [none(REP_NO_AI)])); dNote(); };
+  const takeOut = (kind, id, n) => { doc[kind] = doc[kind].filter((x) => x.id !== id); save(); (n === 4 ? d4 : d5)(); const h = $(`#rp${n}`); if (h) h.focus(); };
+  const outBtn = (kind, id, n, what) => el("button", { class: "btn small ghost", type: "button", "data-act": "report-takeout", "aria-label": `Take out: ${what}`, text: "Take out", onclick: () => takeOut(kind, id, n) });
+  /* 4. things to try at home */
+  const d4 = () => {
+    if (doc.ai !== "ok") { P[4].replaceChildren(none(REP_NO_AI)); return; }
+    P[4].replaceChildren(doc.activities.length ? el("ul", { class: "rlist" }, ...doc.activities.map((a) => el("li", { class: "ritem", "data-item": a.id }, el("div", { class: "rbody" }, el("p", { class: "ritext", text: ht(a.text) }), a.book && titleOf(a.book) ? el("p", { class: "rfrom", text: `From: ${titleOf(a.book)}` }) : null), outBtn("activities", a.id, 4, ht(a.text).slice(0, 40))))) : none("Nothing here now. Press Make again for new ideas."));
+  };
+  /* 5. places to visit */
+  const d5 = () => {
+    if (doc.ai !== "ok") { P[5].replaceChildren(none(REP_NO_AI)); return; }
+    P[5].replaceChildren(doc.places.length ? el("ul", { class: "rlist" }, ...doc.places.map((p) => el("li", { class: "ritem", "data-item": p.id }, el("div", { class: "rbody" }, el("p", { class: "rname" }, el("span", { text: ht(p.name) }), p.far ? el("span", { class: "rchip", text: "One day" }) : null), p.why ? el("p", { class: "ritext", text: ht(p.why) }) : null), outBtn("places", p.id, 5, ht(p.name))))) : none("Nothing here now. Press Make again for new ideas."), el("p", { class: "rfoot", text: "Check opening times and prices before you go." }));
+  };
+  const drawParts = () => { d1(); d2(); dNote(); d4(); d5(); };
+  /* the side: which books count, Make again, Looks good, Show and Save a copy */
+  const side = el("aside", { class: "rside", id: "reportSide", "aria-label": "Check this report" }), top = el("div", { class: "rctop" });
+  const drawTop = () => {
+    const checked = !!doc.checkedAt;
+    top.replaceChildren(backBtn(), el("h2", { text: `${child.name}'s report` }), el("span", { class: "repchip checked", text: `Class ${child.cls || "not set"}` }), el("span", { class: `repchip ${checked ? "checked" : "made"}`, role: "status", text: checked ? `Checked · ${repDay(doc.checkedAt)}` : "Made: please read" }));
+  };
+  const acts = el("div", { class: "racts" });
+  const again = async () => {
+    confirming = false; busy = true; drawActs(); say("Making the report again…");
+    await chain;
+    const r = await makeReport(cid, { off: [...doc.off] });
+    if (!live()) return;
+    busy = false;
+    if (!r.ok) { drawActs(); say(repWhy(r.why)); return; }
+    doc = readReport(r.report) || doc; books = reportBooks(cid, Keep.data.get(cid) || data, from); build(); say("Made again. Read it, then press Looks good.");
+  };
+  const good = async () => {
+    const was = { at: doc.checkedAt, by: doc.checkedBy };
+    doc.checkedAt = Date.now(); doc.checkedBy = Store.uid || "teacher"; drawTop(); drawActs();
+    if (!(await save())) { doc.checkedAt = was.at; doc.checkedBy = was.by; if (live()) { drawTop(); drawActs(); say("That did not save, so it is not marked as checked. Try again."); } return; }
+    if (live()) { const d = $("#repDone"); if (d) d.focus(); }
+  };
+  function drawActs() {
+    const checked = !!doc.checkedAt, allOff = !books.length || books.every((b) => !isOn(b.id));
+    const mk = el("button", { class: "btn ghost", type: "button", "data-act": "report-again", "aria-expanded": String(confirming), text: "Make again", disabled: busy || allOff, onclick: () => { if (checked) { confirming = !confirming; drawActs(); } else again(); } });
+    const ask = confirming ? el("div", { class: "confirm", role: "group", "aria-label": "Make this report again?" }, el("b", { text: "Make this report again?" }), el("span", { text: "It will need reading and checking again." }), el("div", { class: "row" }, el("button", { class: "btn small ghost", type: "button", text: "Cancel", onclick: () => { confirming = false; drawActs(); mk.focus(); } }), el("button", { class: "btn small", type: "button", "data-act": "report-again-yes", text: "Make again", onclick: again }))) : null;
+    acts.replaceChildren(...[mk, ask,
+      checked ? el("div", { class: "rdone", id: "repDone", role: "status", tabindex: "-1", text: "Checked" }) : el("button", { class: "btn teal", type: "button", "data-act": "report-good", text: "Looks good", disabled: busy, onclick: good }),
+      checked ? null : el("p", { class: "rhint", text: "Press Looks good when you've read it" }),
+      el("button", { class: "btn", type: "button", "data-act": "report-show", text: "Show", disabled: !checked || busy }),
+      el("button", { class: "btn ghost", type: "button", "data-act": "report-save", text: "Save a copy", disabled: !checked || busy }),
+      el("p", { class: "rhint", text: "Saves one file to email from your school's account or print." })].filter(Boolean));
+  }
+  const toggle = (id, on) => {
+    if (on) doc.off = doc.off.filter((x) => x !== id); else if (!doc.off.includes(id)) doc.off = [...doc.off, id];
+    if (!on) { doc.activities = doc.activities.filter((a) => a.book !== id); doc.places = doc.places.filter((p) => p.book !== id); }
+    save(); drawParts(); drawActs();
+  };
+  function build() {
+    drawTop();
+    const hero = el("div", { class: "repavatar" }); hero.innerHTML = avatarArt(child.avatar, "stand", { label: `${child.name}'s avatar` }).svg;
+    const y0 = (doc.start ? dateOfIso(doc.start) : from).getFullYear(), y1 = schoolYearOf(School.settings).end.getFullYear();
+    const year = y1 > y0 ? `School year ${y0} to ${y1}, so far` : `School year ${y0}, so far`;
+    const paper = el("section", { class: "rcpaper", id: "reportPaper", "aria-label": `${child.name}'s Wonder Journey, for reading`, tabindex: "0" },
+      el("div", { class: "rchero" }, hero, el("div", {}, el("h3", { id: "reportTitle", text: `${child.name}'s Wonder Journey` }), el("p", { text: `${year} · made ${repFull(doc.madeAt || Date.now())}` }))),
+      part(1, "Where your wonder went"), part(2, "What you found out"), part(3, "What your questions show"), part(4, "Things to try at home"), part(5, "Places to visit"));
+    side.replaceChildren(el("h3", { text: "Books in this report" }),
+      books.length ? el("ul", { class: "rticks" }, ...books.map((b) => { const cb = el("input", { type: "checkbox", "data-report-tick": b.id }); cb.checked = isOn(b.id); cb.addEventListener("change", () => toggle(b.id, cb.checked)); return el("li", {}, el("label", { class: "rtick" }, cb, el("span", { text: ht(b.book.title) }))); })) : none("No books on the shelf this year."),
+      acts, status);
+    setPanel(el("div", { class: "rcheck", id: "reportScreen" }, top, el("div", { class: "rcgrid" }, paper, side)));
+    d1(); d2(); d3(); d4(); d5(); drawActs();
+  }
+  build();
 }
 /* ---------- set-up: once a year, on the teacher's tablet (and, with the PIN, on a child's) ---------- */
 /* Set-up can change the school's settings, the class and whose tablet this is, so it is only ever open on the teacher's own tablet or after the teacher PIN. */
