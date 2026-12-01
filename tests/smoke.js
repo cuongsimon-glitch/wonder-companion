@@ -462,9 +462,10 @@ function installStubs() {
   const cidOpt = ss('uid') || opts.uid || 'c_test';
   const me = opts.signedOut ? null : (tabletOpt === 'teacher' ? (ss('uid') || opts.uid || 'u_teacher') : 'u_teacher');
   const store = JSON.parse(JSON.stringify(seed.store || {})), log = { attempts: [], sets: [], updates: [], gets: [], deletes: [], concurrent: 0, maxConcurrent: 0, spoken: [], rates: [], prompts: [], classify: [], classifyDone: [], dictStops: 0, facts: [], asks: [], downloads: [] };
+  if (opts.failRender) window.__failRender = true; // the keepsake file cannot be made
   if (opts.undoMs) window.__undoMs = opts.undoMs; // how long Undo is there under #fast
   if (opts.clock) { // the clock stand-in: "now" is this date (and keeps ticking), whatever the real date is
-    const RD = Date, off = new RD(opts.clock).getTime() - RD.now();
+    const RD = Date; let off = new RD(opts.clock).getTime() - RD.now(); window.__clockAdvance = (ms) => { off += ms; };
     window.Date = new Proxy(RD, { construct: (t, a) => (a.length ? new t(...a) : new t(RD.now() + off)), apply: () => new RD(RD.now() + off).toString(), get: (t, k) => (k === 'now' ? () => RD.now() + off : Reflect.get(t, k)) });
   }
   window.__stub = { store, log, me, role, failGets: opts.failGets || [], hangGets: opts.hangGets || [] }; // hangGets: reads that never answer // failGets: paths whose reads fail (a path or a collection), changeable while the page is open
@@ -4257,11 +4258,68 @@ async function keepingData(browser) {
   await DV.page.waitForFunction(() => /not on the shelf any more/.test(document.querySelector('[data-keep-child="c_leah1"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: Make copy with every ticked book gone did not say so'));
   check((await DV.page.evaluate(() => window.__stub.log.downloads.length)) === before, 'keepsake: a copy with no books in it was saved');
   failures.push(...DV.errs); await DV.page.close();
-  // from 1 July the section stays until the copies are given: it is there in March too, with a child who has left
-  const MR = await teacherPage(browser, { clock: '2027-03-10T10:00:00' }, { ...keepStore(), 'children/c_leah1': kidRec('Leah', { status: 'left' }) }, { books: KEEP_BOOKS });
-  await MR.page.locator('#keepsakes [data-keep-child="c_leah1"] [data-keep-book]').waitFor({ timeout: 8000 }).catch(() => failures.push('keepsake: in March the section, or a left child\'s books, are not shown'));
-  check((await MR.page.locator('#keepsakes').count()) === 1 && (await MR.page.locator('[data-keep-child="c_leah1"] .label', { hasText: 'has left' }).count()) === 1, 'keepsake: in March the left child is not marked as having left');
-  failures.push(...MR.errs); await MR.page.close();
+  // the inbox section is for the summer only: 1 July to the end-of-year date plus 60 days. Set-up has the same actions all year round.
+  const LATE = { ...KEEP_SETTINGS, lastSweep: 2027 }, school2 = { ...keepStore(), 'staff/settings': LATE, 'children/c_leah1': kidRec('Leah', { status: 'left' }) };
+  const WIN = [['2027-10-15T10:00:00', true, 'inside the 60 days after 31 August'], ['2027-11-15T10:00:00', false, 'in the second year, after the 60 days'], ['2027-03-10T10:00:00', false, 'in March of the second year']];
+  for (const [clock, want, why] of WIN) {
+    const W = await teacherPage(browser, { clock }, school2, { books: KEEP_BOOKS });
+    await W.page.waitForTimeout(2200);
+    const here = (await W.page.locator('#keepsakes:visible').count()) === 1;
+    check(here === want, `keepsake window: the inbox section is ${here ? 'there' : 'missing'} ${why} (${clock.slice(0, 10)})`);
+    if (!want) {
+      check((await W.page.locator('#keepsakes').count()) === 0 || !(await W.page.locator('#keepsakes').isVisible()), `keepsake window: rows are in the inbox ${why}`);
+      await W.page.locator('#setupOpen').click(); await W.page.locator('[data-child-row="c_ben01"]').waitFor();
+      await W.page.locator('[data-child-row="c_ben01"]').getByRole('button', { name: 'Books', exact: true }).click();
+      await W.page.locator('[data-child-row="c_ben01"] [data-keep-book]').first().waitFor({ timeout: 6000 }).catch(() => failures.push(`keepsake window: Ben's books are not reachable in Set-up ${why}`));
+      check((await W.page.locator('[data-child-row="c_ben01"]').getByRole('button', { name: 'Make copy', exact: true }).count()) === 1 && (await W.page.locator('[data-child-row="c_ben01"]').getByRole('button', { name: 'Delete without a copy', exact: true }).count()) === 1, `keepsake window: Set-up lacks the copy actions ${why}`);
+      await W.page.locator('#leftList [data-child-row="c_leah1"]').getByRole('button', { name: 'Books', exact: true }).click();
+      await W.page.locator('#leftList [data-keep-book]').first().waitFor({ timeout: 6000 }).catch(() => failures.push(`keepsake window: a left child's books are not reachable in Set-up ${why}`));
+    }
+    failures.push(...W.errs); await W.page.close();
+  }
+  // 15 July: only the children who have books have a row
+  const JL = await teacherPage(browser, { clock: '2026-07-15T10:00:00' }, { ...keepStore(), 'children/c_nobk1': kidRec('Nell') }, { books: KEEP_BOOKS });
+  await JL.page.locator('#keepsakes [data-keep-child="c_ben01"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+  await JL.page.waitForTimeout(800);
+  check((await JL.page.locator('[data-keep-child]:visible').count()) === 4 && !(await JL.page.locator('[data-keep-child="c_nobk1"]').isVisible()), `keepsake window: in July the rows are ${await JL.page.locator('[data-keep-child]:visible').count()} (expected the four children with books, not Nell)`);
+  failures.push(...JL.errs); await JL.page.close();
+  const JN = await teacherPage(browser, { clock: '2026-07-15T10:00:00' }, { 'children/c_nobk1': kidRec('Nell'), 'staff/settings': { ...KEEP_SETTINGS } }, { books: [] });
+  await JN.page.waitForTimeout(2200);
+  check((await JN.page.locator('#keepsakes:visible').count()) === 0, 'keepsake window: the section shows although no child has books');
+  failures.push(...JN.errs); await JN.page.close();
+  // after the last copy is given the section is gone, at once and on the next visit
+  const sharedD = {}, cxD = await sharedCtx(browser, sharedD);
+  const DN = await openPageWith(browser, { context: cxD, opts: { shared: true, clock: '2026-07-02T10:00:00' }, seed: { store: { 'children/c_ben01': kidRec('Ben'), 'staff/settings': { ...KEEP_SETTINGS } }, books: KEEP_BOOKS.filter((b) => b.uid === 'c_ben01') }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#keepsakes [data-keep-book]' });
+  const drow = DN.page.locator('[data-keep-child="c_ben01"]');
+  await drow.getByRole('button', { name: 'Make copy', exact: true }).click(); await DN.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 });
+  await drow.getByRole('button', { name: 'Given to the child', exact: true }).click(); await drow.locator('[data-act="keep-given-yes"]').click();
+  await DN.page.waitForFunction(() => !document.querySelector('#keepsakes') || document.querySelector('#keepsakes').hidden, null, { timeout: 8000 }).catch(() => failures.push('keepsake window: the section stayed after the last copy was given'));
+  check(/Done\. 2 books deleted from Ben/.test((await DN.page.locator('#teacherStatus').textContent()) || ''), `keepsake window: the inbox does not say what was done: "${await DN.page.locator('#teacherStatus').textContent()}"`);
+  failures.push(...DN.errs); await DN.page.close();
+  const DM = await openPageWith(browser, { context: cxD, opts: { shared: true, clock: '2026-07-03T10:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#teacherBack' });
+  await DM.page.waitForTimeout(2200);
+  check((await DM.page.locator('#keepsakes:visible').count()) === 0, 'keepsake window: the section is back on the next visit although every copy was given');
+  failures.push(...DM.errs); await DM.page.close(); await cxD.close();
+  // a fault in making the file is not shown as "open this in Chrome"
+  const RF = await teacherPage(browser, { clock: '2026-07-02T10:00:00', failRender: true }, keepStore(), { books: KEEP_BOOKS });
+  const rrow = RF.page.locator('[data-keep-child="c_ben01"]'); await rrow.locator('[data-keep-book]').first().waitFor({ timeout: 8000 });
+  await rrow.getByRole('button', { name: 'Make copy', exact: true }).click();
+  await RF.page.waitForFunction(() => /couldn’t be made/.test(document.querySelector('[data-keep-child="c_ben01"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a fault in making the file did not say so'));
+  check(/Nothing was deleted/.test((await rrow.locator('[data-keep-status]').textContent()) || '') && !/Chrome/.test((await rrow.locator('[data-keep-status]').textContent()) || '') && (await RF.page.evaluate(() => window.__stub.log.deletes.length + window.__stub.log.downloads.length)) === 0 && await rrow.getByRole('button', { name: 'Given to the child', exact: true }).isDisabled(), 'keepsake: a fault in making the file shows the wrong message, saves or deletes something, or leaves Given on');
+  failures.push(...RF.errs); await RF.page.close();
+  // set-up closes (ten minutes) while a row is open on a child's tablet: nothing is deleted, and it says why
+  const SC = await openPageWith(browser, { opts: { clock: '2026-07-02T10:00:00', tablet: 'raw:' + JSON.stringify({ kind: 'child', cid: 'c_arcy1' }) }, seed: { store: keepStore(), books: KEEP_BOOKS }, waitFor: '#hello' });
+  const hb2 = await SC.page.locator('#hello').boundingBox(); await SC.page.mouse.move(hb2.x + 10, hb2.y + hb2.height / 2); await SC.page.mouse.down(); await SC.page.waitForTimeout(3400); await SC.page.mouse.up();
+  await SC.page.locator('#pinInput').fill('2468'); await SC.page.locator('#pinGo').click();
+  await SC.page.locator('[data-child-row="c_ben01"]').waitFor({ timeout: 8000 });
+  const brow = SC.page.locator('[data-child-row="c_ben01"]'); await brow.getByRole('button', { name: 'Books', exact: true }).click();
+  await brow.getByRole('button', { name: 'Make copy', exact: true }).click(); await SC.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 });
+  await brow.getByRole('button', { name: 'Given to the child', exact: true }).click();
+  await SC.page.evaluate(() => window.__clockAdvance(11 * 60000)); // set-up is open for ten minutes
+  await brow.locator('[data-act="keep-given-yes"]').click();
+  await SC.page.waitForFunction(() => /Set-up has closed\. Enter the PIN again to carry on\./.test(document.querySelector('[data-child-row="c_ben01"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a closed set-up did not say so'));
+  check(sh('c_ben01', await stubStore(SC.page)) === 2 && (await SC.page.evaluate(() => window.__stub.log.deletes.length)) === 0, 'keepsake: books were deleted after set-up had closed');
+  failures.push(...SC.errs); await SC.page.close();
 
   // 4) set-up: "Remove" offers "Make copy" first, then the child has left; their tablet asks for set-up, their alerts stay
   const sharedR = {}, cxR = await sharedCtx(browser, sharedR);

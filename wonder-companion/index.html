@@ -5275,6 +5275,7 @@ function keepBookHtml(e, child, scenes) {
 }
 /* the whole file for one child and the books a teacher ticked (data is the last read of the shelf) */
 function keepsakeHtml(cid, bookIds, data = Keep.data.get(cid)) {
+  if (HASHFAST() && window.__failRender) throw new Error("render"); /* the smoke test's way to make this fail */
   const child = School.children.get(cid); if (!child || !data) return "";
   const want = new Set(bookIds || []), ents = keepEntries(data).filter((e) => want.has(e.id)), T = keepTopics(data.topics), byTopic = new Map(), bySubject = new Map(), scenes = [];
   for (const e of ents) { const t = keepTopicOf(e, T), m = t ? byTopic : bySubject, k = t || subjectOf(e.book); if (!m.has(k)) m.set(k, []); m.get(k).push(e); }
@@ -5323,7 +5324,7 @@ function saveMessage(e) {
 }
 const NO_DOWNLOADS = "A copy can only be saved when this page is open in Chrome on a computer. Open the page in Chrome on a computer and try again.";
 /* One child's books for a teacher: the list with ticks, Make copy, Given to the child, and Delete without a copy (behind the PIN). Returns { node, load }. */
-function keepRow(c, { hideIfEmpty = false } = {}) {
+function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
   const cid = c.cid, who = () => (School.children.get(cid) || c).name;
   const status = el("p", { class: "status", role: "status", "data-keep-status": "1" }), say = (t) => { status.textContent = t; };
   const list = el("ul", { class: "keeplist" }), acts = el("div", { class: "row keepacts" });
@@ -5367,7 +5368,8 @@ function keepRow(c, { hideIfEmpty = false } = {}) {
       const left = ids.filter((id) => now.some((e) => e.id === id)); /* the ticked books that are still on the shelf */
       if (!left.length) { Keep.made.delete(cid); await load(); say("The ticked books are not on the shelf any more, so nothing was saved. Check the list and try again."); return; }
       const file = keepsakeName(who());
-      let res; try { res = await dlCap.save({ filename: file, data: keepsakeHtml(cid, left, data) }); } catch (e) { Keep.made.delete(cid); say(saveMessage(e)); return; } /* never retried by itself; nothing is deleted and "Given to the child" stays off */
+      let html; try { html = keepsakeHtml(cid, left, data); } catch { Keep.made.delete(cid); say("The copy couldn’t be made. Nothing was deleted."); return; } /* a fault in making the file is not a problem with saving it */
+      let res; try { res = await dlCap.save({ filename: file, data: html }); } catch (e) { Keep.made.delete(cid); say(saveMessage(e)); return; } /* never retried by itself; nothing is deleted and "Given to the child" stays off */
       if (!res || (res.status !== "saved" && res.status !== "delivered")) { Keep.made.delete(cid); say(saveMessage({ code: "bad_request" })); return; }
       Keep.made.set(cid, { at: Date.now(), ids: left, shelfIds: [...data.books.keys()] });
       say(`The copy is saved as “${file}”. Give it to ${who()}’s family the way your school usually does, then press “Given to the child”.`);
@@ -5376,8 +5378,8 @@ function keepRow(c, { hideIfEmpty = false } = {}) {
   }
   const finish = (r) => {
     busy = false; mode = "main";
-    if (r.ok) { empty(); say(`Done. ${plural(r.deleted, "book")} deleted from ${who()}’s shelf.`); return; }
-    const msg = r.why === "nocopy" ? "Make the copy first." : r.why === "newer" ? "A new book has arrived on the shelf since the copy was made. Make the copy again." : r.why === "read" ? "The books could not be read just now, so nothing was deleted. Try again." : `Some books could not be deleted (${r.deleted ? plural(r.deleted, "book") + " went; " : ""}the rest are still there). Try again.`;
+    if (r.ok) { const done = `Done. ${plural(r.deleted, "book")} deleted from ${who()}’s shelf.`; empty(); say(done); if (hideIfEmpty) node.hidden = true; if (onDone) onDone(done); return; }
+    const msg = r.why === "notallowed" ? "Set-up has closed. Enter the PIN again to carry on." : r.why === "nocopy" ? "Make the copy first." : r.why === "newer" ? "A new book has arrived on the shelf since the copy was made. Make the copy again." : r.why === "read" ? "The books could not be read just now, so nothing was deleted. Try again." : `Some books could not be deleted (${r.deleted ? plural(r.deleted, "book") + " went; " : ""}the rest are still there). Try again.`;
     drawActs(); say(msg);
     if (r.why === "delete") load().then(() => say(msg)); /* some went: show what is left */
   };
@@ -5387,11 +5389,17 @@ function keepRow(c, { hideIfEmpty = false } = {}) {
   return { node, load };
 }
 const schoolSince = () => { const t = [...School.children.values()].map((c) => c.createdAt).filter((x) => x > 0); return t.length ? Math.min(...t) : null; }; /* when the school began using this page: the earliest child's record */
-/* From the first 1 July after the school began, and from then on (until the copies are given): the inbox offers keepsake copies. A child's books are always reachable from Set-up too. */
+/* The inbox offers keepsake copies from 1 July (not before the first 1 July after the school began) until that year's end-of-year date plus 60 days. The same actions are in Set-up all year round, for every child and every child who has left. */
+const KEEP_AFTER_DAYS = 60;
 function keepsakeOpen(now) {
-  const since = schoolSince(); if (since == null) return now.getMonth() >= 6;
-  const s = new Date(since), y = yearEndDate(s.getFullYear(), School.settings.yearEnd).getTime() > s.getTime() ? s.getFullYear() : s.getFullYear() + 1;
-  return now.getTime() >= new Date(y, 6, 1).getTime();
+  const since = schoolSince(), ye = School.settings.yearEnd; let y0 = now.getFullYear() - 2;
+  if (since != null) { const s0 = new Date(since); y0 = yearEndDate(s0.getFullYear(), ye).getTime() > s0.getTime() ? s0.getFullYear() : s0.getFullYear() + 1; }
+  for (const y of [now.getFullYear() - 1, now.getFullYear()]) {
+    if (y < y0) continue;
+    const start = new Date(y, 6, 1), end0 = yearEndDate(y, ye), end = yearEndDate(end0.getTime() >= start.getTime() ? y : y + 1, ye);
+    if (now.getTime() >= start.getTime() && now.getTime() <= end.getTime() + KEEP_AFTER_DAYS * 86400000) return true;
+  }
+  return false;
 }
 function keepSection() {
   if (!dbCap) return null;
@@ -5403,9 +5411,11 @@ function keepSection() {
     node.hidden = false;
     const kids = [...School.children.values()].sort((a, b) => (a.cls || "").localeCompare(b.cls || "") || a.name.localeCompare(b.name));
     if (!kids.length) { body.replaceChildren(el("p", { class: "label", text: "No children yet. Add your class in Set-up." })); return; }
-    const rows = kids.map((c) => keepRow(c, { hideIfEmpty: c.status === "left" }));
+    const shown = () => rows.some((r) => !r.node.hidden);
+    const rows = kids.map((c) => keepRow(c, { hideIfEmpty: true, onDone: (msg) => { const st = $("#teacherStatus"); if (st) st.textContent = msg; if (!shown()) node.hidden = true; } })); /* a child with no books has no row, and with no row left the section goes */
     body.replaceChildren(...rows.map((r) => r.node));
     for (const r of rows) { if (!body.isConnected) return; await r.load(); } /* one child at a time */
+    if (!shown()) node.hidden = true;
   };
   return { node, fill };
 }
