@@ -6008,15 +6008,15 @@ async function renderReport(cid) {
   build();
 }
 /* ---------- the Wonder Journey report: showing and the copy ---------- */
-/* On the evening the teacher shows a checked report on the teacher's tablet, and can save one file of it for a family. Only what the checked report holds is ever shown or saved: the ticked books' covers with the child's own questions (another child's first name is "my friend"), some lessons, the paragraph as the teacher left it, the activities and places still in it. While it shows, the page holds nothing else on the screen (no inbox, no header, no other names), and leaving asks for the teacher PIN. A small mark in this browser's storage ("1", no words and no name) makes a reload open on the PIN box alone; the child's id for the way back is kept only in this tab's session storage. */
-const SHOW_KEY = "wonder-showing", SHOW_FOR = "wonder-showing-for";
+/* On the evening the teacher shows a checked report on the teacher's tablet, and can save one file of it for a family. Only what the checked report holds is ever shown or saved: the ticked books' covers with the child's own questions (another child's first name is "my friend"), some lessons, the paragraph as the teacher left it, the activities and places still in it. While it shows, the page holds nothing else on the screen (no inbox, no header, no other names), and leaving asks for the teacher PIN. A small mark in this browser's storage ("1", no words and no name; nothing else is kept) makes a reload open on the PIN box alone, and after the PIN the teacher's screen opens at the Reports. */
+const SHOW_KEY = "wonder-showing";
 const REP_LOCK_WARN = "This tablet can't keep the report locked after a reload. Pin the screen first.";
 const REP_TITLES = { went: "Where your wonder went", found: "What you found out", asks: "What your questions show", try: "Things to try at home", visit: "Places to visit" };
 const REP_LEAVE = "Enter the teacher PIN to leave";
 const Showing = { on: false, cid: null, node: null, keys: null };
 const showMarkIs = () => { try { return localStorage.getItem(SHOW_KEY) === "1"; } catch { return false; } };
 const showMarkSet = () => { try { localStorage.setItem(SHOW_KEY, "1"); return localStorage.getItem(SHOW_KEY) === "1"; } catch { return false; } };
-const showMarkClear = () => { try { localStorage.removeItem(SHOW_KEY); } catch {} try { sessionStorage.removeItem(SHOW_FOR); } catch {} };
+const showMarkClear = () => { try { localStorage.removeItem(SHOW_KEY); } catch {} };
 function showMarkWorks() { /* can this tablet keep the mark? The same key is written with another value and taken away again. */
   if (showMarkIs()) return true;
   try { localStorage.setItem(SHOW_KEY, "0"); const ok = localStorage.getItem(SHOW_KEY) === "0"; localStorage.removeItem(SHOW_KEY); return ok; } catch { return false; }
@@ -6078,7 +6078,7 @@ async function showReport(cid, src = null) {
   if (!doc || !doc.checkedAt || !child || !data) return false; /* only a report a teacher has marked as checked */
   from = from || (doc.start ? dateOfIso(doc.start) : schoolYearOf(School.settings).start);
   const c = reportContent(child, doc, reportBooks(cid, data, from), keepTopics(data.topics), from), keys = reportParts(c);
-  showMarkSet(); try { if (CID_RE.test(cid)) sessionStorage.setItem(SHOW_FOR, cid); } catch {} /* if the mark can't be kept the report still shows (the check screen warned about it) */
+  showMarkSet(); /* if the mark can't be kept the report still shows (the check screen warned about it) */
   Showing.on = true; Showing.cid = cid;
   const hero = el("div", { class: "rs-avatar" }); hero.innerHTML = avatarFull(c.avatar, c.name);
   const pages = [{ title: c.title, body: () => el("div", { class: "rs-cover" }, hero, el("div", {}, el("h1", { class: "rs-title", text: c.title }), el("p", { class: "rs-sub", text: c.year }), el("p", { class: "rs-sub", text: c.made }))) },
@@ -6109,15 +6109,14 @@ async function showReport(cid, src = null) {
 }
 /* the page was loaded while a report was showing: the paper and the PIN box, and nothing else, until the PIN is right. ready: the page has found out whose tablet this is (teacherInit starts straight after it, so Teacher.is is set by then). */
 function lockAtStart(ready) {
-  let cid = null; try { const v = sessionStorage.getItem(SHOW_FOR); if (v && CID_RE.test(v)) cid = v; } catch {}
-  Showing.on = true; Showing.cid = cid;
+  Showing.on = true; Showing.cid = null; /* nothing says which report it was: after the PIN the teacher's screen opens at the Reports */
   Showing.node = el("div", { class: "repshow", id: "repShow", "data-lock": "1" }, el("div", { class: "rs-card", "data-v": "1" }, wash()));
   document.body.dataset.showing = "1"; document.body.append(Showing.node);
   capsReady.then(() => askToLeave(async () => {
     await withTimeout(Promise.resolve(ready), 10000).catch(() => {}); /* the screen behind stays covered until the page knows what to draw */
-    const back = Showing.cid; endShow();
+    endShow();
     if (!Teacher.is) { renderAsk(""); return; }
-    if (back) await renderReport(back); else renderTeacher();
+    await renderTeacher(); const r = $("#reports"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "start" });
     sweepIfDue().catch(() => {}); /* what the start-up held back */
   }, { required: true }));
 }

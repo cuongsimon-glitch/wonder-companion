@@ -5368,12 +5368,12 @@ async function reportShow(browser) {
   const pageNo = (page) => page.locator('#repPageNo').textContent().then((t) => (t || '').trim());
   const NAMES = /\b(Ben|Chloe|Dev|Ella|Femi|Zoe|D'Arcy)\b/;
   const pv = { viewport: { width: 1280, height: 800 } };
-  const leaveWithPin = async (page) => { // the PIN check reads the settings with a short limit, which a very busy machine can miss: type it again
+  const leaveWithPin = async (page, landing = '#reportTitle') => { // the PIN check reads the settings with a short limit, which a very busy machine can miss: type it again
     let back = false, msg = '';
     for (let tries = 0; tries < 3 && !back; tries++) {
       await page.locator('#pinInput:not([disabled])').waitFor({ timeout: 8000 }).catch(() => {});
       await page.locator('#pinInput').fill('2468').catch(() => {}); await page.keyboard.press('Enter');
-      back = await page.locator('#reportTitle').waitFor({ timeout: 6000 }).then(() => true, () => false);
+      back = await page.locator(landing).waitFor({ timeout: 6000 }).then(() => true, () => false);
       if (!back) msg = (await page.locator('#pinBoxMsg').textContent().catch(() => '')) || '';
     }
     return { back, msg };
@@ -5407,8 +5407,12 @@ async function reportShow(browser) {
   const nsave = dls.length;
 
   // 3) Show: page 1 of 6, then to Places to visit
+  const stores = () => T.page.evaluate(() => ({ local: Object.keys(localStorage).sort(), session: Object.keys(sessionStorage).sort(), showing: localStorage.getItem('wonder-showing') }));
+  const before = await stores();
   await btn(T.page, 'Show').click();
   await T.page.locator('#repShow').waitFor({ timeout: 8000 }).catch(() => failures.push('report show: Show did not open the report'));
+  const after = await stores();
+  check(JSON.stringify(after.local) === JSON.stringify([...before.local, 'wonder-showing'].sort()) && after.showing === '1' && JSON.stringify(after.session) === JSON.stringify(before.session) && !after.session.some((k) => /showing/.test(k)), `report show: after Show localStorage holds ${JSON.stringify(after.local)} (before ${JSON.stringify(before.local)}) and sessionStorage ${JSON.stringify(after.session)} (before ${JSON.stringify(before.session)}); wonder-showing is ${after.showing}`);
   check((await pageNo(T.page)) === 'Page 1 of 6' && /Amira's Wonder Journey/.test(await text(T.page.locator('#repShow'))) && (await mark(T.page)) === '1', `report show: first page "${await pageNo(T.page)}", mark ${await mark(T.page)}`);
   const vis = await T.page.evaluate(() => document.body.innerText);
   check(!/#inbox|Teacher|Tell a grown-up|Reports for parents|Books in this report|Looks good/.test(vis) && !NAMES.test(vis) && (await T.page.locator('#inbox:visible, #reports:visible, header:visible, #teacherBtn:visible, #tellBtn:visible').count()) === 0, `report show: the page shows more than the report: "${vis.slice(0, 160).replace(/\s+/g, ' ')}"`);
@@ -5461,9 +5465,11 @@ async function reportShow(browser) {
   await T.page.locator('#pinInput').fill('1111'); await T.page.keyboard.press('Enter');
   await T.page.waitForFunction(() => /3 tries left/.test(document.querySelector('#pinBoxMsg')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('report show: after a reload a wrong PIN did not say "3 tries left" (the count is kept)'));
   check((await T.page.locator('#pinBox').isVisible()) && (await mark(T.page)) === '1', 'report show: a wrong PIN after a reload let go');
-  const { back, msg } = await leaveWithPin(T.page);
-  if (!back) failures.push(`report show: the right PIN did not return to the check screen (the box said "${msg}")`);
-  check((await mark(T.page)) === null && (await T.page.locator('#pinBox').count()) === 0 && (await T.page.locator('#repShow').count()) === 0 && (await T.page.locator('header').isVisible()), 'report show: after the right PIN the mark is still set, the box or the report is still there, or the header is gone');
+  const { back, msg } = await leaveWithPin(T.page, '#reports');
+  if (!back) failures.push(`report show: after a reload the right PIN did not open the Reports (the box said "${msg}")`);
+  await T.page.locator('#pinBox').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+  await T.page.waitForFunction(() => { const r = document.querySelector('#reports'); if (!r) return false; const b = r.getBoundingClientRect(); return b.top < innerHeight && b.bottom > 0; }, null, { timeout: 8000 }).catch(() => failures.push('report show: after a reload the right PIN left #reports off the screen'));
+  check((await mark(T.page)) === null && (await T.page.locator('#pinBox').count()) === 0 && (await T.page.locator('#repShow').count()) === 0 && (await T.page.locator('header').isVisible()) && (await T.page.evaluate(() => Object.keys(sessionStorage).concat(Object.keys(localStorage)).every((k) => !/showing/.test(k)))), 'report show: after the right PIN the mark is still set, the box or the report is still there, or the header is gone');
   failures.push(...T.errs); await T.page.close();
 
   // 6) five wrong tries lock the box; it stays, with nothing else showing
