@@ -5520,6 +5520,26 @@ async function reportShow(browser) {
   check(((await Z.page.locator('#repStatus').textContent()) || '').trim() === 'A copy can only be saved when this page is open in Chrome on a computer. Open the page in Chrome on a computer and try again.', 'save a copy (no downloads): the message is wrong');
   failures.push(...Z.errs); await Z.page.close();
 
+  // 9b) a real touch swipe (touch events through the browser, not the mouse): left moves on, right moves back
+  const W = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: { viewport: { width: 1000, height: 760 }, ctx: { hasTouch: true } } });
+  await open(W.page, 'c_amira1'); await btn(W.page, 'Show').click(); await W.page.locator('#repShow').waitFor();
+  const cdp = await W.page.context().newCDPSession(W.page);
+  const swipe = async (fromX, toX, y) => {
+    const pt = (x) => [{ x, y, id: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(fromX) });
+    for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(fromX + ((toX - fromX) * i) / 8) }); await W.page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await W.page.waitForTimeout(150);
+  };
+  check((await pageNo(W.page)) === 'Page 1 of 6', 'report show (touch): not on page 1');
+  await swipe(800, 200, 400);
+  check((await pageNo(W.page)) === 'Page 2 of 6', `report show (touch): a swipe left gave "${await pageNo(W.page)}"`);
+  await swipe(200, 800, 400);
+  check((await pageNo(W.page)) === 'Page 1 of 6', `report show (touch): a swipe right gave "${await pageNo(W.page)}"`);
+  await swipe(800, 200, 400); await btn(W.page, 'Next').click(); await swipe(800, 200, 600);
+  check((await pageNo(W.page)) === 'Page 4 of 6', `report show (touch): swipes on later pages gave "${await pageNo(W.page)}"`);
+  failures.push(...W.errs); await W.page.close();
+
   // 10) a phone width and dark mode: the shown report fits, and its text can be read
   const P = await teacherPage(browser, { clock: '2026-12-01T10:00:00' }, mine({ 'reports/c_amira1': checked(amiraDoc()) }), { books: SHOWN_BOOKS, pg: { viewport: { width: 390, height: 800 }, ctx: { colorScheme: 'dark' } } });
   await open(P.page, 'c_amira1'); await btn(P.page, 'Show').click(); await P.page.locator('#repShow').waitFor();
