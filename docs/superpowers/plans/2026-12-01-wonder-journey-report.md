@@ -61,7 +61,7 @@
   - `schoolYearOf(settings, now = new Date()) -> { start: Date, end: Date }`: the stored `schoolYear`, or, when there is none, the school year containing `schoolSince() ?? now` that ends on `yearEnd` (default 31 August) and starts the day after the previous end.
   - `saveSettings(patch)`: whenever the stored settings have no `schoolYear`, it writes `schoolYearOf(...)` with the patch, so the dates are pinned at the first save. The teacher's tablet also does this once on load when settings exist without `schoolYear`.
   - `yearEndDue(now, settings) -> boolean`: true from the day after `schoolYear.end` (the end date is the last school day) while `lastSweep` (a year number) is below the end date's year. The `since` parameter goes.
-  - `keepsakeOpen(now) -> boolean`: true from 1 July of the end date's year (or 30 days before the end date, if earlier) until 60 days after the end date. Also true until 60 days after the last swept end, so setting next year's dates early doesn't close it.
+  - `keepsakeOpen(now) -> boolean`: true from 1 July of the end date's year (but from 30 days before the end date when the end date falls before 1 July) until 60 days after the end date. Also true until 60 days after the last swept end, so setting next year's dates early doesn't close it.
   - `newYearDue(now, settings) -> boolean`: true from the day after `schoolYear.end`.
   - `areaOk(s: string) -> string | null`: trimmed, at most 80 characters, only letters (any script), spaces, hyphens, apostrophes (' and ’), commas and full stops. `""` is allowed. Anything else gives null. It is not passed through `scrub()`.
 - `window.__keep` adds `parseUkDate`, `ukDate`, `schoolYearOf`, `newYearDue`, `areaOk`.
