@@ -595,7 +595,10 @@ function installStubs() {
     await new Promise((r, j) => { const t = setTimeout(r, opts.bookDelay || 120); o?.signal?.addEventListener('abort', () => { clearTimeout(t); j({ code: 'cancelled' }); }); }); // a book being written stops when the child cancels, as the real call does
     return Object.assign(/older/.test(prompt) ? older(mk('10–11')) : mk(/aged 4/.test(prompt) ? '4–6' : '7–9'), opts.bookExtra || {}); // bookExtra: fields the AI adds to its book (a subject, a stray topicId)
   } };
-  const downloadsStub = { save: async (name, content) => { if (opts.downloadFail) throw { code: 'unavailable', message: 'no' }; log.downloads.push({ name, content }); return { ok: true }; } }; // the real capability only works inside Claude
+  const downloadsStub = { save: async (o) => { // the real contract: one object { filename, data }; resolves { status: 'saved' | 'delivered' }, rejects { code, message }
+    if (!o || typeof o !== 'object' || typeof o.filename !== 'string' || !o.filename || o.filename.length > 512 || !((typeof o.data === 'string' && o.data.length) || (typeof Blob !== 'undefined' && o.data instanceof Blob && o.data.size))) throw { code: 'bad_request', message: 'bad filename or empty data' };
+    if (opts.downloadFail) throw { code: typeof opts.downloadFail === 'string' ? opts.downloadFail : 'unavailable', message: 'no' }; // opts.downloadFail: true, or the code to reject with
+    log.downloads.push({ filename: o.filename, data: o.data }); return { status: opts.downloadStatus || 'saved' }; } }; // the real capability only works inside Claude
   window.claude = { use: async (name) => { if (name === 'sample' && opts.sampleDelay) await new Promise((r) => setTimeout(r, opts.sampleDelay)); return ({
     db: opts.noDb ? null : { collection: (p) => colRef(p), doc: (p) => docRef(p) },
     user: { id: async () => me, can: async (n) => (n === 'data.write' ? role === 'admin' : null), isOwner: async () => false, canEdit: async () => role === 'admin', me: async () => ({ id: me }),
@@ -3931,7 +3934,8 @@ async function checkLayout(browser) {
 
 // t8) keeping data: the year-end sweep (only what a teacher has handled), keepsake copies, and the teacher's per-child actions
 const KEEP_SALT = '00112233445566778899aabbccddeeff';
-const kidRec = (name, extra = {}) => ({ name, age: '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: 1, ...extra });
+const KEEP_STARTED = Date.parse('2026-01-15T09:00:00');
+const kidRec = (name, extra = {}) => ({ name, age: '7–9', pronoun: 'they', status: 'active', cls: 'Class 3', createdAt: KEEP_STARTED, ...extra });
 const KEEP_SETTINGS = { dslName: 'Ms Rivers', dslContact: '01234 567890', pinSalt: KEEP_SALT, pinHash: sha256(KEEP_SALT + '2468'), yearEnd: '08-31', lastSweep: 2025 };
 const KEEP_AV = { skin: 's2', hair: 'braids', hairCol: 'h4', glasses: false, coat: 'c3', carry: 'torch' };
 const keepStore = () => ({
@@ -3959,7 +3963,7 @@ const teacherPage = (browser, opts, store, extra = {}) => openPageWith(browser, 
 async function keepingData(browser) {
   const sh = (cid, st) => keys(st, `shelves/${cid}/books/`).length;
   // 1) the pure rules: when the sweep is due, and the file name
-  const P = await openPageWith(browser, { opts: { tablet: 'none' }, waitFor: '#panel' });
+  const P = await openPageWith(browser, { opts: { tablet: 'none' }, waitFor: '#panel', hash: '#test' });
   const due = (nowIso, settings, since) => P.page.evaluate(([n, s, w]) => window.__keep.yearEndDue(new Date(n), s, w), [nowIso, settings, since]);
   const D = [
     [['2026-09-01T09:00', { yearEnd: '08-31', lastSweep: 2025 }, null], true, 'the day after 31 August, last swept in 2025'],
@@ -4046,7 +4050,7 @@ async function keepingData(browser) {
   await F.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('sweep (failing): no summary'));
   const fst = await stubStore(F.page), fsum = (await F.page.locator('#sweepSummary').textContent()) || '';
   check(fst['staff/settings'].lastSweep === 2025, `sweep (failing): lastSweep is ${fst['staff/settings'].lastSweep}, a partial sweep must not mark the year`);
-  check('reviews/c_ben01/items/book-rsent' in fst && 'staffnotes/c_ben01__book-rsent' in fst, 'sweep (failing): the item that could not be deleted lost its note');
+  check('reviews/c_ben01/items/book-rsent' in fst && !('staffnotes/c_ben01__book-rsent' in fst), 'sweep (failing): the note goes before its item, so an item that could not be deleted has no note and is swept next time');
   check(/stopped|did not finish|could not/i.test(fsum) && /run again|next time/i.test(fsum) && /deleted/i.test(fsum), `sweep (failing): the summary does not say it stopped and will run again: "${fsum.slice(0, 300)}"`);
   check(['flags/c_ben01/items/f_open_rec', 'flags/c_ben01/items/f_done_norec', 'reviews/c_ben01/items/q_pending', 'reviews/c_ben01/items/book-rpend', 'reviews/c_ben01/items/book-rheld'].every((k) => k in fst), 'sweep (failing): an unhandled item was deleted');
   await shot(F.page, 'keeping-sweep-stopped.png');
@@ -4054,8 +4058,56 @@ async function keepingData(browser) {
   const G = await openPageWith(browser, { context: cxF, opts: { shared: true, clock: '2026-09-06T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
   await G.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('sweep (retry): it did not run again after the failure'));
   const gst = await stubStore(G.page);
-  check(gst['staff/settings'].lastSweep === 2026 && !('reviews/c_ben01/items/book-rsent' in gst) && !('staffnotes/c_ben01__book-rsent' in gst) && ['reviews/c_ben01/items/book-rpend', 'reviews/c_ben01/items/book-rheld', 'flags/c_ben01/items/f_open_rec'].every((k) => k in gst), 'sweep (retry): the second run did not finish the job, or deleted something unhandled');
+  check(!Object.keys(gst).some((k) => /^staffnotes\/c_ben01__(book-rsent|q_read|q_topic|book-rdone|book-rdecl|f_done_rec)$/.test(k)) && gst['staff/settings'].lastSweep === 2026 && !('reviews/c_ben01/items/book-rsent' in gst) && !('staffnotes/c_ben01__book-rsent' in gst) && ['reviews/c_ben01/items/book-rpend', 'reviews/c_ben01/items/book-rheld', 'flags/c_ben01/items/f_open_rec'].every((k) => k in gst), 'sweep (retry): the second run did not finish the job, or deleted something unhandled');
   failures.push(...G.errs); await G.page.close(); await cxF.close();
+
+  // a note that cannot be deleted stops the sweep with its item still there; the next visit finishes it. A note whose item is already gone is swept too, and nothing a teacher has not handled loses its note.
+  const sharedN = {}, cxN = await sharedCtx(browser, sharedN);
+  const orphans = { 'staffnotes/c_ben01__gone1': { teacherNote: 'orphan', recordedAt: 3 }, 'staffnotes/c_nobody__gone2': { teacherNote: 'orphan of a child with no items' }, 'staffnotes/c_arcy1__neverhad': { teacherNote: 'orphan' } };
+  const NA = await openPageWith(browser, { context: cxN, opts: { shared: true, clock: '2026-09-05T09:00:00', failDeletes: ['staffnotes/c_ben01__q_read'] }, seed: { store: { ...sweepStore(), ...orphans }, books: SWEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await NA.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('sweep (note fails): no summary'));
+  const nst = await stubStore(NA.page);
+  check(nst['staff/settings'].lastSweep === 2025 && 'reviews/c_ben01/items/q_read' in nst && 'staffnotes/c_ben01__q_read' in nst, 'sweep (note fails): the item must stay with its note and the year must not be marked');
+  failures.push(...NA.errs); await NA.page.close();
+  const NB = await openPageWith(browser, { context: cxN, opts: { shared: true, clock: '2026-09-06T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await NB.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => failures.push('sweep (note retry): it did not run again'));
+  const nst2 = await stubStore(NB.page), orphanLeft = Object.keys(nst2).filter((k) => k.startsWith('staffnotes/')).filter((k) => { const m = /^staffnotes\/(.+?)__(.+)$/.exec(k); return !(`flags/${m[1]}/items/${m[2]}` in nst2 || `reviews/${m[1]}/items/${m[2]}` in nst2); });
+  check(nst2['staff/settings'].lastSweep === 2026 && orphanLeft.length === 0 && !('reviews/c_ben01/items/q_read' in nst2), `sweep (note retry): notes without an item are left: ${orphanLeft.join(', ')}`);
+  check(['staffnotes/c_ben01__f_done_norec', 'staffnotes/c_ben01__f_open_rec', 'staffnotes/c_ben01__f_rel_undeliv', 'staffnotes/c_arcy1__fhold'].every((k) => k in nst2), 'sweep (note retry): the note of an item that was kept was deleted');
+  failures.push(...NB.errs); await NB.page.close(); await cxN.close();
+  // an alert whose note went but whose item could not be deleted looks unrecorded: it stays
+  const sharedI = {}, cxI = await sharedCtx(browser, sharedI);
+  const IA = await openPageWith(browser, { context: cxI, opts: { shared: true, clock: '2026-09-05T09:00:00', failDeletes: ['flags/c_ben01/items/f_done_rec'] }, seed: { store: sweepStore(), books: SWEEP_BOOKS }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await IA.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => {});
+  const ist = await stubStore(IA.page);
+  check('flags/c_ben01/items/f_done_rec' in ist && !('staffnotes/c_ben01__f_done_rec' in ist) && ist['staff/settings'].lastSweep === 2025, 'sweep (item fails): an alert whose item could not be deleted must stay, and without its record mark');
+  failures.push(...IA.errs); await IA.page.close();
+  const IB = await openPageWith(browser, { context: cxI, opts: { shared: true, clock: '2026-09-06T09:00:00' }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#sweepSummary' });
+  await IB.page.locator('#sweepSummary').waitFor({ timeout: 15000 }).catch(() => {});
+  check('flags/c_ben01/items/f_done_rec' in (await stubStore(IB.page)), 'sweep (item fails): the alert without a record mark was deleted next time');
+  failures.push(...IB.errs); await IB.page.close(); await cxI.close();
+
+  // a handled alert that nobody has marked "Recorded in our safeguarding system" is kept, and the inbox says so (also after the summary is closed)
+  const U = await teacherPage(browser, { clock: '2026-05-10T09:00:00' }, { ...sweepStore() }, { books: SWEEP_BOOKS });
+  await U.page.locator('#unrecordedNote').waitFor({ timeout: 8000 }).catch(() => failures.push('reminder: no line about handled alerts without a record mark'));
+  if (await U.page.locator('#unrecordedNote').count()) {
+    const un = (await U.page.locator('#unrecordedNote').textContent()) || '';
+    check(/2 handled alerts aren’t marked “Recorded in our safeguarding system” yet, so they’re kept/.test(un.replace(/\s+/g, ' ')), `reminder: the line says "${un}"`);
+    check((await U.page.locator('#inbox [data-flag-id="f_done_norec"]').count()) === 0, 'reminder: a handled alert shows before "Show them"');
+    check((await U.page.evaluate(() => document.querySelector('#unrecordedNote button').getBoundingClientRect().height)) >= 44, 'reminder: the button is under 44 px');
+    await U.page.locator('#unrecordedNote').getByRole('button', { name: 'Show them', exact: true }).click();
+    await U.page.locator('#inbox [data-flag-id="f_done_norec"]').waitFor({ timeout: 6000 }).catch(() => failures.push('reminder: "Show them" did not show the handled alerts'));
+    check(/2 handled alerts/.test((await U.page.locator('#unrecordedNote').textContent()) || ''), 'reminder: the line went when the alerts were shown');
+    await shot(U.page, 'keeping-unrecorded-line.png');
+    const frow2 = U.page.locator('[data-flag-id="f_done_norec"]'); await frow2.getByRole('button', { name: 'Open', exact: true }).click(); await frow2.locator('[data-act="recorded"]').click();
+    await U.page.waitForFunction(() => /1 handled alert isn’t marked/.test(document.querySelector('#unrecordedNote')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('reminder: marking an alert recorded did not update the line'));
+    await noJunkText(U.page, 'reminder');
+  }
+  failures.push(...U.errs); await U.page.close();
+  const U0 = await teacherPage(browser, { clock: '2026-05-10T09:00:00' }, { 'children/c_arcy1': kidRec("D'Arcy"), 'staff/settings': { ...KEEP_SETTINGS } }, { books: [] });
+  await U0.page.waitForTimeout(1500);
+  check((await U0.page.locator('#unrecordedNote').count()) === 0 || !/[1-9]/.test((await U0.page.locator('#unrecordedNote').textContent()) || ''), 'reminder: a line shows when no handled alert is unrecorded');
+  failures.push(...U0.errs); await U0.page.close();
 
   // 3) keepsake copies: nothing before 1 July; from 1 July one row for each child
   const E = await teacherPage(browser, { clock: '2026-06-30T10:00:00' }, keepStore(), { books: KEEP_BOOKS });
@@ -4084,8 +4136,8 @@ async function keepingData(browser) {
   await K.page.waitForTimeout(400);
   const dls = await K.page.evaluate(() => window.__stub.log.downloads);
   check(dls.length === 1, `keepsake: Make copy called downloads.save ${dls.length} times (expected once)`);
-  const dl = dls[0] || { name: '', content: '' }, html = dl.content;
-  check(dl.name === "D'Arcy's books.html", `keepsake: the file is called "${dl.name}"`);
+  const dl = dls[0] || { filename: '', data: '' }, html = dl.data;
+  check(dl.filename === "D'Arcy's books.html", `keepsake: the file is called "${dl.filename}"`);
   check(!/<script/i.test(html) && !/\son[a-z]+\s*=/i.test(html) && !/https?:\/\//i.test(html) && !/<link|<iframe|<object|<embed|@import|src\s*=\s*["']?http/i.test(html), 'keepsake: the file has a script, an event handler or an outside address');
   check(/^<!doctype html>/i.test(html) && /<meta charset="utf-8">/i.test(html), 'keepsake: the file does not start as a page with its character set');
   for (const t of ['The Sky Book', 'The Volcano Book', 'Volcanoes']) check(html.includes(t), `keepsake: the file does not hold "${t}"`);
@@ -4160,9 +4212,9 @@ async function keepingData(browser) {
   check(((await xrow.locator('.fwho').textContent()) || '') === '<b>x</b>&"' && (await xrow.locator('b').count()) === 0, 'keepsake: the child\'s name was read as markup on the inbox');
   await xrow.getByRole('button', { name: 'Make copy', exact: true }).click(); await X.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 });
   const xd = (await X.page.evaluate(() => window.__stub.log.downloads))[0];
-  check(xd.name === "bxb's books.html", `keepsake: the name <b>x</b>&" gave the file "${xd.name}"`);
-  check(xd.content.includes('&lt;b&gt;x&lt;/b&gt;&amp;&quot;') && !xd.content.includes('<b>x</b>') && xd.content.includes('XSS &lt;i&gt;t&lt;/i&gt; &amp;') && !xd.content.includes('<i>t</i>') && !/<script/i.test(xd.content), 'keepsake: a name or a title was not escaped');
-  const cxX = await browser.newContext({ javaScriptEnabled: false, offline: true }), XP = await cxX.newPage(); await XP.setContent(xd.content);
+  check(xd.filename === "bxb's books.html", `keepsake: the name <b>x</b>&" gave the file "${xd.filename}"`);
+  check(xd.data.includes('&lt;b&gt;x&lt;/b&gt;&amp;&quot;') && !xd.data.includes('<b>x</b>') && xd.data.includes('XSS &lt;i&gt;t&lt;/i&gt; &amp;') && !xd.data.includes('<i>t</i>') && !/<script/i.test(xd.data), 'keepsake: a name or a title was not escaped');
+  const cxX = await browser.newContext({ javaScriptEnabled: false, offline: true }), XP = await cxX.newPage(); await XP.setContent(xd.data);
   check((await XP.evaluate(() => document.querySelector('h1').textContent)).includes('<b>x</b>&"') && (await XP.locator('h1 b').count()) === 0, 'keepsake: the escaped name does not come out as literal text in a browser');
   await cxX.close();
   // a book that arrives after the copy was made is not in it: "Given to the child" refuses and deletes nothing
@@ -4178,12 +4230,38 @@ async function keepingData(browser) {
   const nmsg = (await N.page.locator('[data-keep-child="c_ben01"] [data-keep-status]').textContent()) || '';
   check(/Chrome on a computer/.test(nmsg) && !(await N.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Given to the child', exact: true }).isEnabled()), `keepsake: without downloads the row says "${nmsg}" (expected to open the page in Chrome on a computer), or "Given" is on`);
   failures.push(...N.errs); await N.page.close();
-  const FL = await teacherPage(browser, { clock: '2026-07-02T10:00:00', downloadFail: true }, keepStore(), { books: KEEP_BOOKS });
-  await FL.page.locator('[data-keep-child="c_ben01"] [data-keep-book]').first().waitFor({ timeout: 8000 });
-  await FL.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Make copy', exact: true }).click();
-  await FL.page.waitForFunction(() => /could not be made/.test(document.querySelector('[data-keep-child="c_ben01"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a failed save was not reported'));
-  check(await FL.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Given to the child', exact: true }).isDisabled(), 'keepsake: after a failed save "Given to the child" is on');
-  failures.push(...FL.errs); await FL.page.close();
+  // the real contract: a rejected save says why, deletes nothing and leaves "Given to the child" off
+  const SAVE_FAIL = [['declined', /wasn’t saved.*Press Make copy again/], ['too_large', /too big to save in one go.*untick some books and make two copies/], ['rate_limited', /Another save is open; finish it, then try again/], ['unavailable', /Chrome on a computer/], ['not_granted', /Chrome on a computer/], ['bad_request', /could not be saved/], ['some_new_code', /Chrome on a computer/], [true, /Chrome on a computer/]];
+  for (const [code, want] of SAVE_FAIL) {
+    const FL = await teacherPage(browser, { clock: '2026-07-02T10:00:00', downloadFail: code }, keepStore(), { books: KEEP_BOOKS });
+    const frow = FL.page.locator('[data-keep-child="c_ben01"]'); await frow.locator('[data-keep-book]').first().waitFor({ timeout: 8000 });
+    await frow.getByRole('button', { name: 'Make copy', exact: true }).click();
+    await FL.page.waitForFunction(() => /\S/.test(document.querySelector('[data-keep-child="c_ben01"] [data-keep-status]')?.textContent || '') && !/Making the copy/.test(document.querySelector('[data-keep-child="c_ben01"] [data-keep-status]').textContent), null, { timeout: 6000 }).catch(() => {});
+    const fm = (await frow.locator('[data-keep-status]').textContent()) || '';
+    check(want.test(fm) && !/is saved as/.test(fm), `keepsake: a save rejected with ${code} says "${fm}"`);
+    check(await frow.getByRole('button', { name: 'Given to the child', exact: true }).isDisabled(), `keepsake: after a save rejected with ${code} "Given to the child" is on`);
+    check((await FL.page.evaluate(() => window.__stub.log.deletes.length + window.__stub.log.downloads.length)) === 0 && sh('c_ben01', await stubStore(FL.page)) === 2, `keepsake: a save rejected with ${code} deleted something`);
+    check(!(/null|undefined|NaN/.test(fm)), `keepsake: the message for ${code} shows junk text`);
+    failures.push(...FL.errs); await FL.page.close();
+  }
+  // "delivered" counts as saved, as "saved" does
+  const DV = await teacherPage(browser, { clock: '2026-07-02T10:00:00', downloadStatus: 'delivered' }, keepStore(), { books: KEEP_BOOKS });
+  await DV.page.locator('[data-keep-child="c_ben01"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+  await DV.page.locator('[data-keep-child="c_ben01"]').getByRole('button', { name: 'Make copy', exact: true }).click();
+  await DV.page.waitForFunction(() => /is saved as/.test(document.querySelector('[data-keep-child="c_ben01"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: a save that resolved "delivered" was not taken as saved'));
+  // a book that is no longer on the shelf when Make copy is pressed: nothing to save
+  const lrow0 = DV.page.locator('[data-keep-child="c_leah1"]'); await lrow0.locator('[data-keep-book]').first().waitFor();
+  await DV.page.evaluate(() => { for (const k of Object.keys(window.__stub.store)) if (k.startsWith('shelves/c_leah1/books/')) delete window.__stub.store[k]; });
+  const before = await DV.page.evaluate(() => window.__stub.log.downloads.length);
+  await lrow0.getByRole('button', { name: 'Make copy', exact: true }).click();
+  await DV.page.waitForFunction(() => /not on the shelf any more/.test(document.querySelector('[data-keep-child="c_leah1"] [data-keep-status]')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('keepsake: Make copy with every ticked book gone did not say so'));
+  check((await DV.page.evaluate(() => window.__stub.log.downloads.length)) === before, 'keepsake: a copy with no books in it was saved');
+  failures.push(...DV.errs); await DV.page.close();
+  // from 1 July the section stays until the copies are given: it is there in March too, with a child who has left
+  const MR = await teacherPage(browser, { clock: '2027-03-10T10:00:00' }, { ...keepStore(), 'children/c_leah1': kidRec('Leah', { status: 'left' }) }, { books: KEEP_BOOKS });
+  await MR.page.locator('#keepsakes [data-keep-child="c_leah1"] [data-keep-book]').waitFor({ timeout: 8000 }).catch(() => failures.push('keepsake: in March the section, or a left child\'s books, are not shown'));
+  check((await MR.page.locator('#keepsakes').count()) === 1 && (await MR.page.locator('[data-keep-child="c_leah1"] .label', { hasText: 'has left' }).count()) === 1, 'keepsake: in March the left child is not marked as having left');
+  failures.push(...MR.errs); await MR.page.close();
 
   // 4) set-up: "Remove" offers "Make copy" first, then the child has left; their tablet asks for set-up, their alerts stay
   const sharedR = {}, cxR = await sharedCtx(browser, sharedR);
@@ -4196,13 +4274,25 @@ async function keepingData(browser) {
   check((await rb.getByRole('button', { name: 'Make copy', exact: true }).count()) === 1 && (await R1.page.evaluate(() => window.__stub.store['children/c_leah1'].status)) === 'active', 'remove: "Make copy" is not offered first, or the child was removed already');
   await rb.getByRole('button', { name: 'Make copy', exact: true }).click();
   await R1.page.waitForFunction(() => window.__stub.log.downloads.length === 1, null, { timeout: 6000 }).catch(() => failures.push('remove: Make copy did not save a file'));
-  check((await R1.page.evaluate(() => window.__stub.log.downloads[0]?.name)) === "Leah's books.html", 'remove: the copy has the wrong file name');
+  check((await R1.page.evaluate(() => window.__stub.log.downloads[0]?.filename)) === "Leah's books.html", 'remove: the copy has the wrong file name');
   await shot(R1.page, 'keeping-remove.png');
   await rb.getByRole('button', { name: 'Yes, remove', exact: true }).click();
   await R1.page.waitForFunction(() => window.__stub.store['children/c_leah1'].status === 'left', null, { timeout: 6000 }).catch(() => failures.push('remove: the child was not marked as left'));
   const rst = await stubStore(R1.page);
   check(rst['children/c_leah1'].name === 'Leah' && sh('c_leah1', rst) === 1 && 'flags/c_leah1/items/fleah' in rst, 'remove: removing a child changed more than their status (books and alerts stay)');
-  check((await R1.page.locator('[data-child-row="c_leah1"]').count()) === 0, 'remove: the child is still in the class list');
+  check((await R1.page.locator('#classList [data-child-row="c_leah1"]').count()) === 0, 'remove: the child is still in the class list');
+  // in March (not the keepsake season) the left child's books can still be given or deleted, from "Children who have left"
+  const lrow = R1.page.locator('#leftList [data-child-row="c_leah1"]');
+  check((await lrow.count()) === 1 && (await R1.page.locator('#leftH').count()) === 1, 'left: a child who has left is not under "Children who have left" in Set-up');
+  await lrow.getByRole('button', { name: 'Books', exact: true }).click();
+  await lrow.locator('[data-keep-book]').first().waitFor({ timeout: 6000 }).catch(() => failures.push('left: the left child\'s books are not listed'));
+  check((await lrow.getByRole('button', { name: 'Make copy', exact: true }).count()) === 1 && (await lrow.getByRole('button', { name: 'Given to the child', exact: true }).count()) === 1 && (await lrow.getByRole('button', { name: 'Remove', exact: true }).count()) === 0, 'left: the left child has the wrong actions');
+  await shot(R1.page, 'keeping-left-children.png', true);
+  await lrow.getByRole('button', { name: 'Delete without a copy', exact: true }).click(); await R1.page.locator('#pinBox').waitFor();
+  await R1.page.locator('#pinInput').fill('2468'); await R1.page.keyboard.press('Enter');
+  await lrow.locator('[data-act="keep-delete-yes"]').click({ timeout: 6000 });
+  await R1.page.waitForFunction(() => !Object.keys(window.__stub.store).some((k) => k.startsWith('shelves/c_leah1/books/')), null, { timeout: 8000 }).catch(() => failures.push('left: the left child\'s books were not deleted'));
+  check('flags/c_leah1/items/fleah' in (await stubStore(R1.page)) && 'children/c_leah1' in (await stubStore(R1.page)), 'left: deleting a left child\'s books deleted more than the books');
   failures.push(...R1.errs); await R1.page.close();
   const L = await openPageWith(browser, { context: await sharedCtx(browser, sharedR), opts: { shared: true }, session: { uid: 'c_leah1' }, waitFor: '#panel' });
   await L.page.waitForFunction(() => /Ask your teacher to set up this tablet/.test(document.querySelector('#panel')?.textContent || ''), null, { timeout: 8000 }).catch(() => failures.push('remove: the tablet of a child who left does not ask for set-up'));
@@ -4223,8 +4313,61 @@ async function keepingData(browser) {
     for (const sel of ['#sweepSummary p', '#keepsakes .label', '#keepsakes .fwho']) { const cr = await contrastOf(V.page, sel); check(cr === null || cr >= 4.5, `keeping (${label}): ${sel} has contrast ${cr && cr.toFixed(2)}`); }
     await noJunkText(V.page, `keeping (${label})`);
     await shot(V.page, `keeping-${label}.png`, true);
+    await V.page.locator('#setupOpen').click(); await V.page.locator('[data-child-row="c_arcy1"] [data-act="child-remove"]').click();
+    await V.page.locator('[data-remove-box="c_arcy1"] [data-keep-book]').first().waitFor({ timeout: 8000 });
+    const ms = await V.page.evaluate(() => ({ over: document.documentElement.scrollWidth > innerWidth + 2, small: [...document.querySelectorAll('[data-child-row] button, [data-child-row] input, .removebox button, .removebox label')].filter((n) => n.getBoundingClientRect().width > 0 && n.getBoundingClientRect().height < 43.5).map((n) => (n.textContent || n.type).trim().slice(0, 30)) }));
+    check(!ms.over && ms.small.length === 0, `keeping set-up (${label}): sideways scroll ${ms.over}, or controls under 44 px: ${ms.small.join(', ')}`);
+    await shot(V.page, `keeping-setup-${label}.png`);
     failures.push(...V.errs); await V.page.close();
   }
+}
+
+// t8 fix) a child's tablet never writes a book back that a teacher gave or deleted, and the keeping functions refuse outside a teacher's tablet or open set-up
+async function vanishingBooks(browser) {
+  const store = { 'children/c_vn01': kidRec('Vee'), 'staff/settings': { ...KEEP_SETTINGS } }, key = (id) => `shelves/c_vn01/books/${id}`;
+  const books = [{ uid: 'c_vn01', id: 'book-ga', title: 'Gentle one', createdAt: 10, extra: { fromTeacher: true } }, { uid: 'c_vn01', id: 'book-rzz', title: 'Review one', createdAt: 11 }, { uid: 'c_vn01', id: 'book-gb', title: 'Library one', createdAt: 12, extra: { fromTeacher: true } }, { uid: 'c_vn01', id: 'book-gc', title: 'Kept one', createdAt: 13, extra: { fromTeacher: true } }];
+  const shared = {}, cx = await sharedCtx(browser, shared);
+  const C = await openPageWith(browser, { context: cx, opts: { shared: true }, seed: { store, books }, session: { uid: 'c_vn01' } });
+  check((await C.page.evaluate(() => typeof window.__keep)) === 'undefined', 'hooks: window.__keep is there under #fast (it is for #test only)');
+  await openLib(C.page);
+  // the book is open in the reader (a gentle version, and a book with a review-style id)
+  for (const id of ['book-ga', 'book-rzz']) {
+    await C.page.locator(`[data-book-id="${id}"] [data-act="open"]`).click(); await C.page.waitForSelector('#page');
+    await C.page.waitForTimeout(2400); // what opening the book writes has landed
+    check(key(id) in shared, `vanish (${id}): the test did not start with the book on the shelf`);
+    delete shared[key(id)]; // a teacher has given the child's books and deleted them
+    await C.page.locator('#nextBtn').click();
+    await C.page.locator('#libBody').waitFor({ timeout: 8000 }).catch(() => failures.push(`vanish (${id}): the child was not taken back to the library`));
+    await C.page.waitForTimeout(3200); // a write would have gone by now
+    check(!(key(id) in shared), `vanish (${id}): the child's page turn wrote the deleted book back`);
+    check((await C.page.locator(`[data-book-id="${id}"]`).count()) === 0 && /isn’t on your shelf any more/.test((await C.page.locator('#libStatus').textContent()) || ''), `vanish (${id}): the book is still in the library or the child is not told`);
+  }
+  // not open: a reading position is waiting to be written when the book goes
+  await C.page.locator('[data-book-id="book-gb"] [data-act="open"]').click(); await C.page.waitForSelector('#page');
+  await C.page.waitForTimeout(2400);
+  await C.page.locator('#nextBtn').click(); await C.page.waitForTimeout(300); await C.page.locator('#nextBtn').click(); await C.page.waitForTimeout(300); // the second turn waits its two seconds
+  delete shared[key('book-gb')];
+  await C.page.locator('#toShelf').click(); await C.page.locator('#libBody').waitFor();
+  await C.page.waitForTimeout(3800);
+  check(!(key('book-gb') in shared), 'vanish (library): a waiting reading position wrote the deleted book back');
+  check((await C.page.locator('[data-book-id="book-gb"]').count()) === 0, 'vanish (library): the deleted book is still in the library');
+  check(key('book-gc') in shared && (await C.page.locator('[data-book-id="book-gc"]').count()) === 1, 'vanish: a book that was not deleted went from the library or the shelf');
+  // a read that fails: nothing is written, and the change is kept for the next turn
+  await C.page.locator('[data-book-id="book-gc"] [data-act="open"]').click(); await C.page.waitForSelector('#page'); await C.page.waitForTimeout(2400);
+  const p0 = shared[key('book-gc')].lastPage;
+  await C.page.evaluate((k) => window.__stub.failGets.push(k), key('book-gc'));
+  await C.page.locator('#nextBtn').click(); await C.page.waitForTimeout(3000);
+  check(shared[key('book-gc')].lastPage === p0, 'vanish (read fails): the page was written although the shelf could not be read');
+  await C.page.evaluate(() => { window.__stub.failGets.length = 0; });
+  await C.page.locator('#nextBtn').click(); await C.page.waitForTimeout(3000);
+  check(shared[key('book-gc')].lastPage > p0, 'vanish (read fails): the page was not written once the shelf could be read again');
+  failures.push(...C.errs); await C.page.close(); await cx.close();
+  // the keeping functions refuse on a child's tablet that has not been opened with the PIN
+  const G = await openPageWith(browser, { opts: {}, seed: { store: { 'children/c_gd01': kidRec('Gus'), 'staff/settings': { ...KEEP_SETTINGS } }, books: [{ uid: 'c_gd01', id: 'book-g1', createdAt: 5 }] }, session: { uid: 'c_gd01' }, hash: '#test' });
+  const r = await G.page.evaluate(async () => ({ del: await window.__keep.keepDeleteBooks('c_gd01'), given: await window.__keep.markGiven('c_gd01'), sw: await window.__keep.sweep() }));
+  check(!r.del.ok && !r.given.ok && !!r.sw.failed, `guard: the keeping functions ran on a child's tablet: ${JSON.stringify(r)}`);
+  check('shelves/c_gd01/books/book-g1' in (await stubStore(G.page)) && (await G.page.evaluate(() => window.__stub.log.deletes.length)) === 0, 'guard: something was deleted from a child\'s tablet');
+  failures.push(...G.errs); await G.page.close();
 }
 
 // t8) the library's own "Delete" on a child's tablet removes that book from the child's shelf (it stays for now; the user is asked whether it should)
@@ -4245,10 +4388,10 @@ async function libraryDelete(browser) {
   failures.push(...errs); await page.close();
 }
 
-const ALL_PARTS = [keepingData, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [keepingData, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { keepingData: 100, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { keepingData: 130, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
