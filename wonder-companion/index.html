@@ -2927,7 +2927,7 @@ const DEFAULT_SETTINGS = {
   topics: Object.fromEntries(TOPIC_IDS.map((t) => [t, true])),
   childline: { mode: "older", approvedBy: null, approvedAt: null },
   yearEnd: "08-31" /* only the month and day an earlier build saved: used to give the first school year its dates */, schoolYear: null, area: "",
-  lastSweep: null /* the year number of the end date last swept */, lastSweepEnd: null /* and that end date, YYYY-MM-DD */, topicsOkAt: null, yearEndOkAt: null /* when a teacher pressed "Looks good" on the topics and on the school year */
+  lastSweep: null /* the year number of the end date last swept */, lastSweepEnd: null /* and that end date, YYYY-MM-DD */, pendingSweepEnd: null /* an earlier end date still to be swept after Set-up moved the end later */, topicsOkAt: null, yearEndOkAt: null /* when a teacher pressed "Looks good" on the topics and on the school year */
 };
 function readSettings(v) { /* what is stored is trusted for nothing: every field falls back to its default */
   const d = DEFAULT_SETTINGS, o = v && typeof v === "object" && !Array.isArray(v) ? v : {}, t = o.topics && typeof o.topics === "object" && !Array.isArray(o.topics) ? o.topics : {}, c = o.childline && typeof o.childline === "object" && !Array.isArray(o.childline) ? o.childline : {};
@@ -2937,7 +2937,7 @@ function readSettings(v) { /* what is stored is trusted for nothing: every field
     topics: Object.fromEntries(TOPIC_IDS.map((k) => [k, own(t, k) && typeof t[k] === "boolean" ? t[k] : d.topics[k]])),
     childline: { mode: ["older", "all", "none"].includes(c.mode) ? c.mode : d.childline.mode, approvedBy: strOf(c.approvedBy, "", 120) || null, approvedAt: num(c.approvedAt) },
     yearEnd: typeof o.yearEnd === "string" && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(o.yearEnd) ? o.yearEnd : d.yearEnd, schoolYear: schoolYearOk(o.schoolYear), area: areaOk(o.area) || "",
-    lastSweep: num(o.lastSweep), lastSweepEnd: isoOk(o.lastSweepEnd), topicsOkAt: num(o.topicsOkAt), yearEndOkAt: num(o.yearEndOkAt)
+    lastSweep: num(o.lastSweep), lastSweepEnd: isoOk(o.lastSweepEnd), pendingSweepEnd: isoOk(o.pendingSweepEnd), topicsOkAt: num(o.topicsOkAt), yearEndOkAt: num(o.yearEndOkAt)
   };
 }
 function readChild(cid, v) {
@@ -5168,23 +5168,28 @@ async function doRelease(book, rel) {
 /* Sensitive data that a teacher has dealt with is deleted at the end of the school year. A child's books are deleted only after a keepsake copy has been given, or, behind the teacher PIN, when a family asks for them to be deleted. The sweep never touches anything a teacher has not dealt with, and never touches a book. */
 const yearEndDate = (y, ye) => { const [m, d] = String(ye).split("-").map(Number); return new Date(y, m - 1, Math.min(d, new Date(y, m, 0).getDate())); }; /* 29 February in a year without one is 28 February */
 const asDate = (x) => { const d = x instanceof Date ? x : new Date(x); return isFinite(d.getTime()) ? d : new Date(); };
-/* The school year in force: the dates a teacher saved. With none (settings an earlier build saved: a month and day only), the school year that holds the day the school began using this page (the earliest child's record, or today if there is none) and ends on that month and day, starting the day after the one before. Its end date is the last school day. */
+const sweptYear = (S) => { const y = S.lastSweep == null ? null : (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep)); return y != null && y >= 2000 && y <= 2100 ? y : null; }; /* the year number of the end date last swept (settings an earlier build saved) */
+/* Has this school year (ending on `end`) been swept? Decided by date: the last swept end date is on or after it. Only when no swept end date is stored does the year number decide. */
+const isSwept = (S, end) => (S.lastSweepEnd != null ? S.lastSweepEnd >= isoOf(end) : sweptYear(S) != null && sweptYear(S) >= end.getFullYear());
+function yearContaining(t, ye) { /* the school year that holds day t and ends on the month and day `ye`; it starts the day after the one before */
+  const day = new Date(t.getFullYear(), t.getMonth(), t.getDate()), y = yearEndDate(day.getFullYear(), ye).getTime() < day.getTime() ? day.getFullYear() + 1 : day.getFullYear();
+  return { start: dayAfter(yearEndDate(y - 1, ye)), end: yearEndDate(y, ye) };
+}
+/* The school year in force: the dates a teacher saved. With none (settings an earlier build saved: a month and day only), the year that ends on that month and day in the year after the last sweep, or with no sweep the year that holds the day the school began using this page (the earliest child's record, or today). Its end date is the last school day. */
 function schoolYearOf(settings, now = new Date()) {
   const S = readSettings(settings);
   if (S.schoolYear) return { start: dateOfIso(S.schoolYear.start), end: dateOfIso(S.schoolYear.end) };
-  const t = asDate(schoolSince() ?? now), day = new Date(t.getFullYear(), t.getMonth(), t.getDate());
-  const y = yearEndDate(day.getFullYear(), S.yearEnd).getTime() < day.getTime() ? day.getFullYear() + 1 : day.getFullYear();
-  return { start: dayAfter(yearEndDate(y - 1, S.yearEnd)), end: yearEndDate(y, S.yearEnd) };
+  const swept = sweptYear(S);
+  if (swept != null && S.lastSweepEnd == null) return { start: dayAfter(yearEndDate(swept, S.yearEnd)), end: yearEndDate(swept + 1, S.yearEnd) };
+  return yearContaining(asDate(schoolSince() ?? now), S.yearEnd);
 }
-const sweptYear = (S) => (S.lastSweep == null ? null : (S.lastSweep > 3000 ? new Date(S.lastSweep).getFullYear() : Math.floor(S.lastSweep))); /* the year number of the end date last swept */
-/* Is the sweep due? True from the day after the school year's end date, until the end date's year has been swept (settings.lastSweep is that year number). */
+/* Is the sweep due? True from the day after the school year's end date until that year is swept, and from the day after a pending end date (one Set-up moved later before it was swept). */
 function yearEndDue(now, settings) {
   const S = readSettings(settings), n = now instanceof Date ? now : new Date(now);
   if (!isFinite(n.getTime())) return false;
-  const end = schoolYearOf(S, n).end;
-  if (n.getTime() < dayAfter(end).getTime()) return false;
-  const last = sweptYear(S);
-  return last == null || last < end.getFullYear();
+  const end = schoolYearOf(S, n).end, t = n.getTime();
+  if (t >= dayAfter(end).getTime() && !isSwept(S, end)) return true;
+  return S.pendingSweepEnd != null && (S.lastSweepEnd == null || S.lastSweepEnd < S.pendingSweepEnd) && t >= dayAfter(dateOfIso(S.pendingSweepEnd)).getTime();
 }
 /* Has the school year ended? (The inbox then asks for new dates.) */
 function newYearDue(now, settings) {
@@ -5260,12 +5265,13 @@ async function sweepIfDue() {
       let S = readSettings(raw); const now = new Date();
       if (raw && !S.schoolYear) { /* settings an earlier build saved: pin the dates they mean, the first time */
         const y = schoolYearOf(S, now); S = { ...S, schoolYear: { start: isoOf(y.start), end: isoOf(y.end) } };
-        await saveSettings({}); /* writes the same dates; if it fails, the same dates are worked out again next time */
+        await saveSettings({ schoolYear: S.schoolYear }); /* if it fails, the same dates are worked out again next time */
       }
       if (!yearEndDue(now, S)) return null;
-      const end = schoolYearOf(S, now).end, year = end.getFullYear(), res = await sweep();
+      const cur = schoolYearOf(S, now).end, curDue = now.getTime() >= dayAfter(cur).getTime() && !isSwept(S, cur);
+      const end = curDue ? cur : dateOfIso(S.pendingSweepEnd), year = end.getFullYear(), res = await sweep(); /* a sweep after the current end also covers a pending earlier one */
       res.year = year; res.at = now.getTime(); res.endLabel = end.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-      if (!res.failed && !(await saveSettings({ lastSweep: year, lastSweepEnd: isoOf(end) }))) res.failed = "It finished, but the year could not be marked as done."; /* it will check again next time; there is nothing left to delete by then */
+      if (!res.failed && !(await saveSettings({ lastSweep: year, lastSweepEnd: isoOf(end), pendingSweepEnd: null }))) res.failed = "It finished, but the year could not be marked as done."; /* it will check again next time; there is nothing left to delete by then */
       Teacher.sweep = res; updateTeacherBtn();
       if (state.step === "teacher") renderTeacher();
       Teacher.refresh();
@@ -5485,7 +5491,7 @@ function keepRow(c, { hideIfEmpty = false, onDone = null } = {}) {
   return { node, load };
 }
 const schoolSince = () => { const t = [...School.children.values()].map((c) => c.createdAt).filter((x) => x > 0); return t.length ? Math.min(...t) : null; }; /* when the school began using this page: the earliest child's record */
-/* The inbox offers keepsake copies from 1 July of the end date's year (from 30 days before the end date when that falls before 1 July) until 60 days after the end date. It stays open 60 days after the last swept end date too, so saving next year's dates early does not close it. The same actions are in Set-up all year round, for every child and every child who has left. */
+/* The inbox offers keepsake copies from 1 July of the end date's year (from 30 days before the end date when that falls before 1 July) until 60 days after the end date. It stays open 60 days after a pending or the last swept end date too, so saving next year's dates early does not close it. The same actions are in Set-up all year round, for every child and every child who has left. */
 const KEEP_AFTER_DAYS = 60;
 function keepsakeOpen(now) {
   const S = School.settings, t = now.getTime();
@@ -5493,7 +5499,7 @@ function keepsakeOpen(now) {
     const jul = new Date(e.getFullYear(), 6, 1), from = e.getTime() >= jul.getTime() ? jul : new Date(e.getFullYear(), e.getMonth(), e.getDate() - 30);
     return t >= from.getTime() && t < new Date(e.getFullYear(), e.getMonth(), e.getDate() + KEEP_AFTER_DAYS + 1).getTime();
   };
-  return within(schoolYearOf(S, now).end) || (S.lastSweepEnd != null && within(dateOfIso(S.lastSweepEnd)));
+  return within(schoolYearOf(S, now).end) || [S.lastSweepEnd, S.pendingSweepEnd].some((e) => e != null && within(dateOfIso(e)));
 }
 function keepSection() {
   if (!dbCap) return null;
@@ -5891,7 +5897,7 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
     goText: "Approve", done: !!S.childline.approvedAt,
     save: () => saveSettings({ childline: { mode: mode.value, approvedBy: Store.uid || "a teacher", approvedAt: Date.now() } })
   });
-  const yr = schoolYearOf(S, new Date());
+  const yr = S.schoolYear || S.lastSweep != null ? schoolYearOf(S, new Date()) : yearContaining(new Date(), S.yearEnd); /* nothing saved yet: the school year that holds today */
   const dateIn = (id, label, iso) => el("input", { class: "setup-in", id, type: "text", inputmode: "numeric", maxlength: "10", autocomplete: "off", "aria-label": label, placeholder: "DD/MM/YYYY", value: ukDate(iso) });
   const startIn = dateIn("schoolStart", "The school year starts", isoOf(yr.start)), endIn = dateIn("schoolEnd", "The school year ends", isoOf(yr.end));
   const dateCol = (label, input) => el("div", { class: "datecol" }, el("div", { class: "datehead" }, el("label", { for: input.id, text: label }), el("span", { class: "datehint label", text: "DD/MM/YYYY" })), input);
@@ -5902,11 +5908,11 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
       if (!a || !b) { (a ? endIn : startIn).focus(); return "Check the dates: type each as day/month/year, like 01/09/2026."; }
       if (b <= a) { endIn.focus(); return "The school year has to end after it starts."; }
       if (!schoolYearOk({ start: a, end: b })) { endIn.focus(); return "A school year can be at most 13 months long."; }
-      /* dates for a NEW school year (a start after the saved end) wait until the saved year has been swept, or its handled data would be kept a year too long */
+      /* An end date moved later while the saved year is not yet swept: the saved end is kept (the earliest one) as the date to sweep, so next year's dates never delay the clear-out. */
       let cur; try { const sn = await dbCap.doc("staff/settings").get(); cur = sn.exists ? sn.data() || {} : {}; } catch { return false; }
-      const saved = readSettings(cur).schoolYear;
-      if (saved && a > saved.end && (sweptYear(readSettings(cur)) ?? -1) < +saved.end.slice(0, 4)) { startIn.focus(); return `Next year’s dates can be set after ${ukDate(saved.end)}, once this year’s clear-out has run.`; }
-      const ok = await saveSettings({ schoolYear: { start: a, end: b }, yearEndOkAt: Date.now() });
+      const old = readSettings(cur), patch = { schoolYear: { start: a, end: b }, yearEndOkAt: Date.now() };
+      if (old.schoolYear && b > old.schoolYear.end && !isSwept(old, dateOfIso(old.schoolYear.end))) patch.pendingSweepEnd = old.pendingSweepEnd && old.pendingSweepEnd < old.schoolYear.end ? old.pendingSweepEnd : old.schoolYear.end;
+      const ok = await saveSettings(patch);
       if (ok) { startIn.value = ukDate(a); endIn.value = ukDate(b); }
       return ok;
     }
