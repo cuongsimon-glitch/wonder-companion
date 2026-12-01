@@ -4,10 +4,13 @@ Each entry gives the date, the decision and the reason.
 
 - 2026-11-27: The AI never states the answer. Each chapter hides one true clue, and the child
   explains the answer at the end. Reason: the vision is about curiosity, not answers.
+  *Replaced 2026-11-27 (same day): the book now answers the question, see below.*
 - 2026-11-27: The whole story is written in one AI call, then played in the page. Reason: a call
   takes up to a minute, too long for a young child to wait at every choice.
 - 2026-11-27: The teacher check comes before the adventure and lists the facts behind each clue.
   Reason: the vision says the teacher checks facts, materials and the aim first.
+  *Replaced 2026-11-29: the check now happens on the teacher's own tablet, on the book's lessons,
+  answer and recap, with an AI fact check beside it (see the 2026-11-30 entry below).*
 - 2026-11-27: "Watermark" was read as watercolour, drawn as SVG with displacement filters and a
   paper texture. Reason: this keeps the page self-contained, with no image files.
 - 2026-11-27: A sample story ships inside the page. Reason: the page must work, and be testable,
@@ -29,6 +32,7 @@ Each entry gives the date, the decision and the reason.
 - 2026-11-27: **Change of direction: animated storybook, not interactive adventure.** The child
   reads a 12-page picture book; Pip makes the choices inside the story. Reason: user request.
   The earlier research is kept and reused (docs/storybook.md section 6).
+  *Changed in part 2026-11-29: the child's own avatar is now the hero and Pip is the sidekick.*
 - 2026-11-27: **The book now answers the question**, through three lessons and a plain answer
   page. This supersedes "the AI never states the answer". Reason: user request.
 - 2026-11-27: **One ending, triumph**, after a try-fail-try-fail-succeed arc (page 7 low, page 9
@@ -42,6 +46,8 @@ Each entry gives the date, the decision and the reason.
   (`data/users/<id>`) when signed in at Contributor level or above, otherwise to the tablet's
   localStorage with a visible note. Reason: "the child is free to revisit the book on their own
   tablet". Open question: how children will sign in on school tablets.
+  *Replaced 2026-11-29: children have no accounts. Books live in teacher-only storage under
+  `shelves/<child id>/books`; the tablet's browser keeps no books.*
 - 2026-11-28: **Sensitive questions are screened in two tiers** (user decision). Risk of harm:
   no book, a kind message to the child, an urgent alert to staff. Sensitive topic: the book is
   held until a teacher has talked with the child and chooses to release a gentle version or not.
@@ -50,12 +56,19 @@ Each entry gives the date, the decision and the reason.
 - 2026-11-28: **Alerts go to a teacher inbox inside the page** (user decision). Editors and the
   owner are teachers; children are Contributors. Children write only their own flags
   (`flags/<uid>`), teachers read and handle all of them.
+  *Replaced 2026-11-29: the inbox stays, but children have no accounts; every tablet uses a
+  teacher's account, the inbox shows only on the teacher's tablet, and flags are keyed by child id
+  (`flags/<child id>`).*
 - 2026-11-28: **Personal details are scrubbed** from anything a child types or says before it is
   sent to the AI, shown or saved. The child's name is never asked for or stored.
+  *Replaced in part 2026-11-29: first names are now stored, in teacher-only storage, and are never
+  sent to the AI. Scrubbing of personal details is unchanged.*
 - 2026-11-28: **A signed-in teacher approves every AI-written book from the teacher inbox**
   before a child can read it (user decision). Children's new books wait on their shelf as
   "Waiting for your teacher to check". Reason: on a shared tablet a child could approve their
   own book and skip the fact check. Safety alerts always sort above books to check.
+  *Changed 2026-11-29: approval happens only on the teacher's tablet, and a waiting book shows in
+  the child's library as "With your teacher". The teacher approval itself is unchanged.*
 - 2026-11-28: **No book unless both safety checks pass**: the local check says safe and the AI
   classifier returned safe. If the AI check fails, the child is asked to try again (fail
   closed). A locally flagged question sends its alert straight away, without waiting for the AI.
@@ -85,7 +98,9 @@ Each entry gives the date, the decision and the reason.
   Anthropic allows organisations to build products for children on its API with safeguards. Tablets
   use a teacher's sign-in and each child taps their own picture; children never sign in. The
   school confirms with Anthropic before children use it. Design: `docs/tablets-and-setup.md`
-  (awaiting the user's approval).
+  (approved by the user 2026-11-29 after two mockup rounds).
+  *Changed 2026-11-29: "each child taps their own picture" was dropped; each tablet is set once to
+  one child and opens on their Home.*
 - 2026-11-29: **Sensitive topics are chosen by the school; harm and disclosure checks are locked
   on** (user decision). An unticked topic still gets a book that a teacher checks first, so every
   question still reaches a teacher.
@@ -97,24 +112,93 @@ Each entry gives the date, the decision and the reason.
 - 2026-11-29: **Page positions are saved at most every 2 seconds, even when a change arrives
   during a save.** Reason: a change made while a save was running was written about 80 ms later.
   The race predated the fonts; the heavier page made the smoke test hit it.
-- 2026-12-01: **The AI never sees a first name from the school's records.** `aiClassify` and the
-  book prompt turn every child's first name (and this tablet's child) into `[HERO]` with
-  `maskNames`; the local check still reads the words as typed, the teacher's alert, book and
-  question to read hold the scrubbed words, and the AI can only raise a tier. A child whose name is
-  also a common word ("Rose") gets a book question with `[HERO]` in that place.
+- 2026-12-01: **The AI never sees a first name from the school's records.** Before text goes to the
+  safety check, the book prompt or the fact check, only the hero is `[HERO]` (this tablet's child; in
+  the teacher's fact check and assistant, the child the book is for). Every other child's first name
+  becomes "my friend", and on the teacher's own tablet every name is "my friend". Matching ignores
+  capitals, accents and the style of apostrophe. The local check still reads the words as typed, the
+  teacher's alert, book and question to read hold the scrubbed words, and the AI can only raise a tier.
+  Reason: "Why is Ben sad?" on Zoë's tablet must not read as a question about Zoë. A child whose name
+  is also a common word ("Rose") gets "my friend" or `[HERO]` in that place: privacy wins over meaning.
 - 2026-12-01: **Cancel during the AI check files the words.** On a child's tablet the words go to a
   teacher as a question to read (or "Topic name to read") with reason "cancelled"; the teacher's own
   try-out files nothing.
-- 2026-12-01: **A child cannot delete a book.** Books go only after a keepsake copy, or by "Delete
-  without a copy" behind the PIN. Both also remove approved books the child's tablet never took, and
-  empty the book of a released gentle version that was never delivered (the alert itself stays).
+- 2026-12-01: **A child cannot delete a book** (the per-book Delete is gone from the child's
+  library; the teacher's own try-out keeps it). Books go only after a keepsake copy ("Given to the
+  child") or by "Delete without a copy" behind the PIN. "Given to the child" refuses while an approved
+  (or released gentle) book has not reached the child's shelf, because the copy is made from the
+  shelf and cannot hold it; the teacher opens the child's tablet once and makes the copy again.
+  "Delete without a copy" deletes everything: every shelf book, and the approved review documents the
+  child's tablet never took (the whole `reviews/<id>/items/<id>` document, so the mark that a teacher
+  read it goes too), and it clears a released gentle version that was never delivered. The alert, its
+  note, pending books and questions to read are never touched. The user was asked about this on
+  2026-12-01 and had not yet answered; it follows their rule "books are deleted only after a copy is
+  given". Cost if wrong: put the button back.
 - 2026-12-01: **"Make my book" and "Start a topic" stop waiting after 10 seconds (4 under `#fast`)
   for the capabilities and the school's records**, and then tell the child to find a grown-up.
-- 2026-12-01: **For the AI, only the hero is `[HERO]`; every other child's first name is "my friend".**
-  The hero is this tablet's child, or, in the teacher's fact check and assistant, the child the book
-  is for. On the teacher's own tablet every name is "my friend". Reason: "Why is Ben sad?" on Zoë's
-  tablet must not read as a question about Zoë.
-- 2026-12-01: **"Given to the child" refuses while an approved or released book has not reached the
-  child's shelf** (the copy is made from the shelf and cannot hold it), and the teacher is told to open
-  the child's tablet once and make the copy again. "Delete without a copy" still deletes everything.
-
+- 2026-11-29: **One tablet per child, every tablet signed in with a teacher's account** (user:
+  approach A in `docs/tablets-and-setup.md`). Reason: least admin; children never use an adult
+  account. All storage is one admin-only rule. Cost: the page cannot tell a child's tablet from the
+  teacher's by account, so the teacher PIN is a gate in the page, not a lock (see known-issues).
+- 2026-11-29: **The teacher PIN (4-6 digits) guards set-up and changing a tablet.** Only a salted
+  hash is stored; 5 wrong tries lock the box for 5 minutes. There is no separate PIN for the safety
+  lead. On a child's tablet the way in is pressing and holding the child's name for 3 seconds. Reason:
+  it keeps the child's Home clean and still follows the design.
+- 2026-11-29: **The very first PIN may be set without one only on a truly empty school.** Allowed
+  only if the settings read fine and hold no PIN, there are no children, and the browser can hash.
+  Anything unreadable or odd keeps the screens locked. Reason: no teacher screen without a PIN (an
+  anti-goal in the design). Cost: a fresh school may set the PIN on the first tablet before adding a
+  second.
+- 2026-11-29: **The set-up screen shows three ticks for a new tablet: saving works, read-aloud and
+  voice typing**, each with a one-line fix for a cross. Reason: the design asks for all three.
+- 2026-11-29: **The child's avatar is the hero and Pip is the sidekick; stored books say `[HERO]`.**
+  The page puts the first name in when it shows the book, so the AI never gets the name or the
+  avatar's looks. The maker follows the approved mockup (skin, hair, hair colour, glasses, coat,
+  what I carry; no face shape). Books always show the child's current avatar. Old v7 books without
+  `[HERO]` are dropped (no school used v7).
+- 2026-11-29: **Home is minimal**: the name, the avatar, the question box ("What are you curious
+  about today?"), "Make my book", "My library" (with a count of new books) and a small "Tell a
+  grown-up". No age picker, no suggested questions. Peeking characters take turns from different
+  edges. Real animals only do what real animals do (a squirrel's tail flick stays: real squirrels
+  do it); everyday objects with eyes may show wonder. Under reduced motion Pip stays still.
+- 2026-11-29: **Subjects come from a fixed list; the AI picks one and the page falls back to "Other
+  wonders".** The library has "My topics" first, then a shelf per subject. A child's own topic makes
+  the next book build on the earlier books' titles and lessons, and nothing about the child.
+- 2026-11-29: **With no sensitive topic ticked, the topic holds go but the harm checks stay.** The
+  "person word plus worry word" net and the urgent phrases always run, so "Why do people die?" still
+  stops (it has a person word and a worry word); the "unticked is safe" case is a question with no
+  such words, such as a hamster dying. The AI prompt lists only ticked topics. Unreadable settings
+  count every topic as ticked.
+- 2026-11-30: **Topic names are screened like questions, and every one that passes goes to a
+  teacher as a "Topic name to read".** The local word check lets some worrying phrases through
+  (known-issues), and a topic name might otherwise reach a teacher only with its first book. Cost:
+  one tap per topic for the teacher.
+- 2026-11-30: **Shelves keep the same size with a fixed height; books inside scroll sideways.**
+  The user wanted equal shelves. Cost: books past the edge need a swipe.
+- 2026-11-30: **The teacher sees each book with an AI fact check, and only the teacher approves.**
+  Each fact is "Looks right", "Check this" or "Looks wrong", with a reason, a page link and a fix.
+  A fact the AI cannot judge is "Check this", never "Looks right". Approve and "Not this one" both
+  have Undo for a short time, and Undo really takes the book back (even from a child's shelf).
+  "Recorded in our safeguarding system" is kept in the teacher-only notes.
+- 2026-11-30: **Saves are never lost while another save is running.** A change that arrives during a
+  save is written after it finishes. Reason: the "resuming" test failed now and then under load from
+  an older race.
+- 2026-11-30: **The smoke test runs its parts in 3 worker processes by default.** A full run fell
+  from about 10 minutes to about 4-6. A failure or crash in any worker fails the run (checked by
+  forcing a failure and killing a worker). `SMOKE_JOBS=1` restores one-by-one.
+- 2026-12-01: **Year-end sweep rules.** It runs on the teacher's tablet after the end-of-year date.
+  It deletes only handled items (and their notes), and an alert only once it is marked "Recorded in
+  our safeguarding system". It keeps anything no teacher has handled, and approved books the child's
+  tablet has not taken. If no sweep has ever run, the first date counts from the earliest child
+  record, so a school that starts in October is not swept in December. It never deletes shelf books.
+- 2026-12-01: **Keepsake copies.** One `.html` file per child, no script, no typed question, no
+  held question, note or alert; a gentle version released after a held question starts unticked. The
+  inbox offers them from 1 July until the end-of-year date plus 60 days (they stay available in
+  Set-up all year, including for a child who has left). Reason: the user's minimal-admin rule and
+  the design's "from 1 July"; with no end date the inbox would be cluttered for ever. The page asks
+  for the `downloads` capability at start-up; the teacher is asked for consent at the first save. The
+  save call is `save({filename, data})` (checked against `downloads.d.ts`).
+- 2026-12-01: **The child's reflection is optional and not screened.** It is scrubbed of personal
+  details, not stored, not sent to the AI and never reaches a teacher; it only goes into the family
+  note the child copies. By design (the question was already read by a teacher); documented in
+  `docs/safety.md`.

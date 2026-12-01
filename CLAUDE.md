@@ -3,31 +3,51 @@
 A prototype of the AI learning companion for Wonder School, an early-years and primary school
 with a daily Wonder block where children follow their own questions.
 
-A child asks any question. The AI writes an animated picture book that answers it: a cover and
-12 pages starring Pip (a leaf-sprout head, a saffron raincoat and a lantern), with three lessons,
-a try-fail-try-fail-succeed arc that ends in triumph, a realistic answer page and a recap. Pip
-makes the choices inside the story; the child reads. Every page has a pen-and-wash watercolour
-illustration built from what its text says, with gentle animation. The child reads alone or with
-captions ("I'll read", "Read with me", "Read to me") and can tap a word to hear it. Every question is
-scrubbed of personal details and screened in two tiers (risk of harm, sensitive topic) by a
-local word check and an AI check; flagged questions go to a teacher inbox (Editors and the
-owner are teachers; children are Contributors), and a teacher approves every AI-written book
-before the child can read it, so every question a child asks is read by a teacher. A teacher
-checks the facts first. Books go on a bookshelf the child can come back to, and each reading
-ends with the child's reflection and a note for the family. The design basis is
-`docs/storybook.md`, which builds on `docs/storytelling.md`.
+**How it is used.** It is teacher-led. Every tablet, one per child plus the teacher's own, is signed
+in with the teacher's claude.ai account, so children have no accounts. Each child's tablet is set
+once to that child and opens on "Hello" and the child's first name. A teacher sets the school up once a year
+(class, safety lead, sensitive topics, Childline, end-of-year date) and chooses a teacher PIN; the
+PIN keeps set-up and tablet changes away from children (press and hold the child's name for 3
+seconds, then the PIN). The design basis is `docs/tablets-and-setup.md`.
+
+**What a child does.** A child asks any question. The AI writes an animated picture book that
+answers it: a cover and 12 pages with three lessons, a try-fail-try-fail-succeed arc that ends in
+triumph, a realistic answer page and a recap. The child's own avatar (made in the avatar maker) is
+the hero. The stored text says `[HERO]`, the page puts the child's name in when it shows the book,
+and the AI never receives the name. Pip (a leaf-sprout head, a saffron raincoat and a lantern) is
+the hero's sidekick, and Pip, a robot, real animals and friendly objects peek in and out around the
+question box. Every page has a pen-and-wash watercolour illustration built from what its text says,
+with gentle animation. The child reads alone or with captions ("I'll read", "Read with me", "Read to
+me") and can tap a word to hear it. Each reading ends with an optional reflection and a note for the
+family. Books live in a separate library with shelves by subject (made automatically) and the child's
+own topics, where each new book builds on the earlier ones.
+
+**Safety and the teacher.** Every question (and every topic name) is scrubbed of personal details and
+screened in two tiers (risk of harm, sensitive topic) by a local word check and an AI check. The
+school chooses which sensitive topics are held for a teacher chat; the harm and disclosure checks
+can never be switched off. Every question a child asks reaches a teacher. On the teacher's own
+tablet the inbox shows safety alerts first, then books to check and questions to read. An AI
+assistant checks each book's facts, and only the teacher presses Approve (with Undo). At the end of
+the school year a sweep deletes handled items, and each child's books are deleted only after a
+keepsake copy (one `.html` file per child) has been given. Safety rules are in `docs/safety.md`.
 
 It is one self-contained HTML page published as a claude.ai Artifact
-(https://claude.ai/artifact/TkopEveNKNjwu94PrGGsr8). Live story writing uses the `sample`
-capability, read-aloud uses `tts`, voice input uses `dictation`, and the bookshelf uses `db` and
-`user` (falling back to the tablet's localStorage). These work only when the page is opened in
-Claude. The built-in sample book about the fox camera works anywhere.
+(https://claude.ai/artifact/TkopEveNKNjwu94PrGGsr8). It uses six capabilities: `sample` (live story
+writing and the fact check), `tts` (read-aloud), `dictation` (voice input), `user` (the profile),
+`db` (all storage, with one admin-only rule) and `downloads` (keepsake copies). These work only when
+the page is opened in Claude. The built-in sample book about the fox camera works anywhere. The
+design basis for the books is `docs/storybook.md`, which builds on `docs/storytelling.md`.
 
 ## Folder map
 - `wonder-companion/index.html`: the whole app. It holds the styles, the painted SVG scenes, the
-  book prompt, the flow (Ask and bookshelf → Teacher check → Read → Reflect → Family note) and
-  the sample book `DEMO`.
+  book prompt, the flow (set-up, Home, library, Read, Reflect, Family note, and the teacher's inbox
+  and check) and the sample book `DEMO`.
 - `tests/smoke.js`: the end-to-end check (see below).
+- `tests/tools/fonts-check.js`: checks the page's built-in fonts and that it makes no outside requests.
+- `tests/tools/dc-check.js`: checks a design-canvas mockup folder (used for the mockups, not the page).
+- `docs/tablets-and-setup.md`: the approved design for teacher-led tablets, set-up, avatars and
+  keepsake copies.
+- `docs/superpowers/plans/2026-11-29-teacher-led-tablets.md`: the build plan for that design (Tasks 1-8).
 - `docs/progress.md`: what's done and what's next.
 - `docs/decisions.md`: decisions and the reasons for them.
 - `docs/known-issues.md`: gotchas and open problems.
@@ -36,17 +56,26 @@ Claude. The built-in sample book about the fox camera works anywhere.
 - `.claude/skills/reflect/`: the end-of-session review.
 
 ## How to check the app
-Run `node tests/smoke.js` from the repo root. It must print `PASS` and exit 0 (about 4–5 minutes; use a 10-minute timeout; `SMOKE_ONLY=name,name` runs parts). It
-loads the page with `#fast`, opens the sample from the shelf, approves it, and pages through
-every page by button, keyboard and swipe, checking page kinds, moods, props and labels. It also
-checks read-along captions, resuming a book, counting a full read, the family note, a phone
-width, dark-mode contrast, reduced motion, stand-in `db`/`user`/`tts`/`sample` capabilities
-(including refusals and a late answer), and that no screen shows "null", "undefined" or "NaN".
-Any page error fails it. Screenshots go to `$SMOKE_OUT` or `/tmp/wonder-smoke` (pass a fresh
-folder; old files stay); look at them, since PASS doesn't judge whether a picture matches its
-text. A "Done when:" check names
-this command or the exact clicks and what must appear. Live AI, read-aloud and dictation can't be
-tested outside Claude. Say so rather than claim they work.
+Run `node tests/smoke.js` from the repo root. It must print `PASS` and exit 0. A full run takes
+about 4-6 minutes because it shares its parts between 3 worker processes by default; use a
+15-minute timeout. `SMOKE_JOBS=1` runs the parts one after another, `SMOKE_TIMES=1` prints how long
+each part took, and `SMOKE_ONLY=name,name` runs chosen parts. A failure in any worker fails the
+whole run. It loads the page with `#fast` and covers: set-up with the PIN; each kind of tablet (a
+child's, the teacher's, one not yet set up); the avatar maker and the avatar as hero in every page
+of the sample book; the library, subject shelves and topics; screening on long lists of questions
+(including with topics unticked) and topic names; the teacher's inbox, fact check, Approve and
+Undo; the year-end sweep and keepsake copies; paging by button, keyboard and swipe; read-along
+captions; resuming a book; a phone width, dark-mode contrast and reduced motion; stand-in
+`db`/`user`/`tts`/`sample`/`downloads` capabilities (including refusals and a late answer); that the
+child's name never reaches the AI; and that no screen shows "null", "undefined" or "NaN". Any page
+error fails it. Screenshots go to `$SMOKE_OUT` or `/tmp/wonder-smoke` (pass a fresh folder; old
+files stay); look at them, since PASS doesn't judge whether a picture matches its text.
+
+Also run `node tests/tools/fonts-check.js wonder-companion/index.html`; it must print `FONTS PASS`.
+
+A "Done when:" check names these commands or the exact clicks and what must appear. Live AI,
+read-aloud, dictation, real downloads and real sign-in can't be tested outside Claude. Say so rather
+than claim they work.
 
 ## Rules
 

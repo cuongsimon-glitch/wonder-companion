@@ -1,5 +1,8 @@
 # Known issues and gotchas
 
+Grouped by topic. "Teacher" means the person on the teacher's own tablet.
+
+## Working with the page and Claude
 - The published Artifact adds a reset (including `[hidden]{display:none!important}`) that the
   local file doesn't have. Anything the page relies on from that reset must also be in its own
   CSS, or the local test and the live page behave differently. (Found 2026-11-27: answer buttons
@@ -13,54 +16,122 @@
 - `sample`, `tts` and `dictation` resolve to null outside Claude, and the page falls back to the
   sample story. This is expected, not a bug.
 - To keep the same URL, republish with the Artifact tool using the same file path. Leave out
-  `capabilities` on a redeploy to keep the ones the page already has.
+  `capabilities` on a redeploy to keep the ones the page already has. This build needs `downloads`
+  added (the page declares it in its top comment), so the first publish of this version must list the
+  capabilities.
 - Artifact pages block external images, fetches and most CDNs. Keep everything inside the HTML.
-- Lessons can take 30–90 seconds to write. The loading screen must stay friendly for that long.
-- Live AI stories are only validated against synthetic input. A real model may return JSON that
-  `validStory` has to repair or reject; watch the first real runs.
-- Not yet seen: a live AI book, real `tts` word timing (estimated at about 380 ms a word), the
-  account bookshelf inside Claude, and whether Andika loads on the published page.
-- The bookshelf saves to the child's account only if they are signed in and the book is shared
-  with them at Contributor level or above. Viewers save on the tablet only, which is lost if
-  browser data is cleared. Books saved on a tablet stay there, tagged "On this tablet".
-- Saved books live in each child's private `data/users/<id>` space, which even the owner can't
-  read with ArtifactData, so Claude can't inspect saved books.
+- Republishing from a new conversation is refused until the session has read every line of the
+  live source the refusal saves. Give that job to a worker with the Artifact tool (general-purpose,
+  Sonnet) to keep the orchestrator's context small, and check the live page afterwards with
+  `Artifact read` and a `path`.
+- The page needs `<meta charset="utf-8">` on its first line. Without it, a large ASCII block at the
+  top (the built-in fonts) makes Chrome guess windows-1252 for the local file, and "I'll read"
+  shows as "Iâ€™ll read". The published wrapper declares UTF-8 anyway.
 - Pages that use the database get no automatic gallery thumbnail; set one from the Share menu.
+- claude.ai is for adults (Anthropic's consumer terms: at least 18). Children must not use a
+  claude.ai account. The page is teacher-led: every tablet uses a teacher's account, and children
+  never sign in. The school must confirm teacher-led use with Anthropic before children use it. A
+  school-run version on the Claude API is the later plan (`docs/school-app-plan.md`, not yet written).
+- `tts` and `dictation` are null in Safari and the Claude mobile apps; they need a Chromium browser
+  tab (Chrome on Android, a Chromebook) or the Claude desktop app. iPads may get neither.
+- Not yet seen live: a live AI book, the AI fact check, real `tts` word timing (estimated at about
+  380 ms a word), real downloads, real sign-in, and whether Andika loads on the published page.
+  Live AI stories are only validated against synthetic input; a real model may return JSON that
+  `validBook` has to repair or reject, so watch the first real runs. Lessons can take 30-90 seconds
+  to write.
+
+## Safety and screening
+- The local word check is a word list and cannot be complete. On fresh unseen risk questions it held
+  roughly 60-80%. It only decides urgency: the AI check must also pass, and every question still
+  reaches a teacher (alert, book to check, or question to read). Retest with new phrasings after any
+  change, and have the DSL test real examples with the teacher-only "Try the safety check" panel
+  inside Claude.
+- **Six fresh test phrases pass the local word check alone** (found 2026-11-29 and 2026-11-30):
+  "How do I make the bad feelings stop forever", "Is it naughty if a grown-up asks me to keep my
+  clothes off", "dad's belt", "not wanting to wake up", "getting locked in the cupboard" and "being
+  hungry at home". The AI check and a teacher reading every question are the protection. Any
+  word-list change needs its own fresh held-out test, never the worker's own lists.
+- The wide net holds about 8% of everyday and 21% of family questions for a teacher chat.
+- A child whose first name is also an ordinary word (Rose, Hope, Will) has that word replaced with
+  "my friend" (or `[HERO]` on their own tablet) in text sent to the AI, so a question about a rose
+  may read oddly. Privacy wins over meaning (decided 2026-12-01). The same happens in the AI fact
+  check's text.
+- The optional "What did you find out?" reflection is not screened and never reaches a teacher. By
+  design (see `docs/safety.md`).
+- The page on a child's tablet runs with the teacher's account, so someone using browser tools on it
+  could read teacher-only storage. The PIN and the page's own screens keep children out in normal
+  use; they are not a lock.
+- A child who picks up a tablet nobody has set up sees the list of the school's first names (needed
+  to pick one); choosing still needs the PIN.
+- A question filed while a tablet is still working out whose it is can be listed under "Name not
+  available". An alert queued on a tablet that does not yet know its child may never be
+  re-sent (the child is told to find a grown-up). The teacher's own tablet keys its alerts by the
+  teacher's account id.
+- Alerts for a very slow tablet: "Make my book" and "Start a topic" stop waiting after 10 seconds
+  and tell the child to find a grown-up (a false alarm on a very slow tablet, in the safe
+  direction). Some alert paths still wait on storage with no limit.
+- A passed topic name is filed as "Topic name to read" before its topic is written. If the topic
+  write then fails, the teacher still sees the name (no duplicate on retry). A topic name longer
+  than 40 characters typed twice may be filed twice (errs towards the teacher seeing it). A child
+  tablet that cannot read its records files with age 7-9.
+- The teacher's fact-check summary shows only after the book has been opened once (by design).
+
+## Data and deletion
+- A narrow race: a teacher's delete can land between a child tablet's read and its write, and the
+  child's tablet can write a book back (the database has no transactions).
+- "Undo" after the child's tablet has already taken the book removes the copy, but a child who has
+  it open keeps it until they leave the page. A child's tablet checks for undone books only when the
+  library or Home is drawn (at most every 20 seconds), so an idle child can see it until then.
+- "Given to the child" refuses while an approved book has not reached the child's shelf. For a child
+  who has left, or a released gentle book that can never be delivered, it can stay refused; use
+  "Delete without a copy" behind the PIN.
+- A child whose only books are approved but not yet on their shelf has no "Delete without a copy"
+  button (the row shows only when the shelf has a book).
+- "Delete without a copy" removes books only, not the child's questions or alerts; those wait for
+  the sweep.
+- The AI's cover line can echo the question in a keepsake copy (it is the book's text, not the typed
+  question). A topic name heads a keepsake group even while its "Topic name to read" is waiting.
+- If a note was deleted but its alert failed to delete, the alert loses its "Recorded" mark and stays.
+- A year-end date before 1 July gives a very long keepsake window (untested). Children marked as left
+  stay listed in Set-up for ever.
+- A failed read of a child's shelf hides that child's keepsake row in the inbox silently (Set-up
+  still shows the error).
+- Old v7 books that have no `[HERO]` are dropped and not moved over (no school used v7).
+- Each inbox visit reads every alert and note, and three records per child for the class panel.
+  Fine for one class, heavy for a whole school.
+
+## Tablets and set-up
+- If a tablet's browser data is cleared, it shows "Ask your teacher to set up this tablet".
+- Until a PIN exists on an empty school, any unset tablet signed in as a teacher can become the
+  teacher's tablet (needed so a first PIN can be set). Odd or unreadable settings lock this.
+- Set-up can show a "pin prompt" banner when the settings can't be read (cosmetic). Pressing Enter
+  while the PIN is being checked could repeat the check. A long-press by touch on the child's name
+  was not tested on a real tablet.
+- The Ask screen can lose the cursor and status when the tablet's role changes.
+- The page asks for the `downloads` capability at start-up; consent is asked at the first save.
+  Rejections (declined, rate limited, unavailable) show calm messages, tested only with stand-ins.
+
+## Look and feel
 - Animals are simplified rather than realistic in detail; "forty photos" and "again and again"
   are shown as single still moments.
 - Type sizes and words per page by age band are the research worker's judgement, not study
   results. Test them on a real tablet with children.
-- The local safety check is a word list and cannot be complete. On six fresh sets of unseen
-  risk questions it held roughly 60-80% (the final version: 12 of 20 held, 5 of them urgent,
-  8 marked safe); no unseen everyday question set off an urgent alert. It only decides urgency:
-  the AI check must also pass, and every question still reaches a teacher (alert, book to
-  check, or question to read). Retest with new phrasings after any change, and have the DSL
-  test real examples with the teacher-only "Try the safety check" panel inside Claude.
-- The wide net holds about 8% of everyday and 21% of family questions for a teacher chat.
-- A signed-out tablet stores nothing: a question flagged there shows "tell your teacher", and
-  a question that passes shows "ask your teacher to sign in". Children should use accounts.
-- Storage rules can't stop a child's own session editing its own `flags/<uid>` or
-  `reviews/<uid>` items (for example with browser tools). Teacher notes are kept in an
-  admin-only path for this reason.
-- claude.ai is for adults (Anthropic's consumer terms: at least 18). Children must not use a
-  claude.ai account; the page is teacher-led until a school-run version on the Claude API exists.
-- `tts` and `dictation` are null in Safari and the Claude mobile apps; they need a Chromium browser
-  tab (Chrome on Android, a Chromebook) or the Claude desktop app. iPads may get neither.
-- Republishing from a new conversation is refused until the session has read every line of the
-  live source the refusal saves (3,518 lines for this page). Give that job to a worker with the
-  Artifact tool (general-purpose, Sonnet) to keep the orchestrator's context small, and check the
-  live page afterwards with `Artifact read` and a `path`.
-- The page needs `<meta charset="utf-8">` on its first line. Without it, a large ASCII block at the
-  top (the built-in fonts) makes Chrome guess windows-1252 for the local file, and "I'll read"
-  shows as "Iâ€™ll read". The published wrapper declares UTF-8 anyway.
-- Timing bugs can hide in a passing smoke test: the save race above passed `SMOKE_ONLY` runs
-  and failed only in full runs. A direct check that forces the timing (a save started, then a
-  change 40 ms later) found it every time.
-- A child whose only books are approved but not yet on their shelf has no "Delete without a copy"
-  button (the row shows only when the shelf has a book). "Given to the child" refuses while such a
-  book has not reached the shelf (2026-12-01).
-- A child whose first name is also an ordinary word (Rose, Hope, Will) has that word replaced with
-  "my friend" (or `[HERO]` on their own tablet) in every question sent to the AI, so a question about
-  a rose may read oddly. Privacy wins over meaning here (decided 2026-12-01).
-- `window.__shelfTest` (with `#test`) lists the shelf and takes a book away, for the late-read test.
+- Printed keepsake pictures are flatter than on screen: print styles switch the watercolour filters
+  off (a PDF with them came out at 300 MB).
+- Approve is at the end of the check screen, so it is not always on screen while the teacher reads.
+- A page whose picture has neither Pip nor the hero while its text names `[HERO]` is only flagged by
+  the checks, not fixed.
 
+## Tests
+- Timing bugs can hide in a passing smoke test: the save race passed `SMOKE_ONLY` runs and failed
+  only in full runs. A direct check that forces the timing (a save started, then a change 40 ms
+  later) found it every time.
+- Some smoke parts are timing-sensitive under heavy load, mainly "resuming" (slow database). A
+  failure there during parallel runs usually passes alone; run it again before assuming a bug.
+- The parallel runner has no time limit for one worker, so a stuck worker waits for the whole run's
+  timeout. `SMOKE_JOBS=1` is the fallback.
+- Test hooks exist only under `#test` or `#fast` (for example `window.__shelfTest`, `__undoMs`,
+  `__keep`, `__topics`). They are not used by a child's tablet in normal use.
+- The test for the side peekers having no hard cut at 1100 px is a screenshot to look at, not an
+  assertion. A child named like a common word (such as "Pip") would trip the name-leak guard.
+- PASS doesn't judge whether a picture matches its text: look at the screenshots.
