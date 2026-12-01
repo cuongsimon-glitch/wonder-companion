@@ -105,7 +105,8 @@
   a new write were both refused, and the record was unchanged afterwards; then it was deleted and the
   collection is empty. So only the teacher's account (the page's owner) can read or write the records.
   Also found: one old test book from 2026-11-27 ("why do i have to do chores?", made on version 5) in the
-  owner's own private `data/users/` area. Version 8 does not read that area.
+  owner's own private `data/users/` area. Version 8 does not read that area. Deleted with the user's OK the
+  same day; that area is now empty too.
 - 2026-12-01: The user confirmed that a child has no Delete button (the open question from 2026-11-29).
 - 2026-12-01: **Teacher's tablet demo** (`tests/tools/teacher-demo.js`, engineer; run and screenshots
   checked by the orchestrator). It opens the local page as the teacher's tablet with a made-up class of 8
@@ -119,6 +120,9 @@
 1. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
    voice typing, real downloads of a keepsake copy and a report copy, real teacher sign-in, Show on a real
    tablet with the screen pinned, and the DSL trying "Try the safety check".
+   Then fix what they find, together with the inbox gap (user, 2026-12-01: "after live checks"): a small
+   "New items have arrived – Show them" bar at the top of the open inbox, so the list never jumps while the
+   teacher reads. One build, one full smoke run, one republish.
 2. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
    confirmation from Anthropic that teacher-led use with children on claude.ai is allowed.
 3. Then write `docs/school-app-plan.md`: the school-run version on the Claude API (and, later, the
