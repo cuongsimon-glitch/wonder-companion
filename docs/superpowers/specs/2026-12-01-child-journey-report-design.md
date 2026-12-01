@@ -1,6 +1,6 @@
 # Design: the child's Wonder Journey report for parents' evening
 
-Status: draft 3, 2026-12-01, for the user's approval (after a builder check, two answers from the user, and the school year's dates). Builds on `docs/tablets-and-setup.md`,
+Status: approved by the user on 2026-12-01 (draft 3: after a builder check, two answers from the user, and the school year's dates). Next: a mockup on the design canvas, then the build plan. Builds on `docs/tablets-and-setup.md`,
 `docs/safety.md` and `docs/decisions.md`. "(My call)" marks choices the orchestrator made that the
 user can change.
 
