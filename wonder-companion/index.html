@@ -2999,11 +2999,104 @@ async function flushPending() { /* the page can write again: send the alerts it 
 
 /* ---------- capabilities ---------- */
 let sampleFn = null, tts = null, dict = null, dbCap = null, userCap = null, dlCap = null; /* dlCap: "downloads", for keepsake copies (Claude only) */
+let ttsKind = null; /* "claude" (Claude's own voice), "device" (this tablet's own on-device voice) or null (no voice: captions only) */
+
+/* The tablet's own voice, for where Claude's "tts" is not there (the Claude phone apps, Safari). It uses the browser's speechSynthesis with on-device voices
+   only (localService), so no words leave the tablet. It has the same shape as Claude's tts, so the reader does not know the difference. Returns null if there is no such voice. */
+async function deviceVoice() {
+  let synth, Utt;
+  try { synth = window.speechSynthesis; Utt = window.SpeechSynthesisUtterance; } catch { return null; }
+  if (!synth || !Utt || typeof synth.getVoices !== "function" || typeof synth.speak !== "function") return null;
+  const voicesNow = () => { try { return Array.from(synth.getVoices() || []); } catch { return []; } };
+  if (!voicesNow().length) await new Promise((res) => { /* some browsers fill the list in a moment later */
+    let t = null;
+    const fin = () => { clearTimeout(t); try { synth.removeEventListener("voiceschanged", fin); } catch {} res(); };
+    t = setTimeout(fin, 1500);
+    try { synth.addEventListener("voiceschanged", fin); } catch { fin(); }
+  });
+  const local = voicesNow().filter((v) => v && v.localService === true); /* never a voice that sends the words to a server */
+  const langOf = (v) => String(v.lang || "").toLowerCase().replace("_", "-");
+  const voice = local.find((v) => /^en-gb/.test(langOf(v))) || local.find((v) => /^en(-|$)/.test(langOf(v))) || null;
+  if (!voice) return null;
+  const H = { line: [], pos: [], state: [] };
+  const fire = (k, a) => H[k].forEach((f) => { try { f(a); } catch {} });
+  let cur = null, rateNow = 1;
+  const endRun = (run, err, quiet) => { /* a run is one speak(); it ends once (finished, stopped, replaced or failed) */
+    if (!run || run.over) return; run.over = true; clearTimeout(run.watch); clearTimeout(run.fb); clearTimeout(run.step);
+    if (cur === run) cur = null;
+    if (err) run.reject(err); else run.resolve({});
+    if (!quiet) fire("state", { state: "idle" });
+  };
+  const speak = (what, o) => {
+    const items = typeof what === "string" ? [{ text: what }] : Array.isArray(what) ? what : [];
+    if (cur) endRun(cur, { code: "stopped", message: "replaced" }, true); /* two voices never overlap */
+    try { synth.cancel(); } catch {}
+    const rate = Number(o && o.rate) > 0 ? Number(o.rate) : rateNow;
+    return new Promise((resolve, reject) => {
+      const run = { over: false, resolve, reject, watch: null, fb: null, step: null, u: null, spoke: false };
+      cur = run;
+      const play = (i) => {
+        if (run.over) return;
+        if (i >= items.length) { endRun(run); return; }
+        const text = String((items[i] && items[i].text) || "");
+        if (!text.trim()) { play(i + 1); return; }
+        const nWords = (text.match(/\S+/g) || []).length;
+        const u = new Utt(text); u.voice = voice; u.lang = voice.lang; u.rate = rate * 0.9;
+        run.u = u; /* kept so the browser cannot throw it away before it ends */
+        let boundary = false;
+        const pos = (n) => fire("pos", { line: i, ms: (n + 0.01) * 380 / rate }); /* the reader divides by 380 / rate and rounds down: a hair over, so it lands on word n */
+        u.onstart = () => {
+          if (run.over || run.u !== u) return; clearTimeout(run.watch);
+          if (!run.spoke) { run.spoke = true; fire("state", { state: "speaking" }); }
+          fire("line", { line: i, id: items[i].id });
+          run.fb = setTimeout(() => { /* this voice sends no word events: step along at the same pace the reader assumes */
+            if (run.over || run.u !== u || boundary) return;
+            let n = 1;
+            const tick = () => { if (run.over || run.u !== u || boundary || n >= nWords) return; pos(n++); run.step = setTimeout(tick, 380 / rate); };
+            tick();
+          }, 600);
+        };
+        u.onboundary = (e) => {
+          if (run.over || run.u !== u || (e && e.name && e.name !== "word")) return;
+          boundary = true; clearTimeout(run.fb); clearTimeout(run.step);
+          const ci = Math.max(0, Number(e && e.charIndex) || 0);
+          pos((text.slice(0, ci).match(/\S+/g) || []).length);
+        };
+        u.onend = () => { if (run.over || run.u !== u) return; clearTimeout(run.fb); clearTimeout(run.step); play(i + 1); };
+        u.onerror = (e) => {
+          if (run.over || run.u !== u) return;
+          const why = e && e.error;
+          try { synth.cancel(); } catch {}
+          endRun(run, why === "canceled" || why === "interrupted" ? { code: "stopped", message: String(why) } : { code: "failed", message: String(why || "error") });
+        };
+        clearTimeout(run.watch);
+        run.watch = setTimeout(() => { /* the device never began (it may not speak at all): say so, and the captions carry on */
+          if (run.over || run.u !== u) return;
+          try { synth.cancel(); } catch {}
+          endRun(run, { code: "failed", message: "no start" });
+        }, 5000);
+        try { synth.speak(u); } catch { endRun(run, { code: "failed", message: "speak" }); }
+      };
+      play(0);
+    });
+  };
+  return {
+    speak,
+    stop: () => { const r = cur; try { synth.cancel(); } catch {} if (r) endRun(r, { code: "stopped", message: "stopped" }); else fire("state", { state: "idle" }); return Promise.resolve(); },
+    setRate: (r) => { if (Number(r) > 0) rateNow = Number(r); return Promise.resolve(); },
+    onLine: (f) => { H.line.push(f); return () => {}; }, onPosition: (f) => { H.pos.push(f); return () => {}; }, onState: (f) => { H.state.push(f); return () => {}; }
+  };
+}
 const capsReady = (async () => {
-  try { if (!window.claude?.use) return; } catch { return; }
-  const names = ["sample", "tts", "dictation", "db", "user", "downloads"];
-  const got = await Promise.all(names.map((n) => Promise.resolve().then(() => window.claude.use(n)).catch(() => null)));
-  [sampleFn, tts, dict, dbCap, userCap, dlCap] = got;
+  try {
+    if (window.claude?.use) {
+      const names = ["sample", "tts", "dictation", "db", "user", "downloads"];
+      const got = await Promise.all(names.map((n) => Promise.resolve().then(() => window.claude.use(n)).catch(() => null)));
+      [sampleFn, tts, dict, dbCap, userCap, dlCap] = got;
+    }
+  } catch {}
+  if (tts) ttsKind = "claude"; /* Claude's voice, when there is one, always wins */
+  else { try { tts = await deviceVoice(); } catch { tts = null; } ttsKind = tts ? "device" : null; }
 })();
 
 /* ---------- whose tablet this is, and the school's records ---------- */
@@ -6520,6 +6613,7 @@ function renderTabletChecks(kind, cid) {
       else renderAsk("");
     } }), again));
   const run = async () => {
+    rows.tts.good = ttsKind === "device" ? "Read-aloud works (this tablet’s own voice)" : "Read-aloud works";
     show("tts", !!tts); show("dictation", !!dict);
     nodes.saving.li.dataset.ok = "pending"; nodes.saving.head.textContent = "Checking saving…"; nodes.saving.note.textContent = ""; nodes.saving.mark.className = "mark"; nodes.saving.mark.textContent = "…";
     await Store.ready.catch(() => {});
