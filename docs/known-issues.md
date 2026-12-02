@@ -159,7 +159,9 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
 ## Tests
 - Under load in a full run, `resuming`, `alertFailure`, the report PIN step and the reduced-motion
   page-turn timing have each failed once and passed when run alone. Run a failing part alone before
-  assuming a bug.
+  assuming a bug. On 2026-12-02 it happened in two full runs in a row: `resuming` ("the saved book is not
+  there after the reload") after a CSS-only change, passing alone 3 times out of 3; then `reducedMotion`
+  ("the page turns took 124, 121, 110 ms"), passing alone twice.
 - The swipe on the shown report is tested with real touch events (a `hasTouch` context and CDP), not
   on a real tablet.
 - Timing bugs can hide in a passing smoke test: the save race passed `SMOKE_ONLY` runs and failed
