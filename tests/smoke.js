@@ -5786,8 +5786,63 @@ async function inboxRefresh(browser) {
   await p.locator('#inboxRefresh').click();
   await p.waitForFunction(() => document.querySelectorAll('[data-book-review]').length === 3, null, { timeout: 6000 }).catch(() => failures.push('refresh: the next press did not list the new book'));
   check((await label()) === 'Refresh' && !/could not|couldn.t/i.test((await p.locator('#teacherStatus').textContent()) || ''), `refresh: after a good read the button reads "${await label()}" or the failure line stayed`);
+  const status = () => p.locator('#teacherStatus').textContent().then((t) => (t || '').trim());
+  // a new item is told once in the status line (for a screen reader), and not again while the number stays the same
+  check((await status()) === '', `refresh: the status line is "${await status()}" after a good press that listed new items`);
+  // another tablet handles one book while a different one arrives: the total is the same, but one item is new
+  await p.evaluate((item) => { const st = window.__stub.store; delete st['reviews/c_zoe01/items/book-two']; st['reviews/c_zoe01/items/book-five'] = { ...item, question: 'Why is fire hot?', createdAt: Date.now() }; }, base[zoeKey]);
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh (1 new)', `refresh: one book handled elsewhere and one new gives "${await label()}", not "(1 new)"`);
+  check((await status()) === '1 new item has arrived. Press Refresh to see it.', `refresh: the new item was announced as "${await status()}"`);
+  await p.evaluate(() => { document.querySelector('#teacherStatus').textContent = ''; });
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await status()) === '', `refresh: the same count was announced again: "${await status()}"`);
+  await p.evaluate(() => { const st = window.__stub.store, t = st['reviews/c_zoe01/items/book-five']; st['reviews/c_zoe01/items/book-six'] = { ...t, question: 'Why is ice cold?', createdAt: Date.now() }; });
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh (2 new)' && (await status()) === '2 new items have arrived. Press Refresh to see them.', `refresh: with two new the button reads "${await label()}" and the status "${await status()}"`);
+  // pressing: "Refreshing…" while it reads, and focus comes back to the button
+  await p.locator('#inboxRefresh').focus(); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelectorAll('[data-book-review]').length === 4, null, { timeout: 6000 }).catch(() => failures.push('refresh: the press did not list the two new books'));
+  await p.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 6000 });
+  check((await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'inboxRefresh', `refresh: after a refresh the focus is on "${await p.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName))}", not the Refresh button`);
+  check((await status()) === '' && (await label()) === 'Refresh', `refresh: after a press that listed new items the status is "${await status()}" and the button "${await label()}"`);
+  // while it reads, the status line says so
+  const said = await p.evaluate(() => { document.querySelector('#inboxRefresh').click(); return [document.querySelector('#teacherStatus').textContent, document.querySelector('#inboxRefresh').disabled]; });
+  check(said[0] === 'Refreshing…' && said[1] === true, `refresh: while reading the status is "${said[0]}" and the button disabled is ${said[1]}`);
+  await p.waitForFunction(() => document.querySelector('#teacherStatus').textContent === 'Up to date.', null, { timeout: 6000 }).catch(() => failures.push(`refresh: a press with nothing changed did not say "Up to date." (it says "${''}")`));
+  check((await rows('[data-book-review]')) === 4, 'refresh: a press with nothing changed changed the list');
+  check((await p.evaluate(() => document.querySelector('#teacherStatus').getAttribute('role'))) === 'status', 'refresh: the status line is not a status region');
+  await noJunkText(p, 'inbox refresh 2');
   // the Refresh button is only on the teacher's tablet
   failures.push(...T.errs); await p.close();
+  // a book held back without its alert: if the alert cannot be read, the row stays on screen and the refresh says it failed (never a quiet, emptier list)
+  const heldSeed = { 'reviews/c_ben01': { pending: 0, latestAt: 9 },
+    'reviews/c_ben01/items/bheld': { title: 'Held', question: 'Why is the moon bright?', age: '7–9', createdAt: 5, status: 'declined', flagId: 'f1', subject: 'other', book: null },
+    'reviews/c_ben01/items/bold': { title: 'Older hold', question: 'Why is lava red?', age: '7–9', createdAt: 6, status: 'declined', subject: 'other', book: null } };
+  const H = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: heldSeed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '[data-held-noalert]' });
+  const hp = H.page, hLabel = () => hp.locator('#inboxRefresh').textContent().then((t) => (t || '').trim()), hStatus = () => hp.locator('#teacherStatus').textContent().then((t) => (t || '').trim());
+  await hp.waitForFunction(() => document.querySelectorAll('[data-held-noalert]').length === 2, null, { timeout: 6000 }).catch(() => failures.push('refresh (held): the two held books are not listed'));
+  for (const [what, path] of [['the alert of a held book', 'flags/c_ben01/items/f1'], ['the alerts of an older hold', 'flags/c_ben01/items']]) {
+    await hp.evaluate((x) => { window.__stub.failGets = [x]; }, path);
+    await hp.evaluate(() => window.__teacherRefresh());
+    await hp.evaluate(() => document.querySelector('#inboxRefresh').click());
+    await hp.waitForFunction(() => /could not/i.test(document.querySelector('#teacherStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push(`refresh (held): when ${what} cannot be read the refresh does not say it failed ("${''}")`));
+    check((await hp.locator('[data-held-noalert]').count()) === 2 && (await hLabel()) === 'Refresh', `refresh (held): when ${what} cannot be read the inbox lists ${await hp.locator('[data-held-noalert]').count()} held books and the button reads "${await hLabel()}"`);
+    await hp.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 6000 });
+  }
+  await hp.evaluate(() => { window.__stub.failGets = []; });
+  await hp.evaluate(() => document.querySelector('#inboxRefresh').click());
+  await hp.waitForFunction(() => document.querySelector('#teacherStatus').textContent === 'Up to date.', null, { timeout: 6000 }).catch(() => failures.push('refresh (held): a good read did not say "Up to date."'));
+  check((await hp.locator('[data-held-noalert]').count()) === 2, 'refresh (held): the held books went after a good read');
+  failures.push(...H.errs); await hp.close();
+  // a press while the inbox is still being drawn is not possible (the button is off until the drawing ends), so a drawing is never done twice
+  const S = await openPageWith(browser, { opts: { names: NAMES, getDelay: 250 }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
+  const sp = S.page;
+  await sp.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 8000 }).catch(() => failures.push('refresh (slow): the button stayed off after the inbox was drawn'));
+  const off = await sp.evaluate(() => { document.querySelector('#teacherBtn').click(); return document.querySelector('#inboxRefresh').disabled; });
+  check(off === true, 'refresh (slow): the button is on while the inbox is still being read');
+  await sp.waitForFunction(() => document.querySelector('#bookList [data-book-review]') && !document.querySelector('#inboxRefresh').disabled, null, { timeout: 8000 }).catch(() => failures.push('refresh (slow): the button did not come on when the drawing ended'));
+  failures.push(...S.errs); await sp.close();
   const C = await openPageWith(browser, { opts: { names: NAMES }, session: { uid: 'c_zoe01' } });
   check((await C.page.locator('#inboxRefresh').count()) === 0, 'refresh: a child\'s tablet has a Refresh button');
   failures.push(...C.errs); await C.page.close();

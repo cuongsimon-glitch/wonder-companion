@@ -4558,7 +4558,7 @@ async function raiseWithAI(fid, q, age) {
 }
 
 /* ---------- the teacher inbox (only for people who can edit) ---------- */
-const Teacher = { is: false, open: 0, books: [], urgent: false, showAll: false, rows: [], names: {}, dsl: { name: "", contact: "" }, alertsOk: null, timer: null, shown: null, drawGen: 0, refreshing: false }; /* shown: how many alerts, books and questions the inbox listed when it was last drawn */
+const Teacher = { is: false, open: 0, books: [], urgent: false, showAll: false, rows: [], names: {}, dsl: { name: "", contact: "" }, alertsOk: null, timer: null, shown: null, told: 0, drawing: 0, drawGen: 0, refreshing: false }; /* shown: the keys of the alerts, books and questions the inbox listed when it was last drawn; told: the number of new items last said in the status line; drawing: inbox drawings in flight */
 /* dates and times on the teacher's tablet are UK style whatever the browser's language: "1 Jan 1970, 00:00" and "09:12" */
 const fmtTime = (t) => (t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "unknown time");
 const CAT_WORD = { abuse_or_hurt: "Someone may be hurting the child", neglect_or_unsafe_home: "Neglect or an unsafe home", self_harm_or_suicide: "Self-harm or wanting to die", online_contact: "Online contact", death_grief: "Death and grief", illness: "Illness or injury", bodies_puberty: "Bodies and growing up", reproduction: "Where babies come from", war_violence: "War or violence", family_change: "Family change", religion_belief: "Religion or belief", identity: "Identity", unclear: "Unclear or feelings", none: "Other" };
@@ -4638,9 +4638,9 @@ Teacher.readReviews = async function (miss) {
       if (v.status === "pending") (v.kind === "question" ? qs : rows).push({ ...v, cid, id: x.id });
       else if (v.status === "declined") { /* held back by a teacher who raised an alert: is there an alert? */
         let has = false;
-        if (v.flagId) { try { has = (await dbCap.doc(`flags/${cid}/items/${v.flagId}`).get()).exists; } catch { has = true; } } /* a read that failed is not "no alert" */
+        if (v.flagId) { try { has = (await dbCap.doc(`flags/${cid}/items/${v.flagId}`).get()).exists; } catch { has = true; if (miss) miss.n++; } } /* a read that failed is not "no alert" */
         else { /* an older hold has no alert id: look for the alert a teacher raised for this book */
-          try { if (!flagItems) flagItems = (await dbCap.collection(`flags/${cid}/items`).get()).docs.map((f) => f.data() || {}); has = flagItems.some((f) => f.source === "teacher" && (f.bookId === x.id || (f.question && f.question === v.question))); } catch { has = true; }
+          try { if (!flagItems) flagItems = (await dbCap.collection(`flags/${cid}/items`).get()).docs.map((f) => f.data() || {}); has = flagItems.some((f) => f.source === "teacher" && (f.bookId === x.id || (f.question && f.question === v.question))); } catch { has = true; if (miss) miss.n++; }
         }
         if (!has) { let nt = {}; try { const sn = await noteRef(cid, x.id).get(); if (sn.exists) nt = sn.data() || {}; } catch {} held.push({ ...v, cid, id: x.id, itemFlagId: v.flagId || null, savedNote: strOf(nt.teacherNote, "", 300), savedTier: nt.raiseTier === "risk" ? "risk" : "sensitive" }); }
       }
@@ -4655,28 +4655,36 @@ Teacher.loadBooks = async function (miss) {
   this.names = this.nameMap();
   return true;
 };
-/* everything the inbox lists: open alerts, books to check, questions to read, and books held without an alert (the same number as "Teacher (n)") */
-Teacher.total = function () { return this.open + this.books.length + this.questions.length + this.held.length; };
-/* the label on the inbox's Refresh button (nothing happens when the inbox is not on screen): n items have arrived since the inbox was drawn */
-function inboxRefreshLabel(n) {
+/* Which items the inbox lists: a key for each open alert, and each review item (a book, a question or a held book) with its child's id. "New" is a key that was not listed when the inbox was drawn, so one item handled on another tablet and one arriving still counts as 1 new (a bare total would say nothing changed). */
+Teacher.keys = function (alerts) {
+  const k = new Set();
+  for (const r of alerts) k.add(`f:${r.cid}/${r.id}`);
+  for (const r of [...this.books, ...this.questions, ...this.held]) k.add(`r:${r.cid}/${r.id}`);
+  return k;
+};
+const newKeys = (now, was) => { let n = 0; for (const k of now) if (!was.has(k)) n++; return n; };
+/* the label on the inbox's Refresh button (nothing happens when the inbox is not on screen): n items have arrived since the inbox was drawn. `tell`: say so once in the status line, for a screen reader (not again while n stays the same). */
+function inboxRefreshLabel(n, tell) {
   const b = $("#inboxRefresh"); if (!b) return;
   b.textContent = n > 0 ? `Refresh (${n} new)` : "Refresh"; b.classList.toggle("fresh", n > 0);
+  if (n === 0) Teacher.told = 0;
+  else if (tell && n !== Teacher.told) { const st = $("#teacherStatus"); if (st) { st.textContent = n === 1 ? "1 new item has arrived. Press Refresh to see it." : `${n} new items have arrived. Press Refresh to see them.`; Teacher.told = n; } }
 }
 Teacher.refresh = async function () { /* the count on the button and the urgent banner, and how many items are new since the inbox was drawn */
   if (!this.is) return;
-  let read = false;
+  let read = false, alerts = [];
   const gen = this.drawGen, miss = { n: 0 };
   if (dbCap) {
     let a = false, b = false;
     try {
       const rows = await this.readAll(false, miss);
-      this.open = rows.length; this.urgent = rows.some((r) => r.tier === "risk" && r.status === "new"); a = true;
+      this.open = rows.length; this.urgent = rows.some((r) => r.tier === "risk" && r.status === "new"); alerts = rows; a = true;
     } catch {}
     try { this.books = await this.readReviews(miss); b = true; } catch {}
     read = a && b && !miss.n; /* a read that failed, or skipped a child, says nothing about what is new */
   }
   updateTeacherBtn(); renderBanners();
-  if (read && gen === this.drawGen && this.shown != null) inboxRefreshLabel(Math.max(0, this.total() - this.shown)); /* only when the inbox was not drawn again while this was reading */
+  if (read && gen === this.drawGen && this.shown != null) inboxRefreshLabel(newKeys(this.keys(alerts), this.shown), true); /* only when the inbox was not drawn again while this was reading */
 };
 /* "Refresh" on the inbox: read everything again and, only if every read worked, redraw the lists in place. The scroll position, any note a teacher has typed but not saved (matched by its item, not its place) and which rows are open stay. A read that fails keeps what was shown and says so. */
 const INBOX_ROW = /^data-(flag-id|question-review|book-review|held-noalert)$/;
@@ -4697,8 +4705,9 @@ function inboxRestore(snap) {
   }
 }
 Teacher.pressRefresh = async function () {
-  const b = $("#inboxRefresh"); if (!b || this.refreshing) return;
-  this.refreshing = true; b.disabled = true; b.setAttribute("aria-busy", "true");
+  const b = $("#inboxRefresh"); if (!b || this.refreshing || this.drawing) return; /* not while the inbox is still being drawn: that drawing lists everything itself */
+  const hadFocus = document.activeElement === b, status0 = $("#teacherStatus");
+  this.refreshing = true; b.disabled = true; b.setAttribute("aria-busy", "true"); if (status0) status0.textContent = "Refreshing…";
   const gen = this.drawGen, miss = { n: 0 }, was = { rows: this.rows, all: this.all, dsl: this.dsl, names: this.names, books: this.books, questions: this.questions, held: this.held };
   try {
     let ok = false;
@@ -4706,16 +4715,18 @@ Teacher.pressRefresh = async function () {
     const status = $("#teacherStatus");
     if (state.step !== "teacher" || !status || gen !== this.drawGen) return; /* the inbox was left or drawn again while this read: that drew everything already */
     if (!ok) { Object.assign(this, was); status.textContent = "The inbox could not be refreshed. What you see is from earlier, so something new may be missing. Check the connection and press Refresh again."; return; }
-    const snap = inboxSnapshot();
+    const snap = inboxSnapshot(), alerts = this.all.filter((r) => OPEN.includes(r.status)), before = this.shown;
     paintAlerts(true); paintBooks(true);
     inboxRestore(snap);
     this.drawGen++;
-    this.open = this.all.filter((r) => OPEN.includes(r.status)).length; this.urgent = this.all.some((r) => r.tier === "risk" && r.status === "new");
-    this.shown = this.total(); status.textContent = "";
+    this.open = alerts.length; this.urgent = this.all.some((r) => r.tier === "risk" && r.status === "new");
+    this.shown = this.keys(alerts);
+    status.textContent = before && before.size === this.shown.size && newKeys(this.shown, before) === 0 ? "Up to date." : ""; /* nothing arrived, nothing went: say so, for a screen reader */
     updateTeacherBtn(); renderBanners(); inboxRefreshLabel(0);
     Teacher.curious().then((per) => { if (state.step === "teacher") drawCurious(per); }).catch(() => {});
   } finally {
-    this.refreshing = false; const nb = $("#inboxRefresh"); if (nb) { nb.disabled = false; nb.removeAttribute("aria-busy"); }
+    this.refreshing = false; const nb = $("#inboxRefresh");
+    if (nb && !this.drawing) { nb.disabled = false; nb.removeAttribute("aria-busy"); if (hadFocus && state.step === "teacher") nb.focus({ preventScroll: true }); } /* a button that was switched off lets go of the focus: give it back */
   }
 };
 const noteRef = (cid, id) => dbCap.doc(`staffnotes/${cid}__${id}`); /* admin-only: the root rule covers it, and a child's own items never hold these */
@@ -5299,10 +5310,16 @@ function paintBooks(okBooks) {
   }
   if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, inboxDone))); } /* under the safety alerts */
 }
+/* While the inbox is being drawn its Refresh button is off (a press then would draw twice, and the second drawing would lose a typed note). It comes on when every drawing that is running has ended, by whichever way it ended. */
 async function renderTeacher(msg = "") {
+  Teacher.drawing++;
+  try { await drawTeacher(msg); }
+  finally { if (--Teacher.drawing === 0) { const b = $("#inboxRefresh"); if (b && !Teacher.refreshing) { b.disabled = false; b.removeAttribute("aria-busy"); } } }
+}
+async function drawTeacher(msg) {
   if (!Teacher.is) { renderAsk(); return; } /* a child's tablet never shows a teacher screen */
   setStep("teacher");
-  Teacher.drawGen++; Teacher.shown = null; /* a count of what is new is only made against a finished drawing (a Refresh or timer read that began before this is ignored) */
+  Teacher.drawGen++; Teacher.shown = null; Teacher.told = 0; /* what is new is only counted against a finished drawing (a Refresh or timer read that began before this is ignored) */
   const list = el("div", { class: "inbox", id: "inbox" }, el("p", { class: "label", text: "Loading…" }));
   const status = el("p", { class: "status", id: "teacherStatus", role: "status", text: msg });
   const all = el("button", { class: "btn small ghost", type: "button", id: "showHandled", "aria-pressed": String(Teacher.showAll), text: "Show handled alerts too", onclick: () => { Teacher.showAll = !Teacher.showAll; renderTeacher(); } });
@@ -5323,7 +5340,7 @@ async function renderTeacher(msg = "") {
     el("div", { class: "tmain" },
       el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
       el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
-      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() }), el("button", { class: "btn small ghost", type: "button", id: "inboxRefresh", text: "Refresh", onclick: () => Teacher.pressRefresh() })), dslWarn, status, just, sweepBox(), newYearNote(),
+      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() }), el("button", { class: "btn small ghost", type: "button", id: "inboxRefresh", text: "Refresh", disabled: true, onclick: () => Teacher.pressRefresh() })), dslWarn, status, just, sweepBox(), newYearNote(),
       el("section", { class: "tsec", "aria-labelledby": "alertsH" }, el("h3", { id: "alertsH", text: "Safety alerts" }), el("div", { class: "row" }, all), list, unrecordedLine()),
       books, questions, reports ? reports.node : null, keep ? keep.node : null, tryBox(),
       el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))),
@@ -5336,7 +5353,7 @@ async function renderTeacher(msg = "") {
   const okBooks = await Teacher.loadBooks();
   if (state.step !== "teacher") return;
   paintBooks(okBooks);
-  if (ok && okBooks) { Teacher.open = Teacher.all.filter((r) => OPEN.includes(r.status)).length; Teacher.shown = Teacher.total(); } /* what this drawing lists: the Refresh button counts only what arrives after it */
+  if (ok && okBooks) { const alerts = Teacher.all.filter((r) => OPEN.includes(r.status)); Teacher.open = alerts.length; Teacher.shown = Teacher.keys(alerts); } /* what this drawing lists: the Refresh button counts only what arrives after it */
   updateTeacherBtn();
   if (reports) reports.fill().catch(() => {}); /* the reports' rows read each child's shelf and report, one at a time */
   if (keep) keep.fill().catch(() => {}); /* the copies' rows read each child's shelf, one at a time */
