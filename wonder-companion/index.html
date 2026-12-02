@@ -836,23 +836,23 @@ svg.scene .amb { transform-box: fill-box; }
 .fchead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 #fcSummary { font-weight: 700; }
 #factList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.fact { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 6px 8px 6px 10px; border-radius: 4px 14px 14px 4px; background: var(--paper); border-left: 6px solid var(--line); }
-.fact[data-verdict="right"] { background: var(--teal-soft); border-left-color: var(--up); }
-.fact[data-verdict="check"] { background: var(--gold-soft); border-left-color: var(--saffron); }
-.fact[data-verdict="wrong"] { background: var(--rose-soft); border-left-color: var(--rose); }
-.fact .ficon { display: grid; place-items: center; }
-.fact[data-verdict="right"] .ficon { color: var(--up); } .fact[data-verdict="check"] .ficon { color: var(--saffron-deep); } .fact[data-verdict="wrong"] .ficon { color: var(--down); }
-.fact p { max-width: none; overflow-wrap: anywhere; line-height: 1.3; }
-.fact .fverdict { margin-right: 6px; }
-.fact .freason { font-size: .92rem; }
-.fact .ffix { margin-top: 3px; padding: 3px 10px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--saffron-deep); font-size: .92rem; }
-.fact .fact-acts { display: flex; align-items: center; gap: 4px; }
+#factList .fact { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 6px 8px 6px 10px; border-radius: 4px 14px 14px 4px; background: var(--paper); border-left: 6px solid var(--line); }
+#factList .fact[data-verdict="right"] { background: var(--teal-soft); border-left-color: var(--up); }
+#factList .fact[data-verdict="check"] { background: var(--gold-soft); border-left-color: var(--saffron); }
+#factList .fact[data-verdict="wrong"] { background: var(--rose-soft); border-left-color: var(--rose); }
+#factList .fact .ficon { display: grid; place-items: center; }
+#factList .fact[data-verdict="right"] .ficon { color: var(--up); } #factList .fact[data-verdict="check"] .ficon { color: var(--saffron-deep); } #factList .fact[data-verdict="wrong"] .ficon { color: var(--down); }
+#factList .fact p { max-width: none; overflow-wrap: anywhere; line-height: 1.3; }
+#factList .fact .fverdict { margin-right: 6px; }
+#factList .fact .freason { font-size: .92rem; }
+#factList .fact .ffix { margin-top: 3px; padding: 3px 10px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--saffron-deep); font-size: .92rem; }
+#factList .fact .fact-acts { display: flex; align-items: center; gap: 4px; }
 .flink { min-height: 44px; padding: 4px 10px; background: transparent; color: var(--teal-text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .ftick { width: 44px; height: 44px; padding: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 2px var(--ink-soft); display: grid; place-items: center; color: var(--on-teal); }
 .ftick svg { opacity: 0; }
 .ftick[aria-pressed="true"] { background: var(--teal-btn); box-shadow: none; }
 .ftick[aria-pressed="true"] svg { opacity: 1; }
-@media (max-width: 560px) { .fact { grid-template-columns: 28px minmax(0, 1fr); } .fact .fact-acts { grid-column: 1 / -1; justify-content: flex-end; } }
+@media (max-width: 560px) { #factList .fact { grid-template-columns: 28px minmax(0, 1fr); } #factList .fact .fact-acts { grid-column: 1 / -1; justify-content: flex-end; } }
 .assist { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 16px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
 .assist label { font-family: var(--display); font-weight: 600; font-size: 1.1rem; }
 #assistLog { display: flex; flex-direction: column; gap: 6px; }

@@ -5673,7 +5673,48 @@ async function reportShow(browser) {
   failures.push(...NB.errs); await NB.page.close();
 }
 
-const ALL_PARTS = [followUpFixes, finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// The lesson and answer boxes show whole lines (the teacher's fact-check styles must not squeeze the child's box)
+async function lessonBox(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test' };
+  const sizes = [['390', { width: 390, height: 844 }, {}, 'light'], ['1280', { width: 1280, height: 800 }, {}, 'light'], ['390-dark', { width: 390, height: 844 }, { colorScheme: 'dark' }, 'dark']];
+  const readBoxes = async (page, label) => {
+    const boxes = await page.locator('#page .fact .read').evaluateAll((ps) => ps.map((p) => {
+      const box = p.closest('.fact').getBoundingClientRect(), r = p.getBoundingClientRect(), lh = parseFloat(getComputedStyle(p).lineHeight);
+      return { text: (p.textContent || '').trim().slice(0, 40), boxW: box.width, textW: r.width, h: r.height, lh };
+    }));
+    check(boxes.length > 0, `lesson box (${label}): no lesson or answer text on the page`);
+    for (const b of boxes) {
+      check(b.textW >= 0.8 * b.boxW, `lesson box (${label}): "${b.text}" is ${Math.round(b.textW)} px wide in a ${Math.round(b.boxW)} px box`);
+      check(b.h <= 6 * b.lh, `lesson box (${label}): "${b.text}" is ${Math.round(b.h)} px tall (more than 6 lines of ${Math.round(b.lh)} px)`);
+    }
+  };
+  for (const [label, vp, ctx, mode] of sizes) {
+    const { page, errs } = await openPageWith(browser, { viewport: vp, ctx });
+    await openSample(page);
+    await page.locator('.dot[data-i="3"]').click(); await waitPage(page, 3);
+    await readBoxes(page, `${label}, first lesson`);
+    await shot(page, `lesson-box-lesson-${label}.png`);
+    await page.locator('.dot[data-i="11"]').click(); await waitPage(page, 11);
+    await page.locator('#answerLine').waitFor();
+    await readBoxes(page, `${label}, answer`);
+    await shot(page, `lesson-box-answer-${label}.png`);
+    failures.push(...errs); await page.close();
+  }
+  // the teacher's fact-check rows keep their grid: 3 columns on a wide screen, 2 on a phone
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const base = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
+  const zoeId = Object.keys(base).find((k) => /^reviews\/c_zoe01\/items\/book-r/.test(k)).split('/').pop();
+  for (const [label, vp, want] of [['1280', { width: 1280, height: 800 }, 3], ['390', { width: 390, height: 844 }, 2]]) {
+    const V = await openPageWith(browser, { opts: { names: NAMES, facts: FACT_PLAN }, seed: { store: base }, session: { uid: 'u_teacher', tablet: 'teacher' }, viewport: vp, waitFor: '#bookList [data-book-review]' });
+    await V.page.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click(); await V.page.locator('#factList li[data-verdict]').first().waitFor();
+    const cols = await V.page.locator('#factList .fact').first().evaluate((n) => ({ display: getComputedStyle(n).display, columns: getComputedStyle(n).gridTemplateColumns.split(' ').filter(Boolean).length }));
+    check(cols.display === 'grid' && cols.columns === want, `lesson box (${label}): the teacher's fact row is ${cols.display} with ${cols.columns} columns, expected grid with ${want}`);
+    failures.push(...V.errs); await V.page.close();
+  }
+}
+
+const ALL_PARTS = [lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
 const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
