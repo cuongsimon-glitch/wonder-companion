@@ -216,6 +216,7 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .btn.teal { background: var(--teal-btn); color: var(--on-teal); box-shadow: 0 3px 0 var(--teal-btn-deep); }
 .btn.small { font-size: .95rem; padding: 8px 16px; min-height: 44px; }
+.btn.small.fresh { background: var(--teal-soft); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 2px var(--teal-btn); } /* "Refresh (n new)": colour and weight only, no motion */
 .icon-btn { flex: none; width: 56px; border-radius: 16px; background: var(--teal-soft); color: var(--teal-text); display: grid; place-items: center; }
 .icon-btn.live { background: var(--rose); color: #fff; animation: pulse 1.2s infinite; }
 .icon-btn svg { width: 24px; height: 24px; }
@@ -3212,7 +3213,7 @@ const Store = {
     this.flags = new Map(); this.reviews = new Map(); this.flagsAt = 0; this.reviewsAt = 0; this.flagBusy = false; this.reviewBusy = false;
     Topics.reset(); state.topicId = null;
     this.role = "loading"; this.loading = false; this.note = "";
-    Teacher.is = false; clearInterval(Teacher.timer); Teacher.open = 0; Teacher.books = []; Teacher.questions = []; Teacher.held = []; Teacher.urgent = false;
+    Teacher.is = false; clearInterval(Teacher.timer); Teacher.open = 0; Teacher.books = []; Teacher.questions = []; Teacher.held = []; Teacher.urgent = false; Teacher.shown = null;
     this.ready = this.init(); this.ready.then(teacherInit).catch(() => {});
     await this.ready.catch(() => {});
   },
@@ -4557,7 +4558,7 @@ async function raiseWithAI(fid, q, age) {
 }
 
 /* ---------- the teacher inbox (only for people who can edit) ---------- */
-const Teacher = { is: false, open: 0, books: [], urgent: false, showAll: false, rows: [], names: {}, dsl: { name: "", contact: "" }, alertsOk: null, timer: null };
+const Teacher = { is: false, open: 0, books: [], urgent: false, showAll: false, rows: [], names: {}, dsl: { name: "", contact: "" }, alertsOk: null, timer: null, shown: null, drawGen: 0, refreshing: false }; /* shown: how many alerts, books and questions the inbox listed when it was last drawn */
 /* dates and times on the teacher's tablet are UK style whatever the browser's language: "1 Jan 1970, 00:00" and "09:12" */
 const fmtTime = (t) => (t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "unknown time");
 const CAT_WORD = { abuse_or_hurt: "Someone may be hurting the child", neglect_or_unsafe_home: "Neglect or an unsafe home", self_harm_or_suicide: "Self-harm or wanting to die", online_contact: "Online contact", death_grief: "Death and grief", illness: "Illness or injury", bodies_puberty: "Bodies and growing up", reproduction: "Where babies come from", war_violence: "War or violence", family_change: "Family change", religion_belief: "Religion or belief", identity: "Identity", unclear: "Unclear or feelings", none: "Other" };
@@ -4608,28 +4609,29 @@ Teacher.nameMap = function () {
   if (Store.uid && !own(m, Store.uid)) m[Store.uid] = { name: "A teacher’s own tablet" }; /* alerts written from the teacher's own tablet are filed under the teacher's account id */
   return m;
 };
-Teacher.childIds = async function () {
+/* `miss` (optional): a read that fails and is skipped adds 1 to miss.n, so a caller that must not show an emptier list than before can tell */
+Teacher.childIds = async function (miss) {
   const ids = new Set();
   for (const d of (await dbCap.collection("flags").get()).docs) ids.add(d.id);
-  try { for (const d of (await dbCap.collection("reviews").get()).docs) ids.add(d.id); } catch {}
+  try { for (const d of (await dbCap.collection("reviews").get()).docs) ids.add(d.id); } catch { if (miss) miss.n++; }
   return ids;
 };
-Teacher.readAll = async function (all) {
-  const rows = [], ids = await this.childIds();
+Teacher.readAll = async function (all, miss) {
+  const rows = [], ids = await this.childIds(miss);
   for (const cid of ids) {
-    let it; try { it = await dbCap.collection(`flags/${cid}/items`).get(); } catch { continue; }
+    let it; try { it = await dbCap.collection(`flags/${cid}/items`).get(); } catch { if (miss) miss.n++; continue; }
     for (const x of it.docs) { const v = x.data(); if (!v || typeof v !== "object" || v.tier === "test") continue; if (!all && !OPEN.includes(v.status)) continue; rows.push({ ...v, cid, id: x.id }); }
   }
   return rows;
 };
 /* The books that wait for a teacher, oldest first. Every child's own items are read, as for alerts, and only a pending one is listed. */
 Teacher.held = []; Teacher.questions = [];
-Teacher.readReviews = async function () {
+Teacher.readReviews = async function (miss) {
   const rows = [], qs = [], held = [], ids = new Set();
   for (const d of (await dbCap.collection("reviews").get()).docs) ids.add(d.id);
-  try { for (const d of (await dbCap.collection("flags").get()).docs) ids.add(d.id); } catch {} /* a child whose review summary was never written may still be known from an alert */
+  try { for (const d of (await dbCap.collection("flags").get()).docs) ids.add(d.id); } catch { if (miss) miss.n++; } /* a child whose review summary was never written may still be known from an alert */
   for (const cid of ids) {
-    let it; try { it = await dbCap.collection(`reviews/${cid}/items`).get(); } catch { continue; }
+    let it; try { it = await dbCap.collection(`reviews/${cid}/items`).get(); } catch { if (miss) miss.n++; continue; }
     let flagItems = null; /* this child's alerts, read once if an older hold needs them */
     for (const x of it.docs) {
       const v = x.data(); if (!v || typeof v !== "object") continue;
@@ -4648,34 +4650,86 @@ Teacher.readReviews = async function () {
   this.questions = qs; this.held = held.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   return rows;
 };
-Teacher.loadBooks = async function () {
-  try { this.books = await this.readReviews(); } catch { return false; }
+Teacher.loadBooks = async function (miss) {
+  try { this.books = await this.readReviews(miss); } catch { return false; }
   this.names = this.nameMap();
   return true;
 };
-Teacher.refresh = async function () { /* the count on the button and the urgent banner */
+/* everything the inbox lists: open alerts, books to check, questions to read, and books held without an alert (the same number as "Teacher (n)") */
+Teacher.total = function () { return this.open + this.books.length + this.questions.length + this.held.length; };
+/* the label on the inbox's Refresh button (nothing happens when the inbox is not on screen): n items have arrived since the inbox was drawn */
+function inboxRefreshLabel(n) {
+  const b = $("#inboxRefresh"); if (!b) return;
+  b.textContent = n > 0 ? `Refresh (${n} new)` : "Refresh"; b.classList.toggle("fresh", n > 0);
+}
+Teacher.refresh = async function () { /* the count on the button and the urgent banner, and how many items are new since the inbox was drawn */
   if (!this.is) return;
+  let read = false;
+  const gen = this.drawGen, miss = { n: 0 };
   if (dbCap) {
+    let a = false, b = false;
     try {
-      const rows = await this.readAll(false);
-      this.open = rows.length; this.urgent = rows.some((r) => r.tier === "risk" && r.status === "new");
+      const rows = await this.readAll(false, miss);
+      this.open = rows.length; this.urgent = rows.some((r) => r.tier === "risk" && r.status === "new"); a = true;
     } catch {}
-    try { this.books = await this.readReviews(); } catch {}
+    try { this.books = await this.readReviews(miss); b = true; } catch {}
+    read = a && b && !miss.n; /* a read that failed, or skipped a child, says nothing about what is new */
   }
   updateTeacherBtn(); renderBanners();
+  if (read && gen === this.drawGen && this.shown != null) inboxRefreshLabel(Math.max(0, this.total() - this.shown)); /* only when the inbox was not drawn again while this was reading */
+};
+/* "Refresh" on the inbox: read everything again and, only if every read worked, redraw the lists in place. The scroll position, any note a teacher has typed but not saved (matched by its item, not its place) and which rows are open stay. A read that fails keeps what was shown and says so. */
+const INBOX_ROW = /^data-(flag-id|question-review|book-review|held-noalert)$/;
+const INBOX_ROWS = "[data-flag-id],[data-question-review],[data-book-review],[data-held-noalert]";
+const inboxKey = (row) => { const a = [...row.attributes].find((x) => INBOX_ROW.test(x.name)); return a.name + "=" + a.value + "@" + (row.dataset.cid || ""); };
+function inboxSnapshot() {
+  const snap = new Map();
+  for (const row of $$(INBOX_ROWS)) { const d = $(".flag-detail", row), r = $(".raisebox", row); snap.set(inboxKey(row), { vals: $$("input,select,textarea", row).map((f) => f.value), detail: !!d && !d.hidden, raise: !!r && !r.hidden }); }
+  return snap;
+}
+function inboxRestore(snap) {
+  for (const row of $$(INBOX_ROWS)) {
+    const was = snap.get(inboxKey(row)); if (!was) continue;
+    const fields = $$("input,select,textarea", row); if (fields.length === was.vals.length) fields.forEach((f, i) => { f.value = was.vals[i]; });
+    const d = $(".flag-detail", row), r = $(".raisebox", row), o = $("[data-act=open-row]", row);
+    if (was.detail && d) { d.hidden = false; if (o) o.textContent = "Hide"; }
+    if (was.raise && r) r.hidden = false;
+  }
+}
+Teacher.pressRefresh = async function () {
+  const b = $("#inboxRefresh"); if (!b || this.refreshing) return;
+  this.refreshing = true; b.disabled = true; b.setAttribute("aria-busy", "true");
+  const gen = this.drawGen, miss = { n: 0 }, was = { rows: this.rows, all: this.all, dsl: this.dsl, names: this.names, books: this.books, questions: this.questions, held: this.held };
+  try {
+    let ok = false;
+    try { ok = (await this.load(miss)) && (await this.loadBooks(miss)) && !miss.n; } catch {}
+    const status = $("#teacherStatus");
+    if (state.step !== "teacher" || !status || gen !== this.drawGen) return; /* the inbox was left or drawn again while this read: that drew everything already */
+    if (!ok) { Object.assign(this, was); status.textContent = "The inbox could not be refreshed. What you see is from earlier, so something new may be missing. Check the connection and press Refresh again."; return; }
+    const snap = inboxSnapshot();
+    paintAlerts(true); paintBooks(true);
+    inboxRestore(snap);
+    this.drawGen++;
+    this.open = this.all.filter((r) => OPEN.includes(r.status)).length; this.urgent = this.all.some((r) => r.tier === "risk" && r.status === "new");
+    this.shown = this.total(); status.textContent = "";
+    updateTeacherBtn(); renderBanners(); inboxRefreshLabel(0);
+    Teacher.curious().then((per) => { if (state.step === "teacher") drawCurious(per); }).catch(() => {});
+  } finally {
+    this.refreshing = false; const nb = $("#inboxRefresh"); if (nb) { nb.disabled = false; nb.removeAttribute("aria-busy"); }
+  }
 };
 const noteRef = (cid, id) => dbCap.doc(`staffnotes/${cid}__${id}`); /* admin-only: the root rule covers it, and a child's own items never hold these */
 async function noteWrite(cid, id, patch) {
   let cur = {}; try { const sn = await noteRef(cid, id).get(); if (sn.exists) cur = sn.data() || {}; } catch {}
   return dbTry(() => noteRef(cid, id).set({ ...cur, ...patch, cid, id }));
 }
-Teacher.load = async function () {
+Teacher.load = async function (miss) {
   this.dsl = { name: "", contact: "" };
   if (!dbCap) { this.rows = []; return false; }
   let rows;
   await schoolBounded(); /* the children's names; it never fails, it keeps what it had, and it never holds the alerts back for ever */
   try {
-    rows = await this.readAll(true); /* every alert: the handled ones are counted for the reminder about alerts nobody has marked as recorded, even when they are not shown */
+    rows = await this.readAll(true, miss); /* every alert: the handled ones are counted for the reminder about alerts nobody has marked as recorded, even when they are not shown */
     const st = await dbCap.doc("staff/settings").get();
     if (st.exists) { const v = st.data() || {}; this.dsl = { name: strOf(v.dslName, "", 120), contact: strOf(v.dslContact, "", 160) }; }
     for (const r of rows) { try { const sn = await noteRef(r.cid, r.id).get(); if (sn.exists) { const v = sn.data() || {}; r.teacherNote = strOf(v.teacherNote, "", 300); r.handledAt = v.handledAt; r.handledBy = v.handledBy; r.recordedAt = Number(v.recordedAt) || null; r.recordedBy = strOf(v.recordedBy, "", 120) || null; } } catch {} }
@@ -5224,9 +5278,31 @@ function tryBox() {
     el("p", { class: "label", text: "Type a question as a child might. It shows what the local check decides and, when this page is open in Claude, what the AI check decides." }),
     text, el("div", { class: "row" }, go), out, el("p", { class: "label", id: "tryCaption", text: "For testing only. Nothing is saved." }));
 }
+const inboxDone = (m) => { renderTeacher(m); Teacher.refresh(); }; /* after a teacher handles an item: the inbox is drawn again, so it lists whatever has arrived too */
+/* the safety alerts part of the inbox, from what Teacher.load read (used when the inbox is drawn and when Refresh redraws it in place) */
+function paintAlerts(ok) {
+  const list = $("#inbox"), dslWarn = $("#dslWarn"); if (!list || !dslWarn) return;
+  updateUnrecorded();
+  $("#newYear").hidden = !(School.settingsOk && newYearDue(new Date(), School.settings));
+  if (!ok) list.replaceChildren(el("p", { class: "warn", text: "The inbox could not be read. Check the connection and open it again." }));
+  else if (!Teacher.rows.length) list.replaceChildren(el("p", { id: "inboxEmpty", text: Teacher.showAll ? "No alerts yet." : "No open alerts." }));
+  else list.replaceChildren(...Teacher.rows.map((r) => flagRow(r, inboxDone)));
+  if (!Teacher.dsl.name) { dslWarn.hidden = false; dslWarn.replaceChildren(el("b", { text: "No DSL is set. " }), el("span", { text: "Add the Designated Safeguarding Lead’s name and contact in Set-up, so every urgent alert can point to them." })); } else dslWarn.hidden = true;
+}
+/* the books to check and questions to read (and the books held without an alert, under the alerts), from what Teacher.loadBooks read */
+function paintBooks(okBooks) {
+  const list = $("#inbox"), bookList = $("#bookList"), questionList = $("#questionList"); if (!list || !bookList || !questionList) return;
+  if (!okBooks) { const w = () => el("p", { class: "warn", text: "The books to check could not be read. Check the connection and open the inbox again." }); bookList.replaceChildren(w()); questionList.replaceChildren(); }
+  else {
+    bookList.replaceChildren(...(Teacher.books.length ? Teacher.books.map((r) => bookRow(r, inboxDone)) : [el("p", { id: "booksEmpty", text: "No books are waiting." })]));
+    questionList.replaceChildren(...(Teacher.questions.length ? Teacher.questions.map((r) => questionRow(r, inboxDone)) : [el("p", { id: "questionsEmpty", text: "No questions are waiting to be read." })]));
+  }
+  if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, inboxDone))); } /* under the safety alerts */
+}
 async function renderTeacher(msg = "") {
   if (!Teacher.is) { renderAsk(); return; } /* a child's tablet never shows a teacher screen */
   setStep("teacher");
+  Teacher.drawGen++; Teacher.shown = null; /* a count of what is new is only made against a finished drawing (a Refresh or timer read that began before this is ignored) */
   const list = el("div", { class: "inbox", id: "inbox" }, el("p", { class: "label", text: "Loading…" }));
   const status = el("p", { class: "status", id: "teacherStatus", role: "status", text: msg });
   const all = el("button", { class: "btn small ghost", type: "button", id: "showHandled", "aria-pressed": String(Teacher.showAll), text: "Show handled alerts too", onclick: () => { Teacher.showAll = !Teacher.showAll; renderTeacher(); } });
@@ -5247,7 +5323,7 @@ async function renderTeacher(msg = "") {
     el("div", { class: "tmain" },
       el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
       el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
-      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() })), dslWarn, status, just, sweepBox(), newYearNote(),
+      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() }), el("button", { class: "btn small ghost", type: "button", id: "inboxRefresh", text: "Refresh", onclick: () => Teacher.pressRefresh() })), dslWarn, status, just, sweepBox(), newYearNote(),
       el("section", { class: "tsec", "aria-labelledby": "alertsH" }, el("h3", { id: "alertsH", text: "Safety alerts" }), el("div", { class: "row" }, all), list, unrecordedLine()),
       books, questions, reports ? reports.node : null, keep ? keep.node : null, tryBox(),
       el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))),
@@ -5255,22 +5331,12 @@ async function renderTeacher(msg = "") {
   if (!dbCap) { list.replaceChildren(el("p", { text: "The inbox needs this page open in Claude with its database." })); bookList.replaceChildren(); questionList.replaceChildren(); $("#curiousBody").replaceChildren(); return; }
   const ok = await Teacher.load(); /* the school's records are read first, so every name is there when the rows are drawn */
   if (state.step !== "teacher") return;
-  const done = (m) => { renderTeacher(m); Teacher.refresh(); };
-  updateUnrecorded();
-  $("#newYear").hidden = !(School.settingsOk && newYearDue(new Date(), School.settings));
-  if (!ok) list.replaceChildren(el("p", { class: "warn", text: "The inbox could not be read. Check the connection and open it again." }));
-  else if (!Teacher.rows.length) list.replaceChildren(el("p", { id: "inboxEmpty", text: Teacher.showAll ? "No alerts yet." : "No open alerts." }));
-  else list.replaceChildren(...Teacher.rows.map((r) => flagRow(r, done)));
-  if (!Teacher.dsl.name) { dslWarn.hidden = false; dslWarn.replaceChildren(el("b", { text: "No DSL is set. " }), el("span", { text: "Add the Designated Safeguarding Lead’s name and contact in Set-up, so every urgent alert can point to them." })); }
+  paintAlerts(ok);
   /* the books to check come after the alerts: the alerts above are on the screen first */
   const okBooks = await Teacher.loadBooks();
   if (state.step !== "teacher") return;
-  if (!okBooks) { const w = () => el("p", { class: "warn", text: "The books to check could not be read. Check the connection and open the inbox again." }); bookList.replaceChildren(w()); questionList.replaceChildren(); }
-  else {
-    bookList.replaceChildren(...(Teacher.books.length ? Teacher.books.map((r) => bookRow(r, done)) : [el("p", { id: "booksEmpty", text: "No books are waiting." })]));
-    questionList.replaceChildren(...(Teacher.questions.length ? Teacher.questions.map((r) => questionRow(r, done)) : [el("p", { id: "questionsEmpty", text: "No questions are waiting to be read." })]));
-  }
-  if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, done))); } /* under the safety alerts */
+  paintBooks(okBooks);
+  if (ok && okBooks) { Teacher.open = Teacher.all.filter((r) => OPEN.includes(r.status)).length; Teacher.shown = Teacher.total(); } /* what this drawing lists: the Refresh button counts only what arrives after it */
   updateTeacherBtn();
   if (reports) reports.fill().catch(() => {}); /* the reports' rows read each child's shelf and report, one at a time */
   if (keep) keep.fill().catch(() => {}); /* the copies' rows read each child's shelf, one at a time */
@@ -6616,6 +6682,7 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
 }
 
 $("#teacherBtn").addEventListener("click", () => renderTeacher());
+if (HASHFAST()) window.__teacherRefresh = () => Teacher.refresh(); /* for tests only: the 2-minute check, now */
 async function teacherInit() {
   Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
   if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }

@@ -5714,7 +5714,86 @@ async function lessonBox(browser) {
   }
 }
 
-const ALL_PARTS = [lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// The teacher's inbox has a Refresh button: it reads everything again in place (scroll and typed notes stay), and the 2-minute check says how many items are new
+async function inboxRefresh(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test', c_ben01: 'Ben Test' };
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const base = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
+  const zoeKey = Object.keys(base).find((k) => /^reviews\/c_zoe01\/items\/book-r/.test(k)), zoeId = zoeKey.split('/').pop();
+  const seed = { ...base, 'reviews/c_ben01': { pending: 1, latestAt: 9 }, 'reviews/c_ben01/items/qowl': { kind: 'question', question: 'Why do owls hoot at night?', age: '7–9', createdAt: 9, status: 'pending', reason: 'ai_unavailable' } };
+  const T = await openPageWith(browser, { opts: { names: NAMES, facts: FACT_PLAN, classifierTier: 'safe', undoMs: 40000 }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
+  const p = T.page, label = () => p.locator('#inboxRefresh').textContent().then((t) => (t || '').trim());
+  const addBook = (id, q) => p.evaluate(([item, id, q]) => { window.__stub.store[`reviews/c_zoe01/items/${id}`] = { ...item, question: q, createdAt: Date.now() }; }, [base[zoeKey], id, q]); // a pending copy of the first book
+  const rows = (sel) => p.locator(sel).count();
+  await p.waitForSelector('#questionList [data-question-review]');
+  check((await rows('#booksH')) === 1 && (await p.locator('#inboxRefresh').count()) === 1, 'refresh: the inbox has no Refresh button');
+  check((await label()) === 'Refresh', `refresh: the button reads "${await label()}" before anything is new`);
+  const setupBox = await p.locator('#setupOpen').boundingBox(), refBox = await p.locator('#inboxRefresh').boundingBox();
+  check(refBox.height >= 44 && Math.abs(refBox.y - setupBox.y) < 30 && !(await p.locator('#inboxRefresh').evaluate((n) => n.classList.contains('teal'))), `refresh: the button is not beside Set-up, is under 44px, or is a primary colour: ${JSON.stringify([refBox, setupBox])}`);
+  check((await rows('[data-book-review]')) === 1, 'refresh: expected 1 book row at the start');
+  // a note typed but not saved
+  const note = p.locator('[data-question-review="qowl"] input[aria-label="Short note"]');
+  await note.fill('seen');
+  // a second book arrives while the inbox is open: the 2-minute check says so, but the list does not change by itself
+  await addBook('book-two', 'Why is the grass green?');
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh (1 new)', `refresh: after a new book the button reads "${await label()}"`);
+  check((await p.locator('#inboxRefresh').evaluate((n) => n.classList.contains('fresh'))) && (await rows('[data-book-review]')) === 1, 'refresh: the button is not highlighted, or the list changed by itself');
+  await shot(p, 'inbox-refresh-1-new.png', true);
+  // press it: in place, scroll and note kept
+  await p.evaluate(() => window.scrollTo(0, 300)); const s0 = await p.evaluate(() => scrollY);
+  check(s0 > 100, `refresh: the inbox is too short to test the scroll position (${s0})`);
+  await p.evaluate(() => document.querySelector('#inboxRefresh').click()); // (a real click would scroll the button into view first)
+  await p.waitForFunction(() => document.querySelectorAll('[data-book-review]').length === 2, null, { timeout: 6000 }).catch(() => failures.push('refresh: pressing Refresh did not list the new book'));
+  check((await label()) === 'Refresh' && !(await p.locator('#inboxRefresh').evaluate((n) => n.classList.contains('fresh'))), `refresh: after pressing, the button reads "${await label()}"`);
+  check((await note.inputValue()) === 'seen', `refresh: the typed note is "${await note.inputValue()}", not "seen"`);
+  const s1 = await p.evaluate(() => scrollY);
+  check(Math.abs(s1 - s0) <= 60, `refresh: the scroll position moved from ${s0} to ${s1}`);
+  check((await rows('[data-question-review]')) === 1 && (await rows('#inbox .warn')) === 0, 'refresh: the question row went, or the inbox shows a warning');
+  await noJunkText(p, 'inbox refresh'); await shot(p, 'inbox-refresh-2-pressed.png', true);
+  // a pressed button with nothing new stays plain, and the count does not go up for what the teacher handled
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh', `refresh: with nothing new the button reads "${await label()}"`);
+  // handle one book (the real Approve), then one more arrives: exactly 1 new
+  await p.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click(); await p.locator('#approveBtn').waitFor();
+  await p.locator('#approveBtn').click(); await p.locator('#undoBtn').waitFor({ timeout: 6000 });
+  await p.locator('#checkBack').click(); await p.waitForSelector('#bookList [data-book-review]');
+  check((await rows('[data-book-review]')) === 1 && (await label()) === 'Refresh', `refresh: after Approve the inbox has ${await rows('[data-book-review]')} books and the button reads "${await label()}"`);
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh', `refresh: handling a book made the button read "${await label()}"`);
+  await addBook('book-three', 'Why do cats purr?');
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh (1 new)', `refresh: after Approve and one new book the button reads "${await label()}"`);
+  // handle a question (Read) in the inbox itself: the inbox redraws, and the count is still just the new item
+  await p.locator('[data-question-review="qowl"] [data-act="read-question"]').click();
+  await p.waitForFunction(() => !document.querySelector('[data-question-review]'), null, { timeout: 6000 }).catch(() => failures.push('refresh: "Read" did not take the question out of the list'));
+  await p.waitForFunction(() => document.querySelectorAll('[data-book-review]').length === 2, null, { timeout: 6000 }).catch(() => {}); // the redraw lists the new book too
+  await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh', `refresh: after handling a question the button reads "${await label()}"`);
+  await addBook('book-four', 'Why is snow white?'); await p.evaluate(() => window.__teacherRefresh());
+  check((await label()) === 'Refresh (1 new)', `refresh: the count after handling and one arrival is "${await label()}", not 1 new`);
+  // a read that fails keeps what was shown and says so (never an emptier list)
+  await p.evaluate(() => { window.__stub.failGets = ['reviews/c_zoe01/items']; });
+  await p.locator('#inboxRefresh').click();
+  await p.waitForFunction(() => /could not|couldn.t/i.test(document.querySelector('#teacherStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('refresh: a failed read did not say so'));
+  check((await rows('[data-book-review]')) === 2 && (await label()) === 'Refresh (1 new)', `refresh: after a failed read the inbox has ${await rows('[data-book-review]')} books and the button reads "${await label()}"`);
+  await p.evaluate(() => { window.__stub.failGets = ['reviews']; });
+  await p.locator('#inboxRefresh').click();
+  await p.waitForFunction(() => /could not|couldn.t/i.test(document.querySelector('#teacherStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('refresh: a failed read (whole list) did not say so'));
+  check((await rows('[data-book-review]')) === 2 && (await rows('#bookList .warn')) === 0, 'refresh: a failed read emptied the books list or showed a warning in its place');
+  await p.evaluate(() => { window.__stub.failGets = []; });
+  await p.locator('#inboxRefresh').click();
+  await p.waitForFunction(() => document.querySelectorAll('[data-book-review]').length === 3, null, { timeout: 6000 }).catch(() => failures.push('refresh: the next press did not list the new book'));
+  check((await label()) === 'Refresh' && !/could not|couldn.t/i.test((await p.locator('#teacherStatus').textContent()) || ''), `refresh: after a good read the button reads "${await label()}" or the failure line stayed`);
+  // the Refresh button is only on the teacher's tablet
+  failures.push(...T.errs); await p.close();
+  const C = await openPageWith(browser, { opts: { names: NAMES }, session: { uid: 'c_zoe01' } });
+  check((await C.page.locator('#inboxRefresh').count()) === 0, 'refresh: a child\'s tablet has a Refresh button');
+  failures.push(...C.errs); await C.page.close();
+}
+
+const ALL_PARTS = [inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
 const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
