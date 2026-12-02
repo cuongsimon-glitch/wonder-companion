@@ -115,6 +115,19 @@
   waiting item, oldest first: 1 safety alert, 5 books to check, 2 questions to read ("Teacher (8)"). A book
   that arrives while the inbox is open only changes the count; it appears after reopening (see known-issues).
 - 2026-12-01: `docs/live-checks.md`: the step-by-step live checks for Version 8, for the user to run inside Claude.
+- 2026-12-02: **First live test by the user** (iPhone, Claude app, dark mode; their notes "Wonder Issues and
+  changes"). A live AI book was written and shown ("Bobby", a book about why cars go fast, three lessons).
+  Found: (1) on every lesson and answer page the lesson text ran two or three letters per line; cause: the
+  teacher's fact-check styles (`.fact`) also hit the child's lesson box, giving its text a 28 px column at
+  every screen width (measured at 390 and 1280 px; the smoke test passed because it doesn't judge how text
+  looks); (2) read-aloud said nothing: Claude's `tts` isn't offered in the Claude iPhone app (as expected from
+  known-issues). The user also asked for: a Refresh button on the teacher's tablet; simpler child screens
+  (full-screen picture, words as subtitles, lessons inside the subtitles, a pulsing button to enter the story);
+  no "What did you find out?"; no "Pip is pretend" lines, ending instead with imagination and a choice of
+  another question or leaving the tablet; a record of worries about home with patterns, the designated
+  person's judgement and a per-child page with comments; and, for later, three age ranges.
+  Order agreed: Version 9 fixes now (design `docs/superpowers/specs/2026-12-02-version-9-fixes-design.md`,
+  plan `docs/superpowers/plans/2026-12-02-version-9-fixes.md`), then the child's screens, then worries about home.
 
 ## Next
 1. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
