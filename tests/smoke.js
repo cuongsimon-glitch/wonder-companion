@@ -5856,9 +5856,9 @@ async function inboxRefresh(browser) {
 function installSpeech() {
   const cfg = (window.__opts || {}).speech;
   if (!cfg) return;
-  const log = { speaks: [], cancels: 0, order: [], queued: 0, ended: 0, errors: 0 };
+  const log = { speaks: [], primers: [], cancels: 0, order: [], queued: 0, ended: 0, errors: 0 }; // primers: the silent utterance the page sends on the first tap (text " ", volume 0); it is kept apart from speaks
   window.__speech = log;
-  class Utt { constructor(t) { this.text = t; this.voice = null; this.rate = 1; this.lang = ''; this.onstart = this.onend = this.onerror = this.onboundary = null; } }
+  class Utt { constructor(t) { this.text = t; this.voice = null; this.rate = 1; this.volume = 1; this.lang = ''; this.onstart = this.onend = this.onerror = this.onboundary = null; } }
   const synth = new EventTarget();
   let voices = cfg.late ? [] : cfg.voices.map((v) => ({ ...v }));
   synth.getVoices = () => voices.slice();
@@ -5875,9 +5875,10 @@ function installSpeech() {
     at(60 + words.length * per, () => { cur = null; log.ended++; u.onend && u.onend({}); pump(); });
   };
   synth.speak = (u) => {
-    log.speaks.push({ text: u.text, voice: u.voice && u.voice.name, lang: u.lang, rate: u.rate, cancelsBefore: log.cancels });
+    const primer = u.text === ' ' && u.volume === 0;
+    (primer ? log.primers : log.speaks).push({ text: u.text, voice: u.voice && u.voice.name, lang: u.lang, rate: u.rate, volume: u.volume, cancelsBefore: log.cancels });
     log.order.push(['speak', u.text]);
-    if (cur) log.queued++; // a second voice while one is speaking: the page must never do this
+    if (cur && !primer) log.queued++; // a second voice while one is speaking: the page must never do this
     queue.push(u); pump();
   };
   synth.cancel = () => {
@@ -5892,7 +5893,7 @@ function installSpeech() {
 const DANIEL = { name: 'Daniel', lang: 'en-GB', localService: true }, GOOGLE = { name: 'Google UK English Female', lang: 'en-GB', localService: false };
 async function deviceVoice(browser) {
   const open = (speech, extra = {}) => openPageWith(browser, { opts: { speech, noTts: true, ...extra }, init: installSpeech, viewport: { width: 1100, height: 760 } });
-  const log = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__speech || { speaks: [], cancels: 0, queued: 0 })));
+  const log = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__speech || { speaks: [], primers: [], cancels: 0, queued: 0 })));
   const pageText = (page) => page.evaluate(() => [...document.querySelectorAll('#page .w')].map((w) => w.textContent).join(' '));
   const readingIdx = (page) => page.evaluate(() => { const w = document.querySelector('#page .w.reading'); return w ? Number(w.dataset.word) : null; });
   const check_ = async (page, label, tick) => { // the tablet's own checks screen on a tablet nobody has set up
@@ -5925,6 +5926,20 @@ async function deviceVoice(browser) {
   check(c2.text.includes('this tablet’s own voice') || c2.text.includes("this tablet's own voice"), 'device voice: the check does not say whose voice');
   await shot(a2.page, 'device-voice-check.png', true);
   failures.push(...a2.errs); await a2.page.close();
+  // the first tap anywhere sends one silent primer (iOS only speaks after a tap); a second tap sends none; reading still works afterwards
+  const pr = await open({ voices: [DANIEL] });
+  check((await log(pr.page)).primers.length === 0, 'device voice: a primer was sent before any tap');
+  await pr.page.mouse.click(6, 6); await pr.page.waitForTimeout(100);
+  const p1 = await log(pr.page);
+  check(p1.primers.length === 1 && p1.primers[0].text === ' ' && p1.primers[0].volume === 0 && p1.primers[0].voice === 'Daniel' && p1.speaks.length === 0, `device voice: the first tap sent ${JSON.stringify(p1.primers)} and ${p1.speaks.length} spoken utterances`);
+  await pr.page.mouse.click(8, 8); await pr.page.keyboard.press('Tab'); await pr.page.waitForTimeout(100);
+  check((await log(pr.page)).primers.length === 1, 'device voice: a second tap sent another primer');
+  await openSample(pr.page); await pr.page.locator('#nextBtn').click(); await waitPage(pr.page, 1);
+  await btn(pr.page, 'Read to me').click();
+  await pr.page.waitForFunction(() => window.__speech.speaks.length > 1, null, { timeout: 5000 }).catch(() => failures.push('device voice: after the primer "Read to me" did not speak'));
+  const p2 = await log(pr.page);
+  check(p2.primers.length === 1 && p2.speaks.every((x) => x.voice === 'Daniel' && x.text.trim()) && p2.queued === 0, `device voice: after the primer ${JSON.stringify(p2.speaks.slice(0, 2))}, queued ${p2.queued}, primers ${p2.primers.length}`);
+  failures.push(...pr.errs); await pr.page.close();
   // word events in a known place: word 3 of the first sentence lights up; with no word events, the highlight steps along by itself
   const h = await open({ voices: [DANIEL], hold: 3 });
   await openSample(h.page); await h.page.locator('#nextBtn').click(); await waitPage(h.page, 1);
@@ -5994,7 +6009,7 @@ async function deviceVoice(browser) {
   await d.page.waitForFunction(() => window.__stub.log.spoken.length > 0, null, { timeout: 4000 }).catch(() => failures.push('device voice: Claude\'s voice did not speak when both were there'));
   await d.page.locator('#page .w[data-word="2"]').click(); await d.page.waitForTimeout(300);
   const ld = await log(d.page);
-  check(ld.speaks.length === 0 && ld.cancels === 0, `device voice: the tablet's voice was used although Claude's voice is there (${ld.speaks.length} utterances, ${ld.cancels} cancels)`);
+  check(ld.primers.length === 0 && ld.speaks.length === 0 && ld.cancels === 0, `device voice: the tablet's voice was used although Claude's voice is there (${ld.speaks.length} utterances, ${ld.cancels} cancels)`);
   failures.push(...d.errs); await d.page.close();
   const d2 = await openPageWith(browser, { opts: { tablet: 'none', speech: { voices: [DANIEL] } }, init: installSpeech, seed: { store: seedSchool() }, waitFor: '[data-child-pick]' });
   const cd = await check_(d2.page, 'both voices checks');

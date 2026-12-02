@@ -3080,6 +3080,13 @@ async function deviceVoice() {
       play(0);
     });
   };
+  /* iOS lets speechSynthesis speak only after a tap: the first tap, anywhere, sends one silent utterance to unlock it (once per page load, device voice only). It has no handlers, so nothing in the reader sees it; a real speak() cancels first anyway. */
+  const EV = ["pointerdown", "touchend", "click", "keydown"];
+  const prime = () => {
+    EV.forEach((t) => { try { document.removeEventListener(t, prime, true); } catch {} });
+    try { const u = new Utt(" "); u.volume = 0; u.voice = voice; u.lang = voice.lang; synth.speak(u); } catch {}
+  };
+  try { EV.forEach((t) => document.addEventListener(t, prime, true)); } catch {}
   return {
     speak,
     stop: () => { const r = cur; try { synth.cancel(); } catch {} if (r) endRun(r, { code: "stopped", message: "stopped" }); else fire("state", { state: "idle" }); return Promise.resolve(); },
