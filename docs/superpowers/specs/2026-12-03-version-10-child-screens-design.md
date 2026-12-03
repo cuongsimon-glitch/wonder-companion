@@ -3,8 +3,8 @@
 Brainstormed with the user on 2026-12-03 (chat #6). Mockup approved the same day: canvas
 https://claude.ai/artifact/LqmoME8jai2FGdv9PWhPLB, row "Version 10: Amira's tablet, simpler" (canvas version id
 1796311372-278b), artboards `V10Home`, `V10HomeWaiting`, `V10Read`, `V10Answer`, `V10WhatIf`, `V10Goodbye`,
-`V10ReadPhone`. The usual Home is today's (`Main`). Approach 1 chosen ("1 please"). Status: builder check done
-(answers folded in below as orchestrator's calls); awaiting the user's approval.
+`V10ReadPhone`. The usual Home is today's (`Main`). Approach 1 chosen ("1 please"). **Approved by the user on 2026-12-03 ("Yes approve!").** Builder check done
+(answers folded in below as orchestrator's calls).
 
 A copy of the approved artboards and reference screenshots is in `docs/superpowers/specs/2026-12-03-version-10-mockup/`
 (the `.dc.html` files need the canvas to run; open the `.jpg` files to see them; "x" in `V10HomeWaiting.jpg` stands where
@@ -91,8 +91,9 @@ This build is the middle age range (ages 7–9 by default); the three age ranges
 - Not on the teacher's tablet, and not on a tablet nobody has set up.
 
 ### 2. The usual Home (today's `Main`; artboard `V10HomeWaiting` for the waiting line)
-Unchanged, except: when this child has a book waiting for a teacher (written and not yet approved, or held) and no book
-qualifies for the full screen, one quiet line shows where the cover would be: "Your teacher is checking your book."
+Unchanged, except: when this child has a book waiting for a teacher (written and not yet approved: what the library
+shows as "With your teacher"; a held question has no book yet, so it shows no line) and no book qualifies for the full
+screen, one quiet line shows where the cover would be: "Your teacher is checking your book."
 (with a small closed-book outline). No badge change. The "Teacher check" screen after "Make my book" is unchanged.
 
 ### 3. Reading a page (artboards `V10Read`, `V10ReadPhone`)
