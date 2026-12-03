@@ -128,18 +128,40 @@
   person's judgement and a per-child page with comments; and, for later, three age ranges.
   Order agreed: Version 9 fixes now (design `docs/superpowers/specs/2026-12-02-version-9-fixes-design.md`,
   plan `docs/superpowers/plans/2026-12-02-version-9-fixes.md`), then the child's screens, then worries about home.
+- 2026-12-02 to 2026-12-03: **Version 9** (branch `claude/hopeful-albattani-h86719`, app commit `c309684`).
+  - Task 1: the lesson and answer text fills its box again (the teacher's fact-check styles now only apply
+    inside `#factList`); smoke part `lessonBox` measures the text width at 390 and 1280 px.
+  - Task 2: a "Refresh" button on the teacher's inbox, beside Set-up. The 2-minute check turns it into
+    "Refresh (<n> new)"; pressing it redraws the lists in place, keeping the scroll position and unsaved notes;
+    a failed read keeps what was shown and says so. Smoke part `inboxRefresh`.
+  - Task 3: when Claude's voice isn't there (the Claude iPhone and iPad apps), read-aloud uses the tablet's own
+    on-device voice (`speechSynthesis`, `localService` voices only, `en-GB` first); the first tap unlocks it on iOS.
+    Smoke part `deviceVoice`. Not tested on a real iPhone (stand-ins only).
+  - Checked: the engineer and reviewer for each task and a final whole-branch review with one fix round; the
+    orchestrator's full smoke runs (3 runs: 2 PASS, 1 failed only on the known `resuming` flake, which passed
+    alone 3 times), FONTS PASS, and the screening code and counts unchanged.
+  - Published 2026-12-03 as artifact Version 9 (version id 1796257580-f888, same URL, runtime contract 0.2.99,
+    the same six capabilities and one admin-only rule). The live copy was first checked: it was Version 8 exactly.
+  - Access check after publishing (user's permission): one record `probe/access-check-2026-12-03` written as
+    the owner; the owner could read it; at `as_level: "interact"` and `"view"` a get and a list found nothing; at
+    `"interact"` an update and a new write were both refused and the record was unchanged; then it was deleted
+    and the collection is empty.
 
 ## Next
-1. Live checks inside Claude: a live AI book and report (words and places), the fact check, read-aloud,
-   voice typing, real downloads of a keepsake copy and a report copy, real teacher sign-in, Show on a real
-   tablet with the screen pinned, and the DSL trying "Try the safety check".
-   Then fix what they find, together with the inbox gap (user, 2026-12-01: "after live checks"): a small
-   "New items have arrived – Show them" bar at the top of the open inbox, so the list never jumps while the
-   teacher reads. One build, one full smoke run, one republish.
-2. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
+1. The user tries Version 9 on the iPhone: lesson text in whole lines, "Read to me" with the phone's own
+   voice, and Refresh on the teacher's tablet. Then the rest of `docs/live-checks.md`. (The inbox gap is now
+   covered by Refresh.)
+2. The child's screens redesign (brainstorming started): a full-screen picture with the words as subtitles,
+   the lessons inside the subtitles, a pulsing button in the centre to enter the story, no "What did you find
+   out?", no "Pip is pretend" lines, ending with imagination and a choice of another question or leaving the
+   tablet. Open question: when the pulsing button appears and what tapping it does. Then a mockup, design, plan, build.
+3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
+   resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
+4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
    confirmation from Anthropic that teacher-led use with children on claude.ai is allowed.
-3. Then write `docs/school-app-plan.md`: the school-run version on the Claude API (and, later, the
-   collective of schools and grown-up paths much later in a child's journey).
+5. Then write `docs/school-app-plan.md`: the school-run version on the Claude API, with three age ranges
+   (youngest: pure imagination, no facts, always positive; middle: lessons inside the story, this build;
+   oldest: deeper lessons, AI simulations and challenges), and later the collective of schools.
 
 ## Suggested, not agreed
 - "Wonder next": suggest follow-up questions from the book and the child's shelf.
