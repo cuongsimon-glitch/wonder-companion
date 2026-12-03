@@ -235,3 +235,21 @@ Each entry gives the date, the decision and the reason.
 - 2026-12-01: **The school's town or area is checked on its own** (letters and simple punctuation only), not
   with the question scrubber, which would turn "Milton Keynes" into "[name]". Blank means places are
   suggested as kinds of places, never named.
+- 2026-12-02: **Version 9 before the bigger changes** (user: "Yes, with device voice"): the lesson-box fix, a Refresh
+  button and the device voice, published so live testing can carry on. Then the child's screens, then worries about
+  home (user: "Child's screens first").
+- 2026-12-02: **A Refresh button instead of the "New items have arrived" bar** (the user asked for "a refresh button on
+  the teachers tablet"). New items are counted by item, not by total, so one item handled elsewhere and one arriving
+  still shows "Refresh (1 new)". Pressing it redraws the lists in place; any failed read keeps the screen as it was
+  and says so, so a refresh never shows an emptier inbox than the truth.
+- 2026-12-02: **The tablet's own voice when Claude's isn't there**, on-device voices only (`localService === true`,
+  `en-GB` first). Network voices are ruled out: some browsers send the text to an outside service, and the text holds
+  the child's name. Claude's `tts`, when present, always wins.
+- 2026-12-02: **The teacher's fact-check styles are scoped to `#factList`** rather than renamed (the smaller change);
+  new class names should be prefixed or scoped to their own container.
+- 2026-12-02: **This build is the middle age range** (user's notes). The three age ranges (youngest: pure imagination,
+  no facts, always positive; middle: lessons inside fiction and non-fiction stories, positive and negative aspects with
+  positive outcomes; oldest: deeper lessons, AI simulations and challenges) are for the school-run version later.
+- 2026-12-03: **The pulsing button in the middle of the child's screen is the cover of an approved book**; the child
+  taps it to open the book (user). The details (how often the tablet checks, several books, half-read books) are
+  proposals awaiting the user's answer.
