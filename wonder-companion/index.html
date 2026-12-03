@@ -267,55 +267,64 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .mood[data-tone="up"] { color: var(--up); border-color: var(--up); }
 .mood[data-tone="down"] { color: var(--down); border-color: var(--down); }
 
-/* the reader */
-.reader { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
-.rbar .rtitle { font-family: var(--display); font-weight: 600; font-size: 1.05rem; flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tbtn { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: .92rem; min-height: 44px; }
-.tbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.leafwrap { position: relative; overflow: hidden; border-radius: 24px; background: var(--leaf); border: 1px solid var(--line); box-shadow: 0 14px 34px -22px rgba(20,30,60,.5); touch-action: pan-y; }
-.leaf { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--leaf); }
-.leaf.out { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.pic { position: relative; width: 100%; aspect-ratio: 4 / 3; }
+/* the reader (Version 10): the picture fills the screen, the words run along the bottom like subtitles, three buttons sit in the top corners */
+body[data-step="read"] { padding: 0; overflow: hidden; }
+body[data-step="read"] .wrap { max-width: none; gap: 0; }
+body[data-step="read"] header, body[data-step="read"] .foot { display: none; }
+body[data-step="read"] #banners { position: fixed; top: 0; left: 0; right: 0; z-index: 25; padding: 8px 12px; }
+.reader { position: fixed; inset: 0; z-index: 8; min-width: 0; background: #1b2236; color: #fff8e8; --v10-fs: clamp(22px, calc(18px + 1.1vw), 32px); }
+.reader[data-band="4–6"] { --v10-fs: clamp(24px, calc(20px + 1.2vw), 36px); }
+.reader[data-band="10–11"] { --v10-fs: clamp(20px, calc(16px + 1vw), 28px); }
+.leafwrap { position: absolute; inset: 0; overflow: hidden; background: #bcd9e6; touch-action: pan-y; }
+.leaf { position: absolute; inset: 0; }
+.leaf.out { z-index: 2; pointer-events: none; }
+.pic { position: absolute; inset: 0; }
 .pic svg.scene { display: block; width: 100%; height: 100%; overflow: visible; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pic svg.scene { filter: brightness(.84) contrast(1.04); } }
 :root[data-theme="dark"] .pic svg.scene { filter: brightness(.84) contrast(1.04); }
-.replay { position: absolute; right: 12px; bottom: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font-size: .88rem; min-height: 40px; opacity: .94; }
-.txt { padding: clamp(16px, 3.2vw, 34px); display: flex; flex-direction: column; gap: 14px; justify-content: center; min-width: 0; }
-.cover-title { font-size: clamp(1.5rem, 4vw, 2.3rem); }
-.read { font-family: var(--read); font-size: var(--rs, 26px); line-height: 1.55; max-width: var(--measure, 46ch); margin: 0; color: var(--ink); overflow-wrap: break-word; }
-.reader[data-band="4–6"] { --rs: clamp(24px, 1.6vw + 18px, 34px); --measure: 38ch; }
-.reader[data-band="7–9"] { --rs: clamp(20px, 1.2vw + 14px, 28px); --measure: 48ch; }
-.reader[data-band="10–11"] { --rs: clamp(18px, 1vw + 12px, 24px); --measure: 58ch; }
-.w { display: inline-block; border-radius: 7px; cursor: pointer; }
-.w.reading { background: var(--hl); color: var(--hl-ink); box-shadow: 0 0 0 3px var(--hl); }
+.v10-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 45%; display: flex; flex-direction: column; min-height: 0; }
+.v10-last { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; padding: 0 16px 14px; }
+.v10-last .btn.ghost { background: rgba(24, 30, 52, .76); color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.v10-strip { position: relative; flex: 0 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 24px clamp(84px, 10vw, 130px) 44px; background: rgba(22, 28, 50, .88); box-shadow: 0 -14px 28px -6px rgba(22, 28, 50, .45); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.v10-strip .read { font-family: var(--read); font-size: var(--v10-fs); line-height: 1.4; max-width: 1020px; margin: 0; text-align: center; color: #fff8e8; overflow-wrap: break-word; }
+.w { display: inline-block; border-radius: 8px; cursor: pointer; }
+.w.reading { background: var(--hl); color: var(--hl-ink); box-shadow: 0 0 0 3px var(--hl); padding: 0 6px; margin: 0 -2px; }
 .w.bounce { animation: wbounce .45s ease; }
-.ribbon { align-self: flex-start; background: var(--saffron); color: #2a1d05; font-family: var(--display); font-weight: 600; font-size: 1rem; padding: 4px 22px 4px 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%); }
+.v10-corners { position: absolute; z-index: 6; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; pointer-events: none; }
+.v10-corners > div { display: flex; min-width: 0; }
+.v10-corners > div:first-child { justify-self: start; }
+.v10-corners > div:last-child { justify-self: end; }
+.v10-corner { pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; min-width: 44px; border-radius: 99px; padding: 8px 22px 8px 16px; border: 0; font-family: var(--display); font-weight: 600; font-size: 20px; line-height: 1.1; background: rgba(24, 30, 52, .76); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); color: #ffffff; cursor: pointer; }
+.v10-corner svg { width: 26px; height: 26px; flex: none; display: block; }
+.v10-tell { font-family: var(--body); font-weight: 400; font-size: 18px; padding: 8px 20px 8px 16px; }
+.v10-tell .v10-lbl { text-decoration: underline; text-underline-offset: 4px; }
+.v10-voice { background: #fbf7ec; color: #26314f; box-shadow: none; }
+.v10-voice[aria-pressed="false"] { background: rgba(24, 30, 52, .76); color: #ffffff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+.v10-arrow { position: absolute; z-index: 6; top: 44%; transform: translateY(-50%); width: 72px; height: 72px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(24, 30, 52, .76); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); color: #ffffff; cursor: pointer; }
+.v10-arrow svg { width: 34px; height: 34px; display: block; }
+.v10-arrow:disabled { opacity: .35; cursor: default; }
+#prevBtn { left: max(20px, env(safe-area-inset-left, 0px)); }
+#nextBtn { right: max(20px, env(safe-area-inset-right, 0px)); }
+.v10-dots { position: absolute; z-index: 6; left: 0; right: 0; bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 9px; pointer-events: none; }
+.v10-dots .dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: #c3cbe6; opacity: .75; }
+.v10-dots .dot[aria-current="page"] { width: 22px; border-radius: 99px; background: #f2a93b; opacity: 1; }
+@media (max-width: 560px) {
+  .v10-corner { min-height: 44px; font-size: 17px; padding: 6px 14px 6px 12px; }
+  .v10-home, .v10-voice { padding: 0; width: 44px; }
+  .v10-home .v10-lbl, .v10-voice .v10-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .v10-tell { font-size: 16px; }
+  .v10-arrow { width: 48px; height: 48px; }
+  .v10-arrow svg { width: 26px; height: 26px; }
+  #prevBtn { left: 8px; } #nextBtn { right: 8px; }
+  .v10-strip { padding: 18px 18px 38px; }
+  .v10-strip .read { text-align: left; max-width: 354px; }
+  .v10-dots { gap: 6px; bottom: 12px; } .v10-dots .dot { width: 8px; height: 8px; } .v10-dots .dot[aria-current="page"] { width: 18px; }
+}
+@media (max-height: 460px) { .v10-strip .read { font-size: min(var(--v10-fs), 21px); } .v10-strip { padding-top: 12px; } }
+.tbtn { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: .92rem; min-height: 44px; }
+.tbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .fact { background: var(--gold-soft); border-left: 6px solid var(--saffron); border-radius: 4px 14px 14px 4px; padding: 10px 16px; }
 .fact .read { font-size: calc(var(--rs, 26px) * .94); }
-.talk { font-size: .95rem; color: var(--ink-soft); border-top: 1px dashed var(--line); padding-top: 8px; max-width: var(--measure, 46ch); }
-.talk b { font-family: var(--display); font-weight: 600; color: var(--teal-text); margin-right: 4px; }
-.recap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.recap-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: center; }
-.recap-list .th { width: 92px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--leaf); border: 1px solid var(--line); }
-.recap-list .th svg { display: block; width: 100%; height: 100%; }
-.recap-list b { font-family: var(--display); font-weight: 600; display: block; }
-.recap-list .rf { font-family: var(--read); font-size: calc(var(--rs, 26px) * .72); line-height: 1.4; }
-.athome { background: var(--teal-soft); border-radius: 14px; padding: 10px 14px; max-width: var(--measure, 46ch); }
-.athome b { font-family: var(--display); font-weight: 600; }
-.rnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; position: sticky; bottom: 0; z-index: 5; background: var(--paper); padding: 8px 0 10px; }
-.rnav .nb { font-family: var(--display); font-weight: 600; font-size: 1.05rem; background: var(--teal-btn); color: var(--on-teal); border-radius: 99px; padding: 10px 22px; min-height: 52px; min-width: 112px; box-shadow: 0 3px 0 var(--teal-btn-deep); }
-.rnav .nb:disabled { opacity: .4; cursor: default; box-shadow: none; }
-.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; order: 3; flex: 1 1 100%; }
-@media (min-width: 640px) { .dots { order: 0; flex: 1 1 auto; } }
-.dot { position: relative; width: 28px; height: 40px; background: none; display: grid; place-items: center; color: var(--ink-soft); }
-.dot svg { width: 18px; height: 18px; display: block; }
-.dot[data-tone="up"] { color: var(--up); }
-.dot[data-tone="down"] { color: var(--down); }
-.dot[aria-current="page"]::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 4px; border-radius: 99px; background: var(--ink); }
-.dot[aria-current="page"] svg { transform: scale(1.3); }
-.nb-label { font-size: .8rem; color: var(--ink-soft); text-align: center; flex: 1 1 100%; order: 4; }
 .savednote { font-size: .8rem; color: var(--ink-soft); }
 
 .note-card { background: var(--paper); border: 2px dashed var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -727,12 +736,6 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 @media (max-width: 900px) { .shelfgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .shelfgrid { grid-template-columns: minmax(0, 1fr); } }
 
-/* the reading bar: one mode control, and the rest behind "More" */
-.rbar { position: relative; }
-.more { position: relative; }
-@media (max-width: 560px) { .more { position: static; } }
-.moremenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; max-width: calc(100vw - 28px); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 16px 34px -18px rgba(20,30,60,.6); }
-.moremenu .tbtn { text-align: left; min-height: 48px; border-radius: 14px; }
 
 /* picture life: gentle loops. They stop under reduced motion. */
 svg.scene .amb { transform-box: fill-box; }
@@ -764,16 +767,8 @@ svg.scene .amb { transform-box: fill-box; }
 @keyframes wbounce { 40% { transform: translateY(-9px) scale(1.12); } }
 @keyframes pulse { 50% { opacity: .7; } }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
-@media (min-width: 760px) and (min-height: 480px) and (orientation: landscape) {
-  .leaf[data-page-kind="recap"] .pic { align-self: start; }
-  .leaf { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: stretch; }
-  .pic { align-self: center; }
-}
 @media (max-width: 560px) {
   svg.scene .lbl text { font-size: 30px; }
-  .rbar .rtitle { flex-basis: 100%; order: 3; }
-  .rnav { position: static; }
-  .dot { width: 22px; }
   .tbtn { padding: 6px 12px; font-size: .85rem; min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3558,7 +3553,7 @@ const panel = $("#panel"), reader = $("#reader");
 const setPanel = (...kids) => panel.replaceChildren(...kids.flat().filter((k) => k != null));
 let msgTimer = null;
 function setStep(s) { /* ask (Home and the messages), library, check, read, reflect, note, teacher */
-  clearTimeout(msgTimer); peekStop(); closeMore();
+  clearTimeout(msgTimer); peekStop();
   if (state.step === "read" && s !== "read") { narStop(); stopPlayer(); R.run++; }
   state.step = s; document.body.dataset.step = s; delete document.body.dataset.home; panel.classList.remove("homepanel");
   panel.hidden = s === "read"; reader.hidden = s !== "read";
@@ -3570,7 +3565,6 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const MODE_LABEL = { self: "I’ll read", with: "Read with me", to: "Read to me" };
 const defaultMode = (book) => (book.age_band === "4–6" ? "with" : "self");
 const toneOf = (mood) => MOOD_TONE[mood] || "neutral";
-const MOOD_WORD = { up: "things go well", down: "a setback", neutral: "calm", low: "the low point", rising: "things look up", triumph: "triumph", warm: "warm", calm: "calm" };
 /* who the hero is, for showing a book: the child whose tablet this is (their first name and avatar), or "Wren" and the default avatar when there is no child (an unset tablet, the teacher trying things out). The AI only ever writes the place-holder [HERO]. */
 const tabletChild = () => (Store.role === "child" ? School.child() : null);
 let tryOut = null; /* the teacher's tablet, trying the avatar maker: the avatar that was picked, for this visit only. Never written anywhere. */
@@ -4291,14 +4285,18 @@ function approve(book, id) { /* the teacher's own try-out (the sample never come
 }
 
 /* ---------- the reader ---------- */
-const R = { book: null, id: null, idx: 0, mode: "self", prompts: true, turning: false, seen: new Set(), leaf: null, run: 0 };
+const R = { book: null, id: null, idx: 0, mode: "self", turning: false, seen: new Set(), leaf: null, run: 0 };
+/* The one speaker button. "wonder-voice" holds only "on" or "off" (absent means on). Browser storage may be blocked, so a failed read or write falls back to memory for the visit. */
+const VOICE_KEY = "wonder-voice";
+let voiceMemo = null;
+const hasVoice = () => !!tts; /* Claude's tts, or this tablet's own on-device voice (Version 9): with neither, the speaker button is not in the page and nothing is read aloud */
+function voiceOn() {
+  let v = null; try { v = localStorage.getItem(VOICE_KEY); } catch {}
+  if (v !== "on" && v !== "off") v = voiceMemo;
+  return v !== "off";
+}
 let slowVoice = false;
 const Nar = { tok: 0, live: false, map: [], sent: 0, tapT: null };
-const TICK = {
-  up: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 17 16H3Z" fill="currentColor"/></svg>',
-  down: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 4h14Z" fill="currentColor"/></svg>',
-  neutral: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/></svg>'
-};
 const rate = () => (slowVoice ? .8 : 1);
 function clearReading() { if (R.leaf) $$(".w.reading", R.leaf).forEach((w) => w.classList.remove("reading")); }
 function setReading(i) {
@@ -4342,44 +4340,44 @@ async function narrate(startSent = 0, only = false) {
   return timerRead(list, my);
 }
 capsReady.then(() => {
+  syncVoice(); /* a voice that arrived after the book opened adds the speaker button */
   if (!tts) return;
   tts.setRate?.(rate()).catch?.(() => {});
   tts.onLine(({ line }) => { if (!Nar.live) return; const si = Nar.map[line]; if (si == null || !R.leaf) return; Nar.sent = si; setReading(R.leaf._sents[si].start); });
   tts.onPosition(({ ms, line }) => { if (!Nar.live) return; const si = Nar.map[line]; if (si == null || !R.leaf) return; const s = R.leaf._sents[si]; setReading(s.start + Math.min(s.end - s.start, Math.floor(ms / (380 / rate())))); });
-  tts.onState(({ state: st }) => { const b = $("#stopVoice"); if (b) b.hidden = st === "idle"; });
 });
 
+/* The words the child sees on page idx (the picture's own words stay in the book for the teacher): a story page its text; a lesson page its text, and for a book made before Version 10 the lesson's fact sentence after it (the lesson lives in the words, with no label or box); the answer page the plain answer; the last page its "What if...?" question; the cover the title. */
+function stripWords(book, idx) {
+  const p = book.pages[idx]; if (!p) return "";
+  let t = "";
+  if (p.kind === "cover") t = book.title;
+  else if (p.kind === "answer") t = book.answer;
+  else if (p.kind === "recap") t = book.wonder_prompt;
+  else {
+    t = p.text;
+    if (p.kind === "lesson" && !isSubtitled(book)) { const l = (book.lessons || []).find((x) => x.id === p.lesson); if (l && l.fact) t += " " + l.fact; }
+  }
+  return String(t || p.text || "");
+}
 function buildLeaf(idx) {
   const book = R.book, p = book.pages[idx], last = book.pages.length - 1;
   const built = sceneSvg(p.scene, sceneOpts(book, p));
   const props = p.scene.props.map((x) => x.what), cast = built.castIds;
   const leaf = el("article", { class: "leaf", id: "page", "data-page": idx, "data-page-kind": p.kind, "data-mood": p.mood, "data-props": props.join(","), "data-cast": cast.join(","), "aria-label": idx === 0 ? "Cover" : `Page ${idx} of ${last}` });
   const pic = el("div", { class: "pic" }); pic.innerHTML = built.html;
-  const replay = el("button", { class: "replay", type: "button", text: "↻ Play again", "aria-label": "Play the picture again", onclick: () => replayAction() });
-  replay.hidden = !p.scene.action || NOMOTION();
-  pic.append(replay);
-  const txt = el("div", { class: "txt" });
+  const strip = el("div", { class: "v10-strip", id: "v10Strip" });
   let wi = 0;
   const words = (parent, text) => { const toks = splitWords(text); toks.forEach((t, i) => { parent.append(el("span", { class: "w", "data-word": String(wi++), text: t })); if (i < toks.length - 1) parent.append(" "); }); return parent; };
-  if (p.kind === "lesson") { const n = book.lessons.findIndex((l) => l.id === p.lesson); if (n >= 0) txt.append(el("div", { class: "ribbon", text: `Lesson ${n + 1}: ${book.lessons[n].title}` })); }
-  if (p.kind === "answer") txt.append(el("div", { class: "ribbon", text: "The answer" }));
-  if (p.kind === "recap") txt.append(el("div", { class: "ribbon", text: "Recap" }));
-  if (idx === 0) txt.append(el("h2", { class: "cover-title", text: book.title }));
-  txt.append(words(el("p", { class: "read" }), p.text));
-  if (p.kind === "lesson" && p.lesson) { const l = book.lessons.find((x) => x.id === p.lesson); if (l) txt.append(el("div", { class: "fact", "data-fact": l.id }, words(el("p", { class: "read" }), l.fact))); }
-  if (p.kind === "answer") txt.append(el("div", { class: "fact", id: "answerLine" }, words(el("p", { class: "read" }), book.answer)));
-  if (p.kind === "recap") {
-    txt.append(el("ul", { class: "recap-list", id: "recapList" }, book.lessons.map((l, i) => {
-      const th = el("div", { class: "th" }); th.innerHTML = thumbHtml(book, lessonPage(book, l));
-      return el("li", { "data-lesson": l.id }, th, el("div", {}, el("b", { text: `${i + 1}. ${l.title}` }), words(el("div", { class: "rf" }), l.fact)));
-    })));
-    if (book.at_home) txt.append(el("div", { class: "athome" }, el("b", { text: "Try at home: " }), el("span", { text: book.at_home })));
-    txt.append(el("div", { class: "row" },
+  strip.append(words(el("p", { class: "read" }), stripWords(book, idx)));
+  const bottom = el("div", { class: "v10-bottom" });
+  if (p.kind === "recap") { /* above the strip: Task 4 replaces these two with "Ask another question" and "All done for now" */
+    bottom.append(el("div", { class: "v10-last" },
       el("button", { class: "btn teal", type: "button", id: "toReflect", text: "Tell Pip what you found out", onclick: () => renderReflect() }),
       el("button", { class: "btn ghost", type: "button", id: "readAgain", text: "Read it again", onclick: () => { R.seen = new Set(); showPage(0, -1); } })));
   }
-  if (p.prompt) txt.append(el("div", { class: "talk", hidden: !R.prompts }, el("b", { text: "Talk about it:" }), el("span", { text: p.prompt })));
-  leaf.append(pic, txt);
+  bottom.append(strip);
+  leaf.append(pic, bottom);
   const ws = $$(".w", leaf), ss = []; let s0 = 0;
   ws.forEach((w, i) => { if (endsSentence(w.textContent) || i === ws.length - 1) { ss.push({ start: s0, end: i }); s0 = i + 1; } });
   leaf._words = ws; leaf._sents = ss; leaf._built = built;
@@ -4398,42 +4396,59 @@ function mountScene(leaf) {
   const svgEl = $("svg.scene", leaf);
   mountStage(svgEl, leaf._built);
 }
-function replayAction() {
-  const leaf = R.leaf; if (!leaf) return;
-  const svgEl = $("svg.scene", leaf); svgEl.innerHTML = leaf._built.markup;
-  mountStage(svgEl, leaf._built);
-  playAction(R.book.pages[R.idx].scene.action);
+const V10_ICON = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M6 10.5V20h12v-9.5"/><path d="M10 20v-5.5h4V20"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>'
+};
+function v10Corner(cls, id, svg, label, onclick, extra = {}) {
+  const b = el("button", { class: "v10-corner " + cls, type: "button", id, "aria-label": label, onclick, ...extra });
+  const ic = el("span", { class: "ic", "aria-hidden": "true" }); ic.innerHTML = svg;
+  b.append(ic, el("span", { class: "v10-lbl", text: label }));
+  return b;
 }
-function closeMore(refocus = false) { /* the "More" menu on the reading bar */
-  const m = $("#moreMenu"), b = $("#moreBtn"); if (!m) return;
-  m.hidden = true; b?.setAttribute("aria-expanded", "false"); if (refocus) b?.focus();
+function paintVoice() { /* the speaker button follows the setting: pressed and "Voice on", or "Voice off" */
+  const b = $("#v10Voice"); if (!b) return;
+  const on = voiceOn();
+  b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", on ? "Voice on" : "Voice off");
+  b.querySelector(".v10-lbl").textContent = on ? "Voice on" : "Voice off"; b.querySelector(".ic").innerHTML = on ? V10_ICON.on : V10_ICON.off;
+}
+function syncVoice() { /* a voice that came late adds the button; the page starts reading from the next page it opens */
+  if (state.step !== "read" || !R.book) return;
+  const have = !!$("#v10Voice"), want = hasVoice();
+  if (want && !have) { const slot = $("#v10VoiceSlot"); if (slot) { slot.append(v10Corner("v10-voice", "v10Voice", V10_ICON.on, "Voice on", () => setVoice(!voiceOn()), { "aria-pressed": "true" })); paintVoice(); } R.mode = voiceOn() ? "with" : "self"; }
+  else if (!want && have) $("#v10Voice").remove();
+}
+function setVoice(on) { /* off stops the voice at once; on reads the current page from its first word */
+  voiceMemo = on ? "on" : "off";
+  try { localStorage.setItem(VOICE_KEY, voiceMemo); } catch {}
+  if (!R.book) return;
+  R.mode = on ? "with" : "self";
+  paintVoice();
+  Store.put(R.id, { mode: R.mode });
+  narStop(); const my = ++R.run;
+  pageFlow(my, Promise.resolve());
+}
+function leaveBook() { /* the reader's "Home": the usual Home on every kind of tablet (the teacher lands on their Home, with "Back to the inbox") */
+  state.question = ""; state.reflection = ""; state.interest = ""; state.teacherObs = "";
+  renderAsk("");
 }
 function buildShell() {
   const book = R.book;
-  R.seg = el("div", { class: "seg", id: "modeSeg", role: "group", "aria-label": "How to read", "data-mode": R.mode },
-    Object.keys(MODE_LABEL).map((m) => el("button", { type: "button", "data-m": m, "aria-pressed": String(R.mode === m), text: MODE_LABEL[m], onclick: () => setMode(m) })));
-  R.speedBtn = el("button", { class: "tbtn", type: "button", id: "speedBtn", "aria-pressed": String(slowVoice), text: "Slow voice", onclick: () => { slowVoice = !slowVoice; R.speedBtn.setAttribute("aria-pressed", String(slowVoice)); tts?.setRate?.(rate()).catch?.(() => {}); } });
-  R.againBtn = el("button", { class: "tbtn", type: "button", id: "againBtn", text: "Hear it again", onclick: () => { const si = clamp(Nar.sent || 0, 0, Math.max(0, (R.leaf?._sents.length || 1) - 1)); R.run++; narStop(); narrate(si, true); closeMore(true); } });
-  R.talkBtn = el("button", { class: "tbtn", type: "button", id: "talkBtn", "aria-pressed": String(R.prompts), text: "Talk about it", onclick: () => { R.prompts = !R.prompts; R.talkBtn.setAttribute("aria-pressed", String(R.prompts)); $$(".talk", R.wrap).forEach((n) => { n.hidden = !R.prompts; }); } });
-  const stopV = el("button", { class: "tbtn", type: "button", id: "stopVoice", text: "Stop voice", hidden: true, onclick: () => { R.run++; narStop(); } });
-  const more = el("div", { class: "more", id: "moreWrap" },
-    el("button", { class: "tbtn", type: "button", id: "moreBtn", "aria-haspopup": "true", "aria-expanded": "false", "aria-controls": "moreMenu", text: "More", onclick: () => { const m = $("#moreMenu"); if (m.hidden) { m.hidden = false; $("#moreBtn").setAttribute("aria-expanded", "true"); } else closeMore(); } }),
-    el("div", { class: "moremenu", id: "moreMenu", role: "group", "aria-label": "More ways to read", hidden: true }, R.againBtn, R.speedBtn, R.talkBtn));
-  more.addEventListener("focusout", (e) => { if (e.relatedTarget && !more.contains(e.relatedTarget)) closeMore(); });
-  const hasLib = ["child", "teacher", "loading"].includes(Store.role); /* a tablet nobody has set up has no library: only the sample book on its first screen */
-  const leave = () => (hasLib ? renderLibrary() : renderAsk(""));
-  const bar = el("div", { class: "rbar" },
-    el("button", { class: "tbtn", type: "button", id: "toShelf", text: hasLib ? "← My library" : "← Back", onclick: leave }),
-    el("div", { class: "rtitle", text: book.title }),
-    el("div", { class: "rtools" }, R.seg, stopV, more));
   R.wrap = el("div", { class: "leafwrap", id: "leafwrap" });
-  R.prev = el("button", { class: "nb", type: "button", id: "prevBtn", text: "← Back", onclick: () => showPage(R.idx - 1, -1) });
-  R.next = el("button", { class: "nb", type: "button", id: "nextBtn", text: "Next →", onclick: () => showPage(R.idx + 1, 1) });
-  R.dots = el("div", { class: "dots", role: "group", "aria-label": "Pages" }, book.pages.map((p, i) => {
-    const tone = toneOf(p.mood), b = el("button", { class: "dot", type: "button", "data-i": String(i), "data-tone": tone, "aria-label": `${i === 0 ? "Cover" : "Page " + i}: ${MOOD_WORD[p.mood] || "calm"}`, onclick: () => showPage(i, i > R.idx ? 1 : -1) });
-    b.innerHTML = TICK[tone]; return b;
-  }));
-  reader.replaceChildren(bar, R.wrap, el("div", { class: "rnav" }, R.prev, R.dots, R.next));
+  R.prev = el("button", { class: "v10-arrow", type: "button", id: "prevBtn", "aria-label": "Previous page", onclick: () => showPage(R.idx - 1, -1) }); R.prev.innerHTML = V10_ICON.prev;
+  R.next = el("button", { class: "v10-arrow", type: "button", id: "nextBtn", "aria-label": "Next page", onclick: () => showPage(R.idx + 1, 1) }); R.next.innerHTML = V10_ICON.next;
+  R.dots = el("div", { class: "v10-dots", role: "img", "aria-label": "Page 1" }, book.pages.map((p, i) => el("span", { class: "dot", "data-i": String(i), "data-tone": toneOf(p.mood) })));
+  const voiceSlot = el("div", { id: "v10VoiceSlot" }, hasVoice() ? v10Corner("v10-voice", "v10Voice", V10_ICON.on, "Voice on", () => setVoice(!voiceOn()), { "aria-pressed": "true" }) : null);
+  const corners = el("div", { class: "v10-corners" },
+    el("div", {}, v10Corner("v10-home", "v10HomeBtn", V10_ICON.home, "Home", leaveBook)),
+    el("div", {}, v10Corner("v10-tell", "v10Tell", V10_ICON.heart, "Tell a grown-up", (e) => showTell($("#tellBox").hidden, e.currentTarget))),
+    voiceSlot);
+  reader.replaceChildren(R.wrap, corners, R.prev, R.next, R.dots);
+  paintVoice();
   /* swipe */
   let sx = 0, sy = 0, st = 0, down = false;
   R.wrap.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); });
@@ -4445,39 +4460,26 @@ function buildShell() {
   R.wrap.addEventListener("pointercancel", () => { down = false; });
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && $("#moreMenu") && !$("#moreMenu").hidden) { e.preventDefault(); closeMore(true); return; }
   if (state.step !== "read" || e.altKey || e.ctrlKey || e.metaKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); showPage(R.idx + 1, 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); showPage(R.idx - 1, -1); }
 });
-document.addEventListener("pointerdown", (e) => { if ($("#moreMenu") && !$("#moreMenu").hidden && !e.target.closest("#moreWrap")) closeMore(); });
 function startReading(book, id, idx, { fresh = false, child } = {}) {
   setStep("read");
   book = heroBook(book, child); state.book = book; /* the name goes in here, when the book is shown */
   const st = Store.get(id) || {};
-  R.book = book; R.id = id; R.mode = ["self", "with", "to"].includes(st.mode) ? st.mode : defaultMode(book);
-  R.prompts = !(st.reads > 0); R.leaf = null; R.run++;
+  R.book = book; R.id = id; R.mode = voiceOn() && hasVoice() ? "with" : "self"; /* the speaker decides: on reads each page as it opens (never turning it), off leaves the reading to the child; "Read to me" is gone */
+  R.leaf = null; R.run++;
   R.seen = new Set(fresh || !Array.isArray(st.seen) ? [] : st.seen.filter((n) => Number.isInteger(n) && n >= 0 && n < book.pages.length));
   reader.dataset.band = book.age_band;
   buildShell();
   if (fresh || !idx) Store.put(id, { lastPage: 0, ...(fresh ? { seen: [] } : {}) }, { now: true });
   showPage(clamp(idx, 0, book.pages.length - 1), 0);
 }
-function setMode(m) {
-  if (m === R.mode) return;
-  R.mode = m; R.seg.dataset.mode = m;
-  $$("button", R.seg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
-  Store.put(R.id, { mode: m });
-  narStop(); const my = ++R.run;
-  pageFlow(my, Promise.resolve());
-}
 async function pageFlow(my, actionP) {
   if (R.mode === "self") return;
   await sleep(HASHFAST() ? 20 : 450); if (my !== R.run) return;
-  const ok = await narrate(0); if (!ok || my !== R.run) return;
-  if (R.mode !== "to") return;
-  await actionP; await sleep(HASHFAST() ? 60 : 1100);
-  if (my === R.run && R.idx < R.book.pages.length - 1) showPage(R.idx + 1, 1);
+  await narrate(0); /* the pages never turn by themselves */
 }
 function showPage(idx, dir = 0) {
   const book = R.book; if (!book) return;
@@ -4492,7 +4494,7 @@ function showPage(idx, dir = 0) {
   if (!old || NOMOTION() || !dir) {
     old?.remove(); R.wrap.append(leaf); R.turning = false; delete R.wrap.dataset.turning;
   } else {
-    old.removeAttribute("id"); old.classList.add("out"); old.setAttribute("aria-hidden", "true");
+    old.removeAttribute("id"); old.querySelector("#v10Strip")?.removeAttribute("id"); old.classList.add("out"); old.setAttribute("aria-hidden", "true");
     R.wrap.append(leaf); R.wrap.dataset.turning = "1"; R.turning = true;
     const a = leaf.animate([{ transform: `translateX(${dir * 54}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "ease-out" });
     const b = old.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-dir * 70}px) rotate(${-dir * 1.6}deg)`, opacity: 0 }], { duration: 380, easing: "ease-in", transformOrigin: dir > 0 ? "0% 100%" : "100% 100%" });
@@ -4501,6 +4503,7 @@ function showPage(idx, dir = 0) {
   mountScene(leaf);
   R.prev.disabled = idx === 0; R.next.disabled = idx === book.pages.length - 1;
   $$(".dot", R.dots).forEach((d) => { if (Number(d.dataset.i) === idx) d.setAttribute("aria-current", "page"); else d.removeAttribute("aria-current"); });
+  R.dots.setAttribute("aria-label", idx === 0 ? "Cover" : `Page ${idx} of ${book.pages.length - 1}`);
     /* remember the place. A read counts as finished only when every page has been shown */
   R.seen.add(idx);
   const patch = { lastPage: idx, mode: R.mode, seen: [...R.seen].sort((x, y) => x - y) };
@@ -6562,6 +6565,7 @@ async function setChildAge(cid, age) {
 }
 if (location.hash === "#test") window.__shelfTest = { vanish: (id) => Store.vanish(id), retract: (id) => Store.retract(id), ids: () => Store.shelf().map((e) => e.id) }; /* for tests only: take a book away, and list the shelf */
 if (location.hash === "#test") window.__keep = { yearEndDue, parseUkDate, ukDate, schoolYearOf, newYearDue, areaOk, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
+if (location.hash === "#test" || HASHFAST()) window.__reader = { go: (i) => showPage(i, i > R.idx ? 1 : -1), stripWords, voiceOn, hasVoice, setVoice, mode: () => R.mode }; /* for tests only: jump to a page (the page dots are only an indicator), and the reader's voice */
 if (location.hash === "#test" || HASHFAST()) window.__book = { buildPrompt, validBook, factList, factPrompt, DEMO, BAND, isSubtitled }; /* for tests only: the book's words and shape */
 if (location.hash === "#test" || HASHFAST()) window.__report = { reportBooks, shownQuestion, foundOut, reportPrompt, validReport, makeReport, reportDelete, showReport, reportHtml, reportName }; /* for tests only (#fast too: the AI's time limit is short there) */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
