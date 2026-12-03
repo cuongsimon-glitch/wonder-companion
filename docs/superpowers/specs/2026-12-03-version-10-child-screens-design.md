@@ -3,8 +3,12 @@
 Brainstormed with the user on 2026-12-03 (chat #6). Mockup approved the same day: canvas
 https://claude.ai/artifact/LqmoME8jai2FGdv9PWhPLB, row "Version 10: Amira's tablet, simpler" (canvas version id
 1796311372-278b), artboards `V10Home`, `V10HomeWaiting`, `V10Read`, `V10Answer`, `V10WhatIf`, `V10Goodbye`,
-`V10ReadPhone`. The usual Home is today's (`Main`). Approach 1 chosen ("1 please"). Status: draft, awaiting the
-builder check and the user's approval.
+`V10ReadPhone`. The usual Home is today's (`Main`). Approach 1 chosen ("1 please"). Status: builder check done
+(answers folded in below as orchestrator's calls); awaiting the user's approval.
+
+A copy of the approved artboards and reference screenshots is in `docs/superpowers/specs/2026-12-03-version-10-mockup/`
+(the `.dc.html` files need the canvas to run; open the `.jpg` files to see them; "x" in `V10HomeWaiting.jpg` stands where
+the canvas puts the child's name).
 
 ## Why
 The user's first live test (iPhone, 2 December) found the child's screens too busy and too cold. Their notes:
@@ -56,7 +60,13 @@ This build is the middle age range (ages 7–9 by default); the three age ranges
 ### 1. Home with a new book (artboard `V10Home`)
 - **Which book:** the oldest of this child's own books that a teacher has approved (or a released gentle version), that
   has reached this tablet's shelf, and whose last page the child has not yet reached. Never the built-in sample book.
-  "Oldest" = the earliest to reach the shelf. One at a time; the next one shows once this one is done.
+  One at a time; the next one shows once this one is done. Half-read books count (the book stays until the child
+  reaches the end); the strip still says "Your new book".
+  - **"Reached the end"** is a new flag stored on the book's shelf entry, set the first time its last page is shown
+    (even if pages were skipped). `reads` and `finished` keep today's meaning, because the report and the keepsake use
+    them. Books already on a shelf when Version 10 arrives count as ended if `reads > 0` or `finished` is true.
+  - **"Oldest"** is the earliest `createdAt` as stored today (the question's time for a reviewed book, the delivery time
+    for a gentle version). No new field.
 - **Look:** the book's cover picture fills the screen. The subtitle strip holds "Your new book" and the title (the
   child's name put in on the page). A soft warm glow breathes around the edges of the screen, about 3 seconds a cycle;
   under reduced motion it stays, still. With the voice on, "Your new book" and the title are read once when it appears
@@ -68,9 +78,16 @@ This build is the middle age range (ages 7–9 by default); the three age ranges
   hidden). The "not now" state is kept in memory only.
 - **When it appears:** whenever Home is drawn on a child's tablet and a book qualifies, unless "not now" is set. While
   the usual Home is on screen, the tablet checks for newly approved books every 30 seconds (and keeps today's
-  20-second limit on reads). A book that arrives then takes over the screen only if the question box is empty and not
-  focused, no question is being checked or written, and the "Tell a grown-up" message is not open; otherwise only the
-  library badge changes, and the book fills the screen the next time Home is drawn.
+  20-second limit on reads).
+- **The typing guard applies every time**, not only when a book arrives: on every redraw of Home (the tablet learning
+  its role, the capabilities becoming ready, the shelf finishing loading, a wake, the 30-second check) the full-screen
+  book replaces the usual Home only if the question box is empty and not focused, no question is being checked or
+  written, and the "Tell a grown-up" message is not open. Otherwise only the library badge changes, and the book fills
+  the screen the next time Home is drawn with the guard clear.
+- **Any redraw of the usual Home keeps the words already in the question box** (today a redraw refills the box from the
+  last question sent, so typed words can be lost).
+- On first paint Home does not wait for the shelf: the usual Home shows, and the book takes over once the shelf has
+  loaded (guard permitting).
 - Not on the teacher's tablet, and not on a tablet nobody has set up.
 
 ### 2. The usual Home (today's `Main`; artboard `V10HomeWaiting` for the waiting line)
@@ -158,7 +175,10 @@ data; nothing shows them.
 - Rules that no longer fit change: "page 12 recaps the lessons", "end on a warm plain line with no open question" and
   "do not repeat the lesson's wording in the page text".
 - Unchanged: `[HERO]` and the name masking, the JSON shape, scenes, the triumph arc, safety rules 11–13.
-- The page (not the AI) marks every book it stores from Version 10 on, so the reader can tell new books from older ones.
+- The page (not the AI) marks every book written by the new prompt, so the reader can tell new books from older ones.
+  The mark is set once, when the page first accepts the AI's book (on a child's tablet after writing, or on the
+  teacher's tablet when a gentle version is written), and `validBook` keeps it from then on (today it rebuilds the book
+  from known fields and would drop it). Books already waiting for a teacher when Version 10 arrives are older books.
 - `validBook`'s stand-in answer page no longer says "Pip is pretend"; its stand-in `wonder_prompt` becomes a gentle
   "What if…?" with no facts in it.
 
@@ -176,7 +196,8 @@ Its scenes stay as they are, so every page still names only what its picture sho
   lesson's fact sentence beside them; "The answer" checks the stored answer; there is no "The recap" item (the What-if
   is imagination). Its prompt keeps "Pip is a pretend sprout" (only the teacher's AI reads it) and adds that the last
   page's question is imagination, not a fact. Older books are checked as today.
-- The teacher reading a book on their own tablet (the try-out, a gentle version) uses the same new reader.
+- The teacher reading a book on their own tablet (the try-out, a gentle version) uses the same new reader; its "Home"
+  goes to the teacher's usual screen. The goodbye's name follows the reader's rule (`heroBook`) on every kind of tablet.
 - Inbox, Approve and Undo, Refresh, the report and set-up are unchanged.
 
 ## Keepsake copies
@@ -202,7 +223,9 @@ Everything else about keepsakes (no script, no typed question, what is left out)
 - `node tests/smoke.js` PASS (parts updated or replaced where they test the removed screens), and new parts for:
   the full-screen book (which book, oldest first, never the sample, tap opens where the child stopped, "Not now", back
   after a visibility change, "Home" and "Ask another question" count as "not now", no takeover while typing or checking,
-  the 30-second check, gone once the last page is reached, none on the teacher's or an unset tablet); the waiting line;
+  the 30-second check, gone once the last page is reached even with skipped pages, books finished before Version 10
+  never shown, none on the teacher's or an unset tablet, a Home redraw keeps typed words); the marker (set at first
+  acceptance, kept by `validBook`, absent on older books); the waiting line;
   the reader (no mode buttons, More menu or title bar; the speaker starts on, toggles, is remembered across a reload,
   is hidden with no voice; voice on reads and never turns pages; a tapped word is said); the strip (the cast, named
   props, labels and glow item above the strip at the four sizes; a 100-word page fits within 45% and scrolls; no text
@@ -227,6 +250,8 @@ Everything else about keepsakes (no script, no typed question, what is left out)
 - The teacher's check shows the What-if question and the away-from-the-screen idea.
 - The footer line goes from every screen.
 - `at_home` is now a short "You could …" invitation; the answer opens warmly.
+- A half-read book still fills the screen until its end is reached; books already finished before Version 10 never do.
+- The typing guard covers every redraw of Home, and a redraw keeps the words in the question box.
 
 ## Left to the builder
 The CSS and layout; how each scene fills the screen and keeps its cast above the strip (placement, cropping, focal
