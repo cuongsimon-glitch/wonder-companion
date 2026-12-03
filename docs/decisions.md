@@ -253,3 +253,30 @@ Each entry gives the date, the decision and the reason.
 - 2026-12-03: **The pulsing button in the middle of the child's screen is the cover of an approved book**; the child
   taps it to open the book (user). The details (how often the tablet checks, several books, half-read books) are
   proposals awaiting the user's answer.
+  *Settled 2026-12-03: the user's "C is good approve" was read as approving these proposals too (told to the user):
+  a check every 30 seconds while Home is on screen; a slow soft glow (still under reduced motion); with several books
+  the oldest in the middle and the others in a small stack behind; the cover stays until the child reaches the end, and
+  tapping opens where they stopped; before approval nothing pulses and a quiet line says "Your teacher is checking your
+  book."; the question box stays below the cover.*
+- 2026-12-03: **Version 10 reading: the child turns the pages; one speaker button switches the voice on or off** (user:
+  option C). With the voice on, each page is read as it opens and the words light up in the subtitles. "I'll read",
+  "Read with me" and "Read to me" go. Orchestrator's calls (shown to the user, not objected to): the picture fills the
+  screen and the words sit in a strip along the bottom; with the voice off all the page's words show at once; the voice
+  setting is remembered per tablet and starts on; tapping a word still says it; only Home, the speaker and "Tell a
+  grown-up" stay as small corner buttons; "Talk about it" leaves the child's screen.
+- 2026-12-03: **Lessons sit inside the story's own sentences**, with no label, box or colour (user: "lessons should be
+  part of the story within the story sentences"). **About 25 words a page**, "however much fits while telling the story
+  effectively" (user). Orchestrator's proposals: never more than 35; about 15 for ages 4–6 and about 40 for 10–11. The AI
+  still lists the three lessons separately for the teacher's fact check, the report and the keepsake copy.
+- 2026-12-03: **The end of the book** (user's notes; orchestrator's proposal, not objected to): the real-world answer page
+  stays and opens warmly ("In the real world, …") instead of "Pip is pretend"; the recap page becomes a "What if…?" page
+  that sends the imagination further; then "Ask another question" (Home, question box ready) or "All done for now" (a short
+  goodbye with Pip waving and the book's away-from-the-screen idea, then Home). No "What did you find out?", no "Read it
+  again" on that page (the library has the book). "Pip is pretend" leaves every screen a child sees.
+- 2026-12-03: **The family note is dropped** (user: "yes drop it"). Families get the Wonder Journey report and the keepsake
+  copy.
+- 2026-12-03: **Build approach: rework the existing reader** (user: "1 please"). Same book shape (cover, 12 pages, three
+  lessons listed for the teacher); books already on a shelf still open (longer words fill more of the strip, the old recap
+  page shows as "What if…?" from the book's `wonder_prompt`, the "Pip is pretend" sentence is hidden). Rejected: a second
+  reader for new books only (two readers, two kinds of book in one library); a new subtitle book format with timed lines
+  (changes the prompt, validation, teacher's check, report, keepsake and every stored book).
