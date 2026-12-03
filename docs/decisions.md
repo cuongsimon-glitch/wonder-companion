@@ -280,3 +280,14 @@ Each entry gives the date, the decision and the reason.
   page shows as "What if…?" from the book's `wonder_prompt`, the "Pip is pretend" sentence is hidden). Rejected: a second
   reader for new books only (two readers, two kinds of book in one library); a new subtitle book format with timed lines
   (changes the prompt, validation, teacher's check, report, keepsake and every stored book).
+- 2026-12-03: **Version 10 mockup approved and locked** (canvas version 1796287791-353e, row "Version 10: Amira's tablet,
+  simpler"): Home while the teacher checks, the reading page, the real-world answer, "What if…?", "All done for now" and the
+  phone reading page (user: "The rest is approved lock those in"). Includes the orchestrator's calls shown with it: the
+  waiting screen has no "new" badge; the goodbye returns to Home by itself after a few seconds.
+- 2026-12-03: **The new book takes up the entire screen** (user), replacing the cover in the middle of Home. Orchestrator's
+  calls (to show in the redrawn mockup): the cover picture fills the screen with "Your new book" and the title in the subtitle
+  strip, a soft glow breathing round the edges (still under reduced motion), and a tap anywhere opens the book; only "Not
+  now", "Tell a grown-up" and the speaker in the corners. "Not now" shows the usual Home with the question box (the book waits
+  in My library as "new") and the full-screen book comes back the next time the tablet is woken. Several new books come one
+  at a time, oldest first. "Ask another question" at the end of a book always goes to the question box. The earlier "small
+  stack behind" proposal is dropped.
