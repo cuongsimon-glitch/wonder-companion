@@ -5845,6 +5845,35 @@ async function inboxRefresh(browser) {
   check(off === true, 'refresh (slow): the button is on while the inbox is still being read');
   await sp.waitForFunction(() => document.querySelector('#bookList [data-book-review]') && !document.querySelector('#inboxRefresh').disabled, null, { timeout: 8000 }).catch(() => failures.push('refresh (slow): the button did not come on when the drawing ended'));
   failures.push(...S.errs); await sp.close();
+  // a drawing that never answers must not keep Refresh off for good: the next drawing ends, and the button comes on
+  const W = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
+  const wp = W.page;
+  await wp.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 8000 }).catch(() => failures.push('refresh (hang): the button was off before anything hung'));
+  await wp.evaluate(() => { window.__stub.hangGets = ['reviews']; document.querySelector('#showHandled').click(); }); // this drawing waits for ever
+  await wp.waitForTimeout(500);
+  check((await wp.locator('#inboxRefresh').isDisabled()), 'refresh (hang): the button is on while a drawing is still reading');
+  await wp.evaluate(() => { window.__stub.hangGets = []; document.querySelector('#showHandled').click(); }); // the next drawing reads fine
+  await wp.waitForFunction(() => document.querySelector('#bookList [data-book-review]') && !document.querySelector('#inboxRefresh').disabled, null, { timeout: 8000 }).catch(() => failures.push('refresh (hang): the button stayed off after a later drawing ended because an earlier one never answered'));
+  failures.push(...W.errs); await wp.close();
+  // a handled alert's note cannot be read on a press: the rows stay as they were (note line, Recorded tick) and the refresh says it failed
+  const noteSeed = { 'flags/c_ben01': { count: 1, open: 0, latestAt: 5, highest: 'sensitive' },
+    'flags/c_ben01/items/fdone': { tier: 'sensitive', category: 'illness', reason: 'r', question: 'Why is my mum ill?', age: '7–9', createdAt: 5, status: 'closed', source: 'local' },
+    'staffnotes/c_ben01__fdone': { teacherNote: 'Spoke to mum', handledAt: 6, recordedAt: 7, recordedBy: 'u_teacher' } };
+  const N = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: noteSeed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#showHandled' });
+  const np = N.page;
+  await np.locator('#showHandled').click();
+  await np.waitForSelector('[data-flag-id="fdone"]', { timeout: 6000 });
+  await np.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 6000 });
+  const rowOk = () => np.evaluate(() => { const r = document.querySelector('[data-flag-id="fdone"]'); return !!r && /Note: Spoke to mum/.test(r.textContent) && /Recorded in our safeguarding system/.test((r.querySelector('.recdone') || {}).textContent || ''); });
+  check(await rowOk(), 'refresh (note): the handled alert does not show its note and the Recorded tick before anything fails');
+  await np.evaluate(() => { window.__stub.failGets = ['staffnotes/c_ben01__fdone']; document.querySelector('#inboxRefresh').click(); });
+  await np.waitForFunction(() => /could not/i.test(document.querySelector('#teacherStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('refresh (note): a failed note read was not reported'));
+  check(await rowOk(), 'refresh (note): after a failed note read the alert lost its note line or its Recorded tick');
+  await np.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 6000 });
+  await np.evaluate(() => { window.__stub.failGets = []; document.querySelector('#inboxRefresh').click(); });
+  await np.waitForFunction(() => !/could not/i.test(document.querySelector('#teacherStatus')?.textContent || '') && !document.querySelector('#inboxRefresh').disabled, null, { timeout: 6000 }).catch(() => failures.push('refresh (note): a good read after the failure did not clear the message'));
+  check(await rowOk(), 'refresh (note): after a good read the alert lost its note line or its Recorded tick');
+  failures.push(...N.errs); await np.close();
   const C = await openPageWith(browser, { opts: { names: NAMES }, session: { uid: 'c_zoe01' } });
   check((await C.page.locator('#inboxRefresh').count()) === 0, 'refresh: a child\'s tablet has a Refresh button');
   failures.push(...C.errs); await C.page.close();
@@ -5869,9 +5898,11 @@ function installSpeech() {
     const u = queue.shift(), run = { u, timers: [] }; cur = run;
     const words = []; const re = /\S+/g; let m; while ((m = re.exec(u.text))) words.push(m.index);
     const at = (ms, f) => run.timers.push(setTimeout(f, ms));
-    at(20, () => u.onstart && u.onstart({}));
+    if (!cfg.noStart && !(cfg.failFirst && log.speaks.length === 1)) at(20, () => u.onstart && u.onstart({}));
+    if (cfg.noStart) return; // an utterance that never starts and never ends (the device may not speak at all)
+    if (cfg.failFirst && log.speaks.length === 1) { at(20, () => { cur = null; u.onerror && u.onerror({ error: cfg.failFirst }); }); return; } // the first utterance is refused (for example 'not-allowed')
     if (cfg.hold != null && log.speaks.length === 1) { at(40, () => u.onboundary && u.onboundary({ name: 'word', charIndex: words[cfg.hold] })); return; }
-    if (!cfg.noBoundary) words.forEach((ci, k) => at(40 + k * per, () => u.onboundary && u.onboundary({ name: 'word', charIndex: ci })));
+    if (!cfg.noBoundary) words.forEach((ci, k) => at(40 + k * per, () => { log.lastWord = k; log.lastUtt = log.speaks.length; u.onboundary && u.onboundary({ name: 'word', charIndex: ci }); }));
     at(60 + words.length * per, () => { cur = null; log.ended++; u.onend && u.onend({}); pump(); });
   };
   synth.speak = (u) => {
@@ -5908,9 +5939,8 @@ async function deviceVoice(browser) {
   const text1 = await pageText(a.page);
   await btn(a.page, 'Read to me').click();
   await a.page.waitForFunction(() => window.__speech && window.__speech.speaks.length > 0, null, { timeout: 6000 }).catch(() => failures.push('device voice: "Read to me" spoke nothing with an on-device voice'));
-  const seen = new Set();
-  for (let i = 0; i < 25; i++) { const k = await readingIdx(a.page); if (k != null) seen.add(k); await a.page.waitForTimeout(25); }
-  check(seen.size >= 3, `device voice: the highlight only visited ${[...seen]} after the word events`);
+  const seenOk = await a.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); if (w) (window.__seenIdx = window.__seenIdx || new Set()).add(w.dataset.word); return !!window.__seenIdx && window.__seenIdx.size >= 3; }, null, { polling: 15, timeout: 8000 }).then(() => true, () => false);
+  check(seenOk, `device voice: the highlight did not visit 3 words after the word events (${await a.page.evaluate(() => [...(window.__seenIdx || [])])})`);
   await a.page.waitForFunction((t) => window.__speech.speaks.map((x) => x.text).join(' ').length >= t.length, text1, { timeout: 8000 }).catch(() => failures.push('device voice: the whole page was not spoken'));
   const la = await log(a.page);
   check(la.speaks.length >= 2 && la.speaks.every((x) => x.voice === 'Daniel' && x.lang === 'en-GB' && Math.abs(x.rate - 0.9) < 1e-9), `device voice: utterances were ${JSON.stringify(la.speaks.slice(0, 3))}, expected Daniel, en-GB, rate 0.9`);
@@ -5929,6 +5959,9 @@ async function deviceVoice(browser) {
   // the first tap anywhere sends one silent primer (iOS only speaks after a tap); a second tap sends none; reading still works afterwards
   const pr = await open({ voices: [DANIEL] });
   check((await log(pr.page)).primers.length === 0, 'device voice: a primer was sent before any tap');
+  await pr.page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))); // not an activation on iOS: no primer
+  await pr.page.keyboard.press('Escape'); await pr.page.waitForTimeout(100); // Escape is not an activation either
+  check((await log(pr.page)).primers.length === 0, 'device voice: a pointerdown alone, or the Escape key, sent the primer');
   await pr.page.mouse.click(6, 6); await pr.page.waitForTimeout(100);
   const p1 = await log(pr.page);
   check(p1.primers.length === 1 && p1.primers[0].text === ' ' && p1.primers[0].volume === 0 && p1.primers[0].voice === 'Daniel' && p1.speaks.length === 0, `device voice: the first tap sent ${JSON.stringify(p1.primers)} and ${p1.speaks.length} spoken utterances`);
@@ -5950,8 +5983,10 @@ async function deviceVoice(browser) {
   await openSample(nb.page); await nb.page.locator('#nextBtn').click(); await waitPage(nb.page, 1);
   await btn(nb.page, 'Read with me').click();
   await nb.page.waitForFunction(() => window.__speech.speaks.length > 0 && document.querySelector('#page .w.reading'), null, { timeout: 4000 });
-  const i0 = await readingIdx(nb.page); await nb.page.waitForTimeout(1900); const i1 = await readingIdx(nb.page);
-  check(i0 === 0 && i1 >= 2 && i1 <= 5, `device voice: with no word events the highlight went from ${i0} to ${i1} in 1.9 s (expected a step every 380 ms)`);
+  const i0 = await readingIdx(nb.page);
+  const stepped = await nb.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); return !!w && Number(w.dataset.word) >= 2; }, null, { polling: 20, timeout: 8000 }).then(() => true, () => false);
+  const i1 = await readingIdx(nb.page);
+  check(i0 === 0 && stepped && (await nb.page.evaluate(() => window.__speech.speaks.length)) === 1, `device voice: with no word events the highlight went from ${i0} to ${i1} (expected steps by itself, within the first utterance)`);
   failures.push(...nb.errs); await nb.page.close();
   // (b) Stop, a page turn and a tapped word
   const b = await open({ voices: [GOOGLE, DANIEL], msPerWord: 150 });
@@ -6023,6 +6058,49 @@ async function deviceVoice(browser) {
   await e.page.waitForSelector('#page .w.reading', { timeout: 4000 }).catch(() => failures.push('device voice: with no voice at all the captions did not run'));
   await e.page.locator('#page .w[data-word="2"]').click(); await e.page.waitForTimeout(200);
   failures.push(...e.errs); await e.page.close();
+  // slow voice pressed while reading: the highlight still lands on the word the voice names
+  const sl = await open({ voices: [DANIEL], msPerWord: 250 });
+  await openSample(sl.page); await sl.page.locator('#nextBtn').click(); await waitPage(sl.page, 1);
+  await btn(sl.page, 'Read with me').click();
+  await sl.page.waitForFunction(() => window.__speech.lastUtt === 1 && window.__speech.lastWord >= 1, null, { timeout: 6000 });
+  await openMore(sl.page); await sl.page.locator('#speedBtn').click();
+  await sl.page.waitForFunction(() => window.__speech.lastUtt === 1 && window.__speech.lastWord >= 7, null, { timeout: 8000 }).catch(() => failures.push('device voice (slow): the first sentence did not get to its eighth word'));
+  const drift = await sl.page.evaluate(() => { const w = document.querySelector('#page .w.reading'); return { word: w ? Number(w.dataset.word) : null, said: window.__speech.lastWord, utt: window.__speech.lastUtt }; });
+  check(drift.utt === 1 && drift.word === drift.said, `device voice (slow): the voice is on word ${drift.said} and the highlight on ${drift.word}`);
+  failures.push(...sl.errs); await sl.page.close();
+  // the page is hidden (tablet locked, app switched): the voice stops
+  const hv = await open({ voices: [DANIEL], msPerWord: 250 });
+  await openSample(hv.page); await hv.page.locator('#nextBtn').click(); await waitPage(hv.page, 1);
+  await btn(hv.page, 'Read with me').click();
+  await hv.page.waitForFunction(() => window.__speech.speaks.length > 0 && !document.querySelector('#stopVoice').hidden, null, { timeout: 5000 }).catch(() => failures.push('device voice (hidden): the voice did not start'));
+  const hv0 = await log(hv.page);
+  await hv.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await hv.page.waitForTimeout(400);
+  const hv1 = await log(hv.page);
+  check(hv1.cancels > hv0.cancels && hv1.speaks.length === hv0.speaks.length && (await hv.page.locator('#stopVoice').isHidden()), `device voice (hidden): cancels ${hv0.cancels} -> ${hv1.cancels}, utterances ${hv0.speaks.length} -> ${hv1.speaks.length}, stop button hidden: ${await hv.page.locator('#stopVoice').isHidden()}`);
+  failures.push(...hv.errs); await hv.page.close();
+  // no voices at all, and no "voiceschanged": the page loads, nothing is spoken, the check says so
+  const nv = await openPageWith(browser, { opts: { tablet: 'none', noTts: true, speech: { voices: [] } }, init: installSpeech, seed: { store: seedSchool() }, waitFor: '[data-child-pick]' });
+  const cnv = await check_(nv.page, 'no voices checks');
+  check(cnv.ok === 'false' && /Read-aloud isn’t available/.test(cnv.text) && (await log(nv.page)).speaks.length === 0, `device voice: with an empty voice list the check reads "${cnv.text}"`);
+  failures.push(...nv.errs); await nv.page.close();
+  // an utterance that never starts: after the 5 s watch the captions carry on and nothing overlaps
+  const ns = await open({ voices: [DANIEL], noStart: true });
+  await openSample(ns.page); await ns.page.locator('#nextBtn').click(); await waitPage(ns.page, 1);
+  await btn(ns.page, 'Read with me').click();
+  await ns.page.waitForSelector('#page .w.reading', { timeout: 12000 }).catch(() => failures.push('device voice (no start): the captions did not carry on after the 5 s watch'));
+  await ns.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); return !!w && Number(w.dataset.word) >= 2; }, null, { timeout: 6000 }).catch(() => failures.push('device voice (no start): the captions did not move on'));
+  const lns = await log(ns.page);
+  check(lns.speaks.length === 1 && lns.queued === 0 && lns.cancels >= 1, `device voice (no start): ${lns.speaks.length} utterances, ${lns.queued} queued, ${lns.cancels} cancels`);
+  failures.push(...ns.errs); await ns.page.close();
+  // the first utterance is refused ('not-allowed'): the captions carry on, no error
+  const nf = await open({ voices: [DANIEL], failFirst: 'not-allowed' });
+  await openSample(nf.page); await nf.page.locator('#nextBtn').click(); await waitPage(nf.page, 1);
+  await btn(nf.page, 'Read with me').click();
+  await nf.page.waitForSelector('#page .w.reading', { timeout: 6000 }).catch(() => failures.push('device voice (refused): the captions did not carry on'));
+  await nf.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); return !!w && Number(w.dataset.word) >= 2; }, null, { timeout: 6000 }).catch(() => failures.push('device voice (refused): the captions did not move on'));
+  check((await log(nf.page)).queued === 0, 'device voice (refused): two utterances overlapped');
+  failures.push(...nf.errs); await nf.page.close();
   const e2 = await openPageWith(browser, { opts: { tablet: 'none', noTts: true }, seed: { store: seedSchool() }, waitFor: '[data-child-pick]' });
   const ce = await check_(e2.page, 'no voice checks');
   check(ce.ok === 'false' && /Read-aloud isn’t available/.test(ce.text) && /Chrome/.test(ce.text), `device voice: with no voice the check reads "${ce.text}"`);

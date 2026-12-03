@@ -3031,7 +3031,7 @@ async function deviceVoice() {
     const items = typeof what === "string" ? [{ text: what }] : Array.isArray(what) ? what : [];
     if (cur) endRun(cur, { code: "stopped", message: "replaced" }, true); /* two voices never overlap */
     try { synth.cancel(); } catch {}
-    const rate = Number(o && o.rate) > 0 ? Number(o.rate) : rateNow;
+    if (Number(o && o.rate) > 0) rateNow = Number(o.rate); /* rateNow is the reader's pace right now (speak sets it, setRate changes it); the positions below follow it as the reader does */
     return new Promise((resolve, reject) => {
       const run = { over: false, resolve, reject, watch: null, fb: null, step: null, u: null, spoke: false };
       cur = run;
@@ -3041,10 +3041,10 @@ async function deviceVoice() {
         const text = String((items[i] && items[i].text) || "");
         if (!text.trim()) { play(i + 1); return; }
         const nWords = (text.match(/\S+/g) || []).length;
-        const u = new Utt(text); u.voice = voice; u.lang = voice.lang; u.rate = rate * 0.9;
+        const u = new Utt(text); u.voice = voice; u.lang = voice.lang; u.rate = rateNow * 0.9;
         run.u = u; /* kept so the browser cannot throw it away before it ends */
         let boundary = false;
-        const pos = (n) => fire("pos", { line: i, ms: (n + 0.01) * 380 / rate }); /* the reader divides by 380 / rate and rounds down: a hair over, so it lands on word n */
+        const pos = (n) => fire("pos", { line: i, ms: (n + 0.01) * 380 / rateNow }); /* the reader divides by 380 / its live rate and rounds down: a hair over, so it lands on word n */
         u.onstart = () => {
           if (run.over || run.u !== u) return; clearTimeout(run.watch);
           if (!run.spoke) { run.spoke = true; fire("state", { state: "speaking" }); }
@@ -3052,7 +3052,7 @@ async function deviceVoice() {
           run.fb = setTimeout(() => { /* this voice sends no word events: step along at the same pace the reader assumes */
             if (run.over || run.u !== u || boundary) return;
             let n = 1;
-            const tick = () => { if (run.over || run.u !== u || boundary || n >= nWords) return; pos(n++); run.step = setTimeout(tick, 380 / rate); };
+            const tick = () => { if (run.over || run.u !== u || boundary || n >= nWords) return; pos(n++); run.step = setTimeout(tick, 380 / rateNow); };
             tick();
           }, 600);
         };
@@ -3081,8 +3081,9 @@ async function deviceVoice() {
     });
   };
   /* iOS lets speechSynthesis speak only after a tap: the first tap, anywhere, sends one silent utterance to unlock it (once per page load, device voice only). It has no handlers, so nothing in the reader sees it; a real speak() cancels first anyway. */
-  const EV = ["pointerdown", "touchend", "click", "keydown"];
-  const prime = () => {
+  const EV = ["touchend", "click", "keydown"]; /* not pointerdown: on a touch screen it comes before the tap is a user activation for WebKit. Escape is not an activation either. */
+  const prime = (e) => {
+    if (e && e.type === "keydown" && e.key === "Escape") return;
     EV.forEach((t) => { try { document.removeEventListener(t, prime, true); } catch {} });
     try { const u = new Utt(" "); u.volume = 0; u.voice = voice; u.lang = voice.lang; synth.speak(u); } catch {}
   };
@@ -3543,7 +3544,7 @@ const Store = {
 };
 
 window.addEventListener("pagehide", () => Store.flushAll());
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") Store.flushAll(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { Store.flushAll(); try { narStop(); } catch {} } }); /* a locked tablet or another app: the voice stops (Claude's or the tablet's own) */
 
 /* ---------- app state and chrome ---------- */
 const state = { step: "ask", age: "7–9", question: "", book: null, bookId: null, reflection: "", interest: "", teacherObs: "", ctl: null, askText: "", topicId: null }; /* topicId: the topic the child is asking inside, if any */
@@ -4742,7 +4743,7 @@ Teacher.readReviews = async function (miss) {
         else { /* an older hold has no alert id: look for the alert a teacher raised for this book */
           try { if (!flagItems) flagItems = (await dbCap.collection(`flags/${cid}/items`).get()).docs.map((f) => f.data() || {}); has = flagItems.some((f) => f.source === "teacher" && (f.bookId === x.id || (f.question && f.question === v.question))); } catch { has = true; if (miss) miss.n++; }
         }
-        if (!has) { let nt = {}; try { const sn = await noteRef(cid, x.id).get(); if (sn.exists) nt = sn.data() || {}; } catch {} held.push({ ...v, cid, id: x.id, itemFlagId: v.flagId || null, savedNote: strOf(nt.teacherNote, "", 300), savedTier: nt.raiseTier === "risk" ? "risk" : "sensitive" }); }
+        if (!has) { let nt = {}; try { const sn = await noteRef(cid, x.id).get(); if (sn.exists) nt = sn.data() || {}; } catch { if (miss) miss.n++; } held.push({ ...v, cid, id: x.id, itemFlagId: v.flagId || null, savedNote: strOf(nt.teacherNote, "", 300), savedTier: nt.raiseTier === "risk" ? "risk" : "sensitive" }); }
       }
     }
   }
@@ -4843,7 +4844,7 @@ Teacher.load = async function (miss) {
     rows = await this.readAll(true, miss); /* every alert: the handled ones are counted for the reminder about alerts nobody has marked as recorded, even when they are not shown */
     const st = await dbCap.doc("staff/settings").get();
     if (st.exists) { const v = st.data() || {}; this.dsl = { name: strOf(v.dslName, "", 120), contact: strOf(v.dslContact, "", 160) }; }
-    for (const r of rows) { try { const sn = await noteRef(r.cid, r.id).get(); if (sn.exists) { const v = sn.data() || {}; r.teacherNote = strOf(v.teacherNote, "", 300); r.handledAt = v.handledAt; r.handledBy = v.handledBy; r.recordedAt = Number(v.recordedAt) || null; r.recordedBy = strOf(v.recordedBy, "", 120) || null; } } catch {} }
+    for (const r of rows) { try { const sn = await noteRef(r.cid, r.id).get(); if (sn.exists) { const v = sn.data() || {}; r.teacherNote = strOf(v.teacherNote, "", 300); r.handledAt = v.handledAt; r.handledBy = v.handledBy; r.recordedAt = Number(v.recordedAt) || null; r.recordedBy = strOf(v.recordedBy, "", 120) || null; } } catch { if (miss) miss.n++; } }
   } catch { this.rows = []; return false; }
   const isOpen = (r) => (OPEN.includes(r.status) ? 0 : 1);
   rows.sort((a, b) => isOpen(a) - isOpen(b) || (b.tier === "risk") - (a.tier === "risk") || (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || (a.createdAt || 0) - (b.createdAt || 0));
@@ -5410,11 +5411,11 @@ function paintBooks(okBooks) {
   }
   if (Teacher.held.length) { if ($("#inboxEmpty", list)) $("#inboxEmpty", list).remove(); list.append(...Teacher.held.map((r) => heldRow(r, inboxDone))); } /* under the safety alerts */
 }
-/* While the inbox is being drawn its Refresh button is off (a press then would draw twice, and the second drawing would lose a typed note). It comes on when every drawing that is running has ended, by whichever way it ended. */
+/* While the inbox is being drawn its Refresh button is off (a press then would draw twice, and the second drawing would lose a typed note). It comes on when the latest drawing has ended, by whichever way it ended (an older one that never answers does not hold it off). */
 async function renderTeacher(msg = "") {
-  Teacher.drawing++;
+  const mine = Teacher.drawSeq = (Teacher.drawSeq || 0) + 1; Teacher.drawing = mine; /* drawing: the latest drawing still running (0 when it has ended); an earlier drawing that never settles can't keep the button off */
   try { await drawTeacher(msg); }
-  finally { if (--Teacher.drawing === 0) { const b = $("#inboxRefresh"); if (b && !Teacher.refreshing) { b.disabled = false; b.removeAttribute("aria-busy"); } } }
+  finally { if (Teacher.drawing === mine) { Teacher.drawing = 0; const b = $("#inboxRefresh"); if (b && !Teacher.refreshing) { b.disabled = false; b.removeAttribute("aria-busy"); } } }
 }
 async function drawTeacher(msg) {
   if (!Teacher.is) { renderAsk(); return; } /* a child's tablet never shows a teacher screen */
