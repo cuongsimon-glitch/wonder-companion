@@ -33,7 +33,17 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   never sign in. The school must confirm teacher-led use with Anthropic before children use it. A
   school-run version on the Claude API is the later plan (`docs/school-app-plan.md`, not yet written).
 - `tts` and `dictation` are null in Safari and the Claude mobile apps; they need a Chromium browser
-  tab (Chrome on Android, a Chromebook) or the Claude desktop app. iPads may get neither.
+  tab (Chrome on Android, a Chromebook) or the Claude desktop app. iPads may get neither. Seen on the
+  user's iPhone in the Claude app on 2026-12-02: read-aloud said nothing.
+- **Version 9 device voice:** when Claude's `tts` is missing, read-aloud uses the tablet's own voice
+  (`speechSynthesis`), on-device voices only (`localService === true`, English, `en-GB` first). Built and
+  tested with stand-ins only. Not known yet: whether the Claude iPhone/iPad app's webview has
+  `speechSynthesis`, whether the first-tap "primer" (a silent utterance on `touchend`, `click` or
+  `keydown`) unlocks it on iOS, and how real word events behave. If a voice never starts, captions carry
+  on after 5 s. The voice is chosen once per page load: voices that arrive after 1.5 s are missed until a
+  reload, and on a device with `speechSynthesis` but no voices, start-up waits up to 1.5 s (inside
+  `capsReady`). Reading stops when the page is hidden (tablet locked, app switched) and doesn't resume.
+  Voice typing (`dictation`) has no fallback.
 - Not yet seen live: a live AI book, the AI fact check, real `tts` word timing (estimated at about
   380 ms a word), real downloads, real sign-in, and whether Andika loads on the published page.
   Live AI stories are only validated against synthetic input; a real model may return JSON that
@@ -80,7 +90,11 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   only the "Teacher (n)" count (and urgent banners). A new book appears in the list after the teacher
   leaves and reopens the inbox, or does something that redraws it. Seen 2026-12-01 with
   `tests/tools/teacher-demo.js` (stand-ins): 5 rows before and after, "Teacher (8)" → "Teacher (9)",
-  6 rows after reopening.
+  6 rows after reopening. **Version 9** adds a "Refresh" button beside Set-up: the 2-minute check turns it
+  into "Refresh (<n> new)" (counted by item, so an item handled on another tablet doesn't hide a new one)
+  and announces it once; pressing it redraws in place, keeping scroll and unsaved notes. Any failed read
+  during a Refresh keeps the screen as it was and says "The inbox could not be refreshed…". The list
+  still doesn't redraw by itself, and Refresh doesn't redraw the reports or keepsake sections.
 - The teacher's own tablet opens the inbox and Set-up without the PIN (by design: the PIN keeps teacher
   screens off a child's tablet). Keep the teacher's tablet with the teacher, or lock its screen.
 
@@ -161,7 +175,14 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   page-turn timing have each failed once and passed when run alone. Run a failing part alone before
   assuming a bug. On 2026-12-02 it happened in two full runs in a row: `resuming` ("the saved book is not
   there after the reload") after a CSS-only change, passing alone 3 times out of 3; then `reducedMotion`
-  ("the page turns took 124, 121, 110 ms"), passing alone twice.
+  ("the page turns took 124, 121, 110 ms"), passing alone twice. On 2026-12-03, on the final Version 9
+  code, `resuming` failed again in 1 of 2 full runs with the same message and passed alone 3 times out of
+  3. It has now failed in about 3 of 8 full runs, the first time after a CSS-only change, so it isn't from
+  Version 9; but it fails often enough to look into (a real race on slow storage, or the test's timing).
+- Two parts of the page sharing one class name can quietly break each other's layout: the teacher's
+  fact-check `.fact` styles squeezed the child's lesson text to 28 px from the teacher's-tablet build until
+  2026-12-02, and every full run passed. The `lessonBox` part now checks the text's width. Look at reader
+  screenshots, and prefix new class names or scope them to their own container.
 - The swipe on the shown report is tested with real touch events (a `hasTouch` context and CDP), not
   on a real tablet.
 - Timing bugs can hide in a passing smoke test: the save race passed `SMOKE_ONLY` runs and failed
