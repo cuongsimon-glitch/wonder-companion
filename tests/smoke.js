@@ -28,7 +28,7 @@ const shot = async (page, name, fullPage = false) => {
 const KINDS = ['cover', 'story', 'story', 'lesson', 'story', 'lesson', 'story', 'story', 'lesson', 'story', 'story', 'answer', 'recap'];
 const MOODS = { 4: 'down', 6: 'down', 7: 'low', 9: 'triumph', 3: 'up', 5: 'up', 8: 'rising' };
 const LESSON_TITLES = ['The camera feels warmth', 'Night photos are grey', 'Computers learn from labelled photos'];
-const ANSWER_START = 'Yes! A sensor can notice when a visitor comes';
+const ANSWER_START = 'In the real world, trail cameras feel the warmth of animals';
 const LAST = 12;
 
 function watchErrors(page) {
@@ -180,10 +180,10 @@ async function everyPage(browser) {
   check(seen[11].labels >= 3, 'page 11: the diagram labels are missing');
   check(seen[12].recap === 3, `page 12: recap shows ${seen[12].recap} lessons`);
   check(await page.locator('#page #recapList li svg').count() === 3, 'page 12: lesson thumbnails missing');
-  check(((await page.locator('#page').textContent()) || '').includes('Walk around the school garden'), 'page 12: the at-home activity is missing');
+  check(((await page.locator('#page').textContent()) || '').includes('draw a map of where a fox might walk'), 'page 12: the at-home activity is missing');
   await page.locator('.dot[data-i="11"]').click(); await waitPage(page, 11);
   check(((await page.locator('#answerLine').textContent()) || '').includes(ANSWER_START), 'page 11: the plain answer is not shown');
-  check(((await page.locator('#page').textContent()) || '').includes('Pip is pretend. Foxes are real.'), 'page 11: the "Pip is pretend. Foxes are real." line is missing');
+  check(((await page.locator('#page .read').first().textContent()) || '').includes(ANSWER_START) && !/Pip is pretend/.test((await page.locator('#page').textContent()) || ''), 'page 11: the page words are not the plain answer, or still say "Pip is pretend"');
   for (const n of [3, 5, 8]) { await page.locator(`.dot[data-i="${n}"]`).click(); await waitPage(page, n); check((await page.locator('#page .fact').count()) === 1, `page ${n}: the fact line is missing`); }
   // the dots show the mood of each page
   const tones = await page.locator('.dot').evaluateAll((ds) => ds.map((d) => d.dataset.tone));
@@ -341,7 +341,7 @@ async function reflectAndNote(browser) {
   await btn(page, 'Make the family note').click();
   check((await page.locator('h2').first().textContent()).trim() === 'Note for the family', 'note: heading wrong');
   const note = (await page.locator('#noteCard').textContent()) || '';
-  for (const s of ['Could a camera tell when a fox visits?', ANSWER_START, ...LESSON_TITLES, 'The camera feels warmth, then a computer guesses what it saw.', 'I’ll read', 'Read all the way through 1 time', 'Walk around the school garden']) check(note.includes(s), `note: missing "${s}"`);
+  for (const s of ['Could a camera tell when a fox visits?', ANSWER_START, ...LESSON_TITLES, 'The camera feels warmth, then a computer guesses what it saw.', 'I’ll read', 'Read all the way through 1 time', 'draw a map of where a fox might walk']) check(note.includes(s), `note: missing "${s}"`);
   check(!/clever/i.test(note), 'note: uses "clever"');
   check((await page.locator('#noteLessons li').count()) === 3, 'note: expected 3 lessons');
   await noJunkText(page, 'family note');
@@ -543,7 +543,7 @@ function installStubs() {
       villain: { name: 'Grumbly Fog', type: 'fog', color: '#8a5cc2' },
       facts_to_check: ['Sunlight is a mix of colours.'], materials: [], needs_teacher: false, teacher_note: '',
       pages: kinds.map((k, i) => ({ kind: k, beat: 'b' + i, mood: moods[i], lesson: k === 'lesson' ? 'l' + (kinds.slice(0, i + 1).filter((x) => x === 'lesson').length) : null,
-        text: i === 2 ? HERO + ' saw a fox on page 2.' : i === 0 ? 'Why is the sky blue? ' + HERO + ' is about to find out!' : k === 'answer' ? 'Pip is pretend. The sky is real.' : HERO + ' looked up at the sky on page ' + i + '.',
+        text: i === 2 ? HERO + ' saw a fox on page 2.' : i === 0 ? 'Why is the sky blue? ' + HERO + ' is about to find out!' : k === 'answer' ? 'In the real world, air scatters blue light.' : HERO + ' looked up at the sky on page ' + i + '.',
         prompt: i === 1 ? 'What colour is the sky?' : '', glow: null,
         scene: { setting: i === 3 ? 'constructor' : k === 'answer' ? 'plain' : ['sky', 'garden', 'riverbank'][i % 3], time: 'day', weather: i === 4 ? 'wind' : 'clear', cast: k === 'answer' ? [{ who: 'bird', at: 'right', pose: 'fly' }] : [{ who: 'pip', at: 'left', pose: ['stand', 'cheer', 'point', 'laugh'][i % 4] }, { who: 'unicorn', at: 'right' }], props: [{ what: ['sun', 'cloud', 'kite', 'rainbow', 'globe', 'umbrella'][i % 6], at: 'centre' }, { what: 'nonsense', at: 'left' }, { what: 'constructor', at: 'right' }], labels: k === 'lesson' ? [{ on: 'sun', text: 'the sun' }] : [], action: i === 4 ? 'slip' : i === 5 ? 'cartwheel' : null } })),
       at_home: 'Look at the sky at noon and at sunset and draw both.', wonder_prompt: 'Why is the sunset red?'
@@ -675,7 +675,7 @@ async function writeABook(browser) {
   await btn(page, 'Make my book').click();
   await page.locator('#approve').waitFor();
   const prompt = await page.evaluate(() => window.__stub.log.prompts[0]);
-  check(/EXACTLY 12 pages/.test(prompt) && /Why is the sky blue\?/.test(prompt) && /trail_camera/.test(prompt) && /never more than 60 words/i.test(prompt) && /aged 7–9/.test(prompt), 'the book prompt is missing its rules, the age or the question');
+  check(/EXACTLY 12 pages/.test(prompt) && /Why is the sky blue\?/.test(prompt) && /trail_camera/.test(prompt) && /about 25 words/.test(prompt) && /never more than 35 words/i.test(prompt) && /aged 7–9/.test(prompt), 'the book prompt is missing its rules, the age or the question');
   check(/animal poses \([^)]*squirrel[^)]*\)/.test(prompt) && /cast "who": [^\n]*squirrel/.test(prompt), 'the book prompt does not list the squirrel');
   check((await page.locator('#lessonList li').count()) === 3, 'new book: expected 3 lessons in the teacher check');
   check((await page.locator('#outline li').count()) === 13, 'new book: expected 13 outline rows');
@@ -726,16 +726,99 @@ async function writeABook(browser) {
   check((((await yo.page.locator('#page .read').first().textContent()) || '').length) > 600, 'ages 10-11: a long page was cut short');
   check(fs1011 >= 20 && fs1011 <= 24 && fs1011 < fs46, `ages 10-11 text is ${fs1011}px; expected 20 to 24 and smaller than ages 4-6`);
   check((await yo.page.locator('#modeSeg').getAttribute('data-mode')) === 'self', 'a book for ages 10-11 did not open in "I’ll read"');
-  // a 4-6 child asks: the book prompt is for ages 4-6 (30 words a page), and the stand-in's book comes back for 4-6
+  // a 4-6 child asks: the book prompt is for ages 4-6 (about 15 words a page), and the stand-in's book comes back for 4-6
   await yo.page.locator('#toShelf').click(); await yo.page.locator('#libBack').click(); await yo.page.locator('#q').waitFor();
   await yo.page.locator('#q').fill('Why is the sky blue?'); await btn(yo.page, 'Make my book').click();
   await yo.page.locator('#waitH').waitFor();
   const p46 = await yo.page.evaluate(() => window.__stub.log.prompts.slice());
-  check(p46.length === 1 && /aged 4–6/.test(p46[0]) && /never more than 30 words/i.test(p46[0]) && /15 to 30 words a page/.test(p46[0]), `a 4-6 child's book prompt is wrong: ${(p46[0] || '').slice(0, 80)}`);
+  check(p46.length === 1 && /aged 4–6/.test(p46[0]) && /never more than 20 words/i.test(p46[0]) && /about 15 words/.test(p46[0]), `a 4-6 child's book prompt is wrong: ${(p46[0] || '').slice(0, 80)}`);
   const it46 = Object.entries(await stubStore(yo.page)).find(([k]) => /^reviews\/c_test\/items\/book-r/.test(k));
   check(it46 && it46[1].age === '4–6' && it46[1].book.age_band === '4–6', `a 4-6 child's book was not made for 4-6: ${JSON.stringify(it46 && it46[1].age)}`);
   failures.push(...yo.errs);
   await yo.page.close();
+}
+
+// v10) Version 10, Task 1: the book's words. The format mark, the new prompt, the sample book and the teacher's fact-check list
+async function v10Book(browser) {
+  // a) the prompt, the sample book, the stand-in answer and "What if", and the fact-check list (all pure page functions)
+  const { page, errs } = await newPage(browser, { width: 1100, height: 760 });
+  await page.goto(pageUrl + '#fast');
+  const r = await page.evaluate(() => {
+    const { buildPrompt, validBook, factList, factPrompt, DEMO, BAND, isSubtitled } = window.__book;
+    const words = (t) => String(t).split(/\s+/).filter(Boolean).length, clone = (o) => JSON.parse(JSON.stringify(o));
+    const prompts = Object.fromEntries(['4–6', '7–9', '10–11'].map((a) => [a, buildPrompt('Why is the sky blue?', a)]));
+    const gentle = buildPrompt('Why do leaves fall?', '7–9', { gentle: true });
+    const old = clone(DEMO); delete old.format;
+    const noAns = clone(DEMO); delete noAns.format; delete noAns.wonder_prompt; noAns.pages = noAns.pages.filter((p) => p.kind !== 'answer');
+    const filled = validBook(noAns, '7–9');
+    const kept = validBook(clone(DEMO), '7–9'), plain = validBook(old, '7–9'), odd = validBook({ ...clone(DEMO), format: 'other' }, '7–9');
+    const fl = factList(DEMO), flOld = factList(old);
+    return {
+      prompts, gentle, demo: { format: DEMO.format, maxWords: Math.max(...DEMO.pages.map((p) => words(p.text))), answer: DEMO.answer, wonder: DEMO.wonder_prompt, atHome: DEMO.at_home, pretend: JSON.stringify(DEMO).includes('Pip is pretend'), pages: DEMO.pages.length, kinds: DEMO.pages.map((p) => p.kind).join(','), answerText: DEMO.pages[11].text, lastText: DEMO.pages[12].text, flags: validBook(clone(DEMO), '7–9').flags },
+      filled: filled && { answer: filled.pages.find((p) => p.kind === 'answer')?.text, wonder: filled.wonder_prompt },
+      keeps: { kept: kept && kept.format, plain: plain && plain.format, odd: odd && odd.format },
+      fl: fl.map((f) => ({ label: f.label, text: f.text, page: f.page })), flOld: flOld.map((f) => f.label),
+      lessonWords: [3, 5, 8].map((n) => DEMO.pages[n].text), facts: DEMO.lessons.map((l) => l.fact),
+      fp: factPrompt(fl, null), fpOld: factPrompt(flOld, null), isSub: [isSubtitled(DEMO), isSubtitled(old), isSubtitled(null)],
+      band: { a: [BAND['4–6'].words, BAND['4–6'].max], b: [BAND['7–9'].words, BAND['7–9'].max], c: [BAND['10–11'].words, BAND['10–11'].max] }
+    };
+  });
+  const P = r.prompts;
+  for (const [age, about, max] of [['4–6', 15, 20], ['7–9', 25, 35], ['10–11', 40, 55]]) {
+    check(new RegExp(`about ${about} words`).test(P[age]) && new RegExp(`never more than ${max}`, 'i').test(P[age]), `v10 prompt (ages ${age}): it does not say "about ${about} words" and "never more than ${max}"`);
+    check(!/never more than (30|60|100) words/i.test(P[age]), `v10 prompt (ages ${age}): the old word limit is still there`);
+  }
+  check(JSON.stringify(r.band) === JSON.stringify({ a: [15, 20], b: [25, 35], c: [40, 55] }), `v10: BAND words and max are ${JSON.stringify(r.band)}`);
+  for (const [name, t] of [['7–9', P['7–9']], ['gentle', r.gentle]]) {
+    check(/In the real world/.test(t) && /What if/.test(t) && /You could/.test(t), `v10 prompt (${name}): "In the real world", "What if" or "You could" is missing`);
+    const pretend = t.split('\n').filter((l) => /Pip is pretend/.test(l));
+    check(pretend.length >= 1 && pretend.every((l) => /\bnever (write|say)\b/i.test(l)), `v10 prompt (${name}): "Pip is pretend" appears outside a "never write" rule: ${JSON.stringify(pretend).slice(0, 200)}`);
+    check(!/The text says "Pip is pretend/.test(t) && !/Pip is pretend\. Everything \[HERO\]/.test(t) && !/Pip is pretend\. \[/.test(t), `v10 prompt (${name}): an old line that says "Pip is pretend" is still there`);
+    check(!/recaps the lessons|no open question|Do not repeat the lesson's wording/.test(t), `v10 prompt (${name}): an old rule is still there`);
+  }
+  check(/EXACTLY 12 pages/.test(P['7–9']) && /\[HERO\]/.test(P['7–9']) && /safe|sensitive subject/.test(P['7–9']), 'v10 prompt: the unchanged rules went missing');
+  const d = r.demo;
+  check(d.format === 'subtitles' && d.pages === 13 && d.kinds === 'cover,story,story,lesson,story,lesson,story,story,lesson,story,story,answer,recap', `v10 DEMO: format "${d.format}", ${d.pages} pages, kinds ${d.kinds}`);
+  check(d.maxWords <= 35, `v10 DEMO: a page has ${d.maxWords} words, more than 35`);
+  check(/^In the real world/.test(d.answer) && /^What if/.test(d.wonder) && /^You could/.test(d.atHome) && !d.pretend, `v10 DEMO: answer "${d.answer.slice(0, 30)}", wonder "${d.wonder.slice(0, 20)}", at home "${d.atHome.slice(0, 20)}", pretend ${d.pretend}`);
+  check(d.answerText === d.answer && d.lastText === d.wonder, 'v10 DEMO: page 11 does not repeat the answer, or page 12 the What-if question');
+  check(d.flags.length === 0, `v10 DEMO: the sample book has flags: ${JSON.stringify(d.flags)}`);
+  check(r.keeps.kept === 'subtitles' && r.keeps.plain === undefined && r.keeps.odd === undefined, `v10 validBook: format kept ${r.keeps.kept}, added to an older book ${r.keeps.plain}, odd value ${r.keeps.odd}`);
+  check(r.isSub && r.isSub[0] === true && r.isSub[1] === false && r.isSub[2] === false, `v10: isSubtitled gave ${JSON.stringify(r.isSub)}`);
+  check(r.filled && !/Pip is pretend/.test(r.filled.answer) && /^What if/.test(r.filled.wonder), `v10 validBook: the built answer page says "${r.filled && r.filled.answer}" and the stand-in wonder_prompt "${r.filled && r.filled.wonder}"`);
+  check(r.fl.map((f) => f.label).join('|') === 'Lesson 1|Lesson 2|Lesson 3|The answer', `v10 fact list: ${r.fl.map((f) => f.label)}`);
+  r.fl.slice(0, 3).forEach((f, i) => check(f.text.includes(r.lessonWords[i].replace(/\s+/g, ' ').slice(0, 30).replace('[HERO]', '[HERO]')) && f.text.includes(r.facts[i].slice(0, 30)) && f.page === [3, 5, 8][i], `v10 fact list: ${f.label} is "${f.text.slice(0, 80)}" (page ${f.page})`));
+  check(/imagination, not a fact/.test(r.fp) && /Pip is a pretend sprout/.test(r.fp) && !/The recap/.test(r.fp) && /Lesson 3/.test(r.fp) && /The answer/.test(r.fp), 'v10 fact prompt: for a marked book it is missing the imagination line, or still has "The recap"');
+  check(r.flOld.join('|') === 'Lesson 1|Lesson 2|Lesson 3|The answer|The recap' && /The recap/.test(r.fpOld) && !/imagination, not a fact/.test(r.fpOld), `v10 fact list: an older book gives ${r.flOld}`);
+  failures.push(...errs);
+  await page.close();
+
+  // b) the mark on a book written on a child's tablet, kept after a teacher approves it; an older book waiting for a teacher stays unmarked
+  const NAMES = { c_zoe01: 'Zoë-Test' };
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const base = await stubStore(kid.page), pr = await kid.page.evaluate(() => window.__stub.log.prompts.slice());
+  failures.push(...kid.errs); await kid.page.close();
+  check(pr.length === 1 && /about 25 words/.test(pr[0]) && /never more than 35/i.test(pr[0]), 'v10: the stand-in AI was not given the new prompt');
+  const newKey = Object.keys(base).find((k) => /^reviews\/c_zoe01\/items\/book-r/.test(k)), newId = newKey.split('/').pop();
+  check(base[newKey].book.format === 'subtitles', `v10: the stored review's book has format "${base[newKey].book.format}", not "subtitles"`);
+  const oldBook = JSON.parse(JSON.stringify(base[newKey])); delete oldBook.book.format; oldBook.createdAt += 7; oldBook.question = 'Why do cats purr?';
+  const seed = { ...base, 'reviews/c_zoe01': { pending: 2, latestAt: oldBook.createdAt }, 'reviews/c_zoe01/items/book-rold': oldBook };
+  const T = await openPageWith(browser, { opts: { names: NAMES, classifierTier: 'safe', facts: FACT_PLAN }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
+  const tp = T.page;
+  for (const id of [newId, 'book-rold']) {
+    await tp.locator(`[data-book-review="${id}"] [data-act="open-book"]`).click(); await tp.locator('#approveBtn').click(); await tp.locator('#decision #undoBtn').waitFor({ timeout: 8000 });
+    if (id === newId) check((await tp.locator('#factList li').count()) === 4 && !/The recap/.test((await tp.locator('#factList').textContent()) || ''), 'v10: the check screen for a marked book does not list 4 facts without the recap');
+    await tp.locator('#checkBack').click(); await tp.locator('#bookList').waitFor().catch(() => {});
+  }
+  const tst = await stubStore(tp); failures.push(...T.errs); await tp.close();
+  check(tst[newKey].status === 'approved' && tst['reviews/c_zoe01/items/book-rold'].status === 'approved' && tst['reviews/c_zoe01/items/book-rold'].book.format === undefined, 'v10: both books were not approved as expected');
+  const C = await openPageWith(browser, { opts: { names: NAMES }, seed: { store: tst }, session: { uid: 'c_zoe01' } });
+  await C.page.waitForFunction(() => { const s = window.__stub.store; return Object.keys(s).filter((k) => /^shelves\/c_zoe01\/books\/book-r/.test(k)).length >= 2; }, null, { timeout: 10000 }).catch(() => failures.push('v10: the approved books did not reach the child\'s shelf'));
+  const shelf = await stubStore(C.page); failures.push(...C.errs); await C.page.close();
+  const sNew = shelf['shelves/c_zoe01/books/' + newId], sOld = shelf['shelves/c_zoe01/books/book-rold'];
+  check(sNew && sNew.book.format === 'subtitles', `v10: the approved book on the shelf has format "${sNew && sNew.book.format}"`);
+  check(sOld && sOld.book.format === undefined, `v10: the older book on the shelf has format "${sOld && sOld.book.format}"`);
 }
 
 // m) Home is drawn again when the capabilities arrive late, keeping what was typed and the cursor
@@ -1411,7 +1494,7 @@ async function inboxFlow(browser) {
   await p2.locator('#approve').waitFor();
   const gp = await p2.evaluate(() => window.__stub.log.prompts);
   check(gp.length === 1 && /GENTLE VERSION/.test(gp[0]) && /Why did my grandma die\?/.test(gp[0]), 'inbox: the gentle book prompt is missing the gentle rules or the question');
-  check(/aged 4–6/.test(gp[0]) && /never more than 30 words/i.test(gp[0]), `inbox: the gentle book prompt is not for the child's age band (4-6): ${(gp[0] || '').slice(0, 90)}`);
+  check(/aged 4–6/.test(gp[0]) && /never more than 20 words/i.test(gp[0]), `inbox: the gentle book prompt is not for the child's age band (4-6): ${(gp[0] || '').slice(0, 90)}`);
   // "Write a different version" keeps the child's age band too
   await btn(p2, 'Write a different version').click();
   await p2.waitForFunction(() => window.__stub.log.prompts.length === 2, null, { timeout: 8000 }).catch(() => failures.push('inbox: "Write a different version" did not write a second book'));
@@ -1421,7 +1504,7 @@ async function inboxFlow(browser) {
   check(((await p2.locator('#panel .lead').first().textContent()) || '').includes('Ages 4–6'), 'inbox: the gentle book was not made for ages 4-6');
   check((await p2.locator('#approve').textContent()) === 'Approve and release to the child’s shelf', 'inbox: the check screen does not offer to release');
   await p2.locator('#factList li[data-verdict]').first().waitFor({ timeout: 6000 }).catch(() => failures.push('inbox: the gentle book has no fact check'));
-  check((await p2.locator('#factList li[data-verdict]').count()) === 5 && (await p2.locator('#approveBtn, #notThis').count()) === 0, 'inbox: the gentle book check screen has no fact check, or offers "Approve"/"Not this one" for a book that is not a child\'s new book');
+  check((await p2.locator('#factList li[data-verdict]').count()) === 4 && (await p2.locator('#approveBtn, #notThis').count()) === 0, 'inbox: the gentle book check screen has no fact check, or offers "Approve"/"Not this one" for a book that is not a child\'s new book');
   check(!Object.keys(await stubStore(p2)).some((k) => k.startsWith('shelves/u_teacher/books/book-')), 'inbox: the gentle book was saved on the teacher\'s own shelf before release');
   await p2.locator('#approve').click();
   await p2.waitForSelector('#teacherStatus:has-text("Released")');
@@ -3192,7 +3275,7 @@ async function oddNames(browser) {
     const cv = await page.evaluate(() => ({ title: document.querySelector('#page .cover-title').textContent, bar: document.querySelector('.rtitle').textContent, text: document.querySelector('#page .read').textContent, label: document.querySelector('#page svg.scene').getAttribute('aria-label'), words: [...document.querySelectorAll('#page .w')].map((w) => w.dataset.word).join(',') === [...document.querySelectorAll('#page .w')].map((w, i) => i).join(',') }));
     check(cv.title === title && cv.bar === title && cv.text.includes(name) && cv.label.includes(name) && cv.words, `odd name ${name}: the book's cover is wrong: ${JSON.stringify(cv).slice(0, 200)}`);
     await noRaw(page, `${name} sample cover`);
-    for (const n of [1, 3, 12]) { await page.locator(`.dot[data-i="${n}"]`).click(); await waitPage(page, n); const t = await page.evaluate(() => document.querySelector('#page .txt').innerText); check(t.includes(name), `odd name ${name}: page ${n} does not show the name`); await noRaw(page, `${name} page ${n}`); await noJunkText(page, `${name} page ${n}`); }
+    for (const n of [1, 3, 9]) { await page.locator(`.dot[data-i="${n}"]`).click(); await waitPage(page, n); const t = await page.evaluate(() => document.querySelector('#page .txt').innerText); check(t.includes(name), `odd name ${name}: page ${n} does not show the name`); await noRaw(page, `${name} page ${n}`); await noJunkText(page, `${name} page ${n}`); }
     if (cid === 'c_odd03') await shot(page, 'odd-name-page.png');
     failures.push(...C.errs); await page.close();
   }
@@ -3628,26 +3711,26 @@ async function teacherTablet(browser) {
   await p.locator('#checkTitle').waitFor();
   check(((await p.locator('#checkTitle').textContent()) || '') === 'Zoë-Test asked: Why is the sky blue?', `teacher: the check screen title is "${await p.locator('#checkTitle').textContent()}"`);
   check(/Zoë-Test saw a fox on page 2/.test((await p.evaluate(() => { document.querySelector('.tcdot[data-i="2"]').click(); return document.querySelector('#tcText').textContent; })) || ''), 'teacher: the book does not show the child\'s name where the AI wrote [HERO]');
-  await p.waitForFunction(() => document.querySelectorAll('#factList li[data-verdict]').length === 5, null, { timeout: 8000 }).catch(() => failures.push('teacher: the fact check did not list 5 facts (3 lessons, the answer, the recap)'));
+  await p.waitForFunction(() => document.querySelectorAll('#factList li[data-verdict]').length === 4, null, { timeout: 8000 }).catch(() => failures.push('teacher: the fact check did not list 4 facts (3 lessons and the answer: a new book has no recap fact)'));
   const facts = await p.locator('#factList li').evaluateAll((ls) => ls.map((l) => ({ v: l.dataset.verdict, word: l.querySelector('.fverdict')?.textContent, reason: l.querySelector('.freason')?.textContent || '', fix: l.querySelector('.ffix')?.textContent || '', icon: !!l.querySelector('svg'), link: l.querySelector('[data-act="goto-page"]')?.textContent || '', text: l.textContent })));
-  check(facts.map((f) => f.word).join('|') === 'Looks right|Check this|Looks right|Looks wrong|Looks right', `teacher: the verdict words are ${facts.map((f) => f.word)}`);
+  check(facts.map((f) => f.word).join('|') === 'Looks right|Check this|Looks right|Looks wrong', `teacher: the verdict words are ${facts.map((f) => f.word)}`);
   check(facts.every((f) => f.icon && f.reason.length > 0 && f.reason.length <= 140), `teacher: a fact has no icon or no reason, or a reason over 140 characters: ${facts.map((f) => f.reason.length)}`);
-  check(facts[1].fix.includes('more than red light') && facts[3].fix.includes('scatters blue light') && !facts[0].fix && !facts[2].fix && !facts[4].fix, `teacher: the suggested fixes are wrong: ${JSON.stringify(facts.map((f) => f.fix))}`);
-  check(facts.map((f) => f.link).join('|') === 'Page 3|Page 5|Page 8|Page 11|Page 12', `teacher: the page links are ${facts.map((f) => f.link)}`);
+  check(facts[1].fix.includes('more than red light') && facts[3].fix.includes('scatters blue light') && !facts[0].fix && !facts[2].fix, `teacher: the suggested fixes are wrong: ${JSON.stringify(facts.map((f) => f.fix))}`);
+  check(facts.map((f) => f.link).join('|') === 'Page 3|Page 5|Page 8|Page 11', `teacher: the page links are ${facts.map((f) => f.link)}`);
   check(!facts.some((f) => /\[HERO\]/.test(f.text)), 'teacher: [HERO] shows in the fact check');
-  check(/3 look right · 1 to check · 1 looks wrong/.test((await p.locator('#fcSummary').textContent()) || ''), `teacher: the summary is "${await p.locator('#fcSummary').textContent()}"`);
+  check(/2 look right · 1 to check · 1 looks wrong/.test((await p.locator('#fcSummary').textContent()) || ''), `teacher: the summary is "${await p.locator('#fcSummary').textContent()}"`);
   const fp = await p.evaluate(() => window.__stub.log.facts.map((f) => f.prompt));
   check(fp.length === 1 && !/Zoë|c_zoe01|Class 3/.test(fp[0]) && /\[HERO\]/.test(fp[0]) && /Sunlight looks white but is made of many colours/.test(fp[0]) && /Sunlight is all colours, and the air scatters blue light/.test(fp[0]) && fp[0].includes('Why is the sky blue') === false, `teacher: the fact-check call is not one call with the stored book text and nothing about the child: ${fp.length} calls`);
   check((await p.evaluate(() => window.__stub.log.facts[0].o.cache)) === false, 'teacher: the fact check was cached by the AI service');
   // a page link turns the book to that page
   await p.locator('#factList li').nth(3).locator('[data-act="goto-page"]').click();
-  check((await p.locator('#bookView').getAttribute('data-page')) === '11' && /Pip is pretend/.test((await p.locator('#tcText').textContent()) || ''), 'teacher: the page link did not turn the book to page 11');
+  check((await p.locator('#bookView').getAttribute('data-page')) === '11' && /In the real world/.test((await p.locator('#tcText').textContent()) || ''), 'teacher: the page link did not turn the book to page 11');
   // ticks
   await p.locator('#factList li').nth(0).locator('[data-act="tick"]').click();
-  check((await p.locator('#factList li').nth(0).locator('[data-act="tick"]').getAttribute('aria-pressed')) === 'true' && /1 of 5 ticked/.test((await p.locator('#fcTicked').textContent()) || ''), 'teacher: "I\'ve checked this" did not tick');
+  check((await p.locator('#factList li').nth(0).locator('[data-act="tick"]').getAttribute('aria-pressed')) === 'true' && /1 of 4 ticked/.test((await p.locator('#fcTicked').textContent()) || ''), 'teacher: "I\'ve checked this" did not tick');
   // cached on the item; the AI changed nothing else
   const st1 = await stubStore(p), item1 = st1[zoeKey];
-  check(Array.isArray(item1.factCheck) && item1.factCheck.length === 5 && item1.factCheck[1].verdict === 'check' && item1.status === 'pending' && !('approvedAt' in item1) && item1.factCheck.every((f) => f.reason.length <= 140), `teacher: the fact check is not cached on the review item, or it changed the item: ${JSON.stringify(item1).slice(0, 200)}`);
+  check(Array.isArray(item1.factCheck) && item1.factCheck.length === 4 && item1.factCheck[1].verdict === 'check' && item1.status === 'pending' && !('approvedAt' in item1) && item1.factCheck.every((f) => f.reason.length <= 140), `teacher: the fact check is not cached on the review item, or it changed the item: ${JSON.stringify(item1).slice(0, 200)}`);
   check(!Object.keys(st1).some((k) => k.startsWith('staffnotes/')) && !Object.keys(st1).some((k) => k.startsWith('shelves/c_zoe01')), 'teacher: the AI check wrote a decision or a shelf book');
   await noJunkText(p, 'teacher check'); await shot(p, 'teacher-tablet-check.png', true);
   // "Ask your assistant": one call with the book's text and the question; the child's name is taken out of the question
@@ -3659,11 +3742,11 @@ async function teacherTablet(browser) {
   check(!(await p.locator('#assistQ').inputValue()), 'teacher: the question box was not cleared');
   // leaving and coming back does not ask the AI again; "Check again" does
   await p.locator('#checkBack').click(); await p.waitForSelector('#bookList [data-book-review]');
-  check(/3 look right · 1 to check · 1 looks wrong/.test((await rowZ.locator('[data-fc-summary]').textContent()) || ''), `teacher: the inbox row does not show the fact-check summary: "${await rowZ.locator('[data-fc-summary]').textContent()}"`);
+  check(/2 look right · 1 to check · 1 looks wrong/.test((await rowZ.locator('[data-fc-summary]').textContent()) || ''), `teacher: the inbox row does not show the fact-check summary: "${await rowZ.locator('[data-fc-summary]').textContent()}"`);
   await rowZ.locator('[data-act="open-book"]').click(); await p.locator('#factList li[data-verdict]').first().waitFor();
   check((await p.evaluate(() => window.__stub.log.facts.length)) === 1, 'teacher: opening the book again asked the AI again');
   await p.locator('#fcAgain').click();
-  await p.waitForFunction(() => window.__stub.log.facts.length === 2 && document.querySelectorAll('#factList li[data-verdict]').length === 5, null, { timeout: 6000 }).catch(() => failures.push('teacher: "Check again" did not run the fact check again'));
+  await p.waitForFunction(() => window.__stub.log.facts.length === 2 && document.querySelectorAll('#factList li[data-verdict]').length === 4, null, { timeout: 6000 }).catch(() => failures.push('teacher: "Check again" did not run the fact check again'));
 
   // 3) Approve: the book is approved by the teacher only, with Undo that takes it back
   check(/Approve/.test((await p.locator('#approveBtn').textContent()) || '') && (await p.locator('#approveBtn').boundingBox()).height >= 44 && (await p.locator('#notThis').boundingBox()).height >= 44, 'teacher: Approve or "Not this one" is missing or under 44px');
@@ -3730,7 +3813,7 @@ async function teacherTablet(browser) {
   await n.page.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click();
   await n.page.locator('#fcNone').waitFor();
   check(((await n.page.locator('#fcNone').textContent()) || '') === FACT_NONE, `teacher: with no AI the panel says "${await n.page.locator('#fcNone').textContent()}"`);
-  check((await n.page.locator('#factList li').count()) === 5 && (await n.page.locator('.fverdict').count()) === 0 && (await n.page.locator('#factList [data-act="tick"]').count()) === 5, 'teacher: with no AI the facts are not listed to be checked by hand');
+  check((await n.page.locator('#factList li').count()) === 4 && (await n.page.locator('.fverdict').count()) === 0 && (await n.page.locator('#factList [data-act="tick"]').count()) === 4, 'teacher: with no AI the facts are not listed to be checked by hand');
   await shot(n.page, 'teacher-tablet-no-ai.png', true);
   await n.page.locator('#approveBtn').click(); await n.page.locator('#decision #undoBtn').waitFor({ timeout: 6000 });
   check((await stubStore(n.page))[zoeKey].status === 'approved', 'teacher: Approve does not work when the fact check is not available');
@@ -3740,13 +3823,13 @@ async function teacherTablet(browser) {
     const f = await openPageWith(browser, { opts: { ...T, ...o }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
     await f.page.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click();
     await f.page.locator('#fcFailed').waitFor({ timeout: 8000 }).catch(() => failures.push(`teacher: when the fact check ${name} there is no message`));
-    check((await f.page.locator('#fcAgain').count()) === 1 && (await f.page.locator('#factList li').count()) === 5 && (await stubStore(f.page))[zoeKey].status === 'pending' && !('factCheck' in (await stubStore(f.page))[zoeKey]), `teacher: when the fact check ${name} the screen is wrong`);
+    check((await f.page.locator('#fcAgain').count()) === 1 && (await f.page.locator('#factList li').count()) === 4 && (await stubStore(f.page))[zoeKey].status === 'pending' && !('factCheck' in (await stubStore(f.page))[zoeKey]), `teacher: when the fact check ${name} the screen is wrong`);
     failures.push(...f.errs); await f.page.close();
   }
   // the AI never approves: a fact check that says everything is right still leaves the book waiting, and an assistant that is not there says so
   const r = await openPageWith(browser, { opts: { ...T, facts: [] , noSample: false }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]' });
   await r.page.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click(); await r.page.locator('#factList li[data-verdict]').first().waitFor();
-  check(/5 look right/.test((await r.page.locator('#fcSummary').textContent()) || ''), 'teacher: the all-right summary is wrong');
+  check(/4 look right/.test((await r.page.locator('#fcSummary').textContent()) || ''), 'teacher: the all-right summary is wrong');
   await r.page.waitForTimeout(600);
   const sr = await stubStore(r.page);
   check(sr[zoeKey].status === 'pending' && sr['reviews/c_zoe01'].pending === 1 && !Object.keys(sr).some((k) => k.startsWith('staffnotes/') || k.startsWith('shelves/')) && r.page.url().length > 0, 'teacher: a fact check that said "all right" approved or sent something');
@@ -6107,7 +6190,7 @@ async function deviceVoice(browser) {
   failures.push(...e2.errs); await e2.page.close();
 }
 
-const ALL_PARTS = [deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [v10Book, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
 const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };

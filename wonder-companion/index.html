@@ -2265,19 +2265,22 @@ const SUBJECTS = [{ id: "nature", name: "Animals and nature" }, { id: "space", n
 const TID_RE = /^t_[A-Za-z0-9]{4,40}$/; /* the ids a topic gets: "t_" and 4 to 40 letters or digits */
 const subjectOf = (book) => (book && typeof book.subject === "string" && SUBJECTS.some((x) => x.id === book.subject) ? book.subject : "other");
 const subjectName = (book) => SUBJECTS.find((x) => x.id === subjectOf(book)).name;
+/* words: how long a page's text is aimed to be; max: the most the prompt allows (a little more only when the story needs it). legacy: the limit books made before Version 10 were written to, still used to flag them. */
 const BAND = {
-  "4–6": { words: 30, note: "15 to 30 words a page, sentences of 5 to 8 words, one refrain that repeats on each try", ms: 560 },
-  "7–9": { words: 60, note: "30 to 60 words a page, sentences of 8 to 12 words", ms: 380 },
-  "10–11": { words: 100, note: "60 to 100 words a page, sentences of 10 to 16 words", ms: 300 }
+  "4–6": { words: 15, max: 20, legacy: 30, note: "sentences of 4 to 7 words, one refrain that repeats on each try", ms: 560 },
+  "7–9": { words: 25, max: 35, legacy: 60, note: "sentences of 6 to 10 words", ms: 380 },
+  "10–11": { words: 40, max: 55, legacy: 100, note: "sentences of 8 to 14 words", ms: 300 }
 };
+const isSubtitled = (book) => !!book && typeof book === "object" && book.format === "subtitles"; /* a book written by the Version 10 prompt: short pages with the lessons inside the story, an answer opening "In the real world", and a "What if...?" last page */
 const DEMO = {
   id: "sample-fox-camera",
+  format: "subtitles",
   question: "Could a camera tell when a fox visits?",
   title: "[HERO] and the Copycat Camera",
   age_band: "7–9",
   subject: "nature",
   learning_aim: "Notice how a wildlife camera knows something is there, and how it decides what it has seen.",
-  answer: "Yes! A sensor can notice when a visitor comes, and a computer trained on many photos can guess which animal it is. It can make mistakes, so people check.",
+  answer: "In the real world, trail cameras feel the warmth of animals. At night they use infrared light we cannot see. A learning program can guess the animal, but people check.",
   lessons: [
     { id: "l1", title: "The camera feels warmth", fact: "A trail camera has a sensor that feels warmth. When something warm moves, the camera wakes up, so it notices any warm animal, not just foxes." },
     { id: "l2", title: "Night photos are grey", fact: "At night, a trail camera lights the scene with infrared light that we cannot see, so its night photos are black and white." },
@@ -2296,33 +2299,33 @@ const DEMO = {
   pages: [
     { kind: "cover", beat: "Cover", mood: "neutral", lesson: null, text: "Could a camera tell when a fox visits? [HERO] is about to find out!", prompt: "Look at the picture. What do you think this story is about?", glow: "trail_camera",
       scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "stand" }, { who: "fox", at: "right", pose: "walk" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
-    { kind: "story", beat: "Once upon a time", mood: "neutral", lesson: null, text: "Once upon a time, [HERO] saw a fox slip past the garden fence. It was gone in a flash! [HERO] wondered, “Could a camera tell me when a fox visits?” With Pip close by, [HERO] picked up a camera to find out.", prompt: "What do you think a camera could do when the fox walks by?", glow: "camera",
+    { kind: "story", beat: "Once upon a time", mood: "neutral", lesson: null, text: "[HERO] saw a fox slip past the garden fence. Gone in a flash! “Could a camera tell me when a fox visits?” wondered [HERO]. [HERO] and Pip picked up a camera.", prompt: "What do you think a camera could do when the fox walks by?", glow: "camera",
       scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "camera" }, { who: "fox", at: "right", pose: "walk" }], props: [{ what: "fence", at: "centre" }], labels: [], action: "think" } },
-    { kind: "story", beat: "Every day", mood: "neutral", lesson: null, text: "Every day, [HERO] and Pip played in the garden. Every day, Captain Copycat popped out of the bushes. “Ha! Cameras are easy to fool,” said Captain Copycat. “Just wait and see!” [HERO] held the camera tight. “I will find out,” said [HERO].", prompt: "Why might Captain Copycat want to fool a camera?", glow: null,
+    { kind: "story", beat: "Every day", mood: "neutral", lesson: null, text: "Captain Copycat popped out of the bushes. “Cameras are easy to fool!” laughed Captain Copycat. “I will find out,” said [HERO], holding the camera tight.", prompt: "Why might Captain Copycat want to fool a camera?", glow: null,
       scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "camera" }, { who: "villain", at: "right", pose: "stand" }], props: [{ what: "bush", at: "centre" }, { what: "bush", at: "right" }], labels: [], action: "villain_laugh" } },
-    { kind: "lesson", beat: "Until one day", mood: "up", lesson: "l1", text: "[HERO] and Pip strapped a trail camera to a tree. The camera has a special sensor that feels warmth. When something warm moved past, the camera went click!", prompt: "What kinds of animals are warm, do you think?", glow: "trail_camera",
+    { kind: "lesson", beat: "Until one day", mood: "up", lesson: "l1", text: "[HERO] and Pip strapped a camera to a tree. It has a sensor that feels warmth. When something warm walks past, click!", prompt: "What kinds of animals are warm, do you think?", glow: "trail_camera",
       scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "point" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [{ on: "trail_camera", part: "sensor", text: "warmth sensor (PIR)" }, { on: "trail_camera", text: "trail camera" }], action: "shine" } },
-    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "In the morning, [HERO] checked the camera. It had taken forty photos! Every photo showed the neighbour’s cat. [HERO] slipped on the pile of photos and sat down with a bump. Pip gasped. “Tonight,” said [HERO], “I will leave the camera out all night.”", prompt: "Why did the camera take so many photos of the cat?", glow: "photo",
+    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "In the morning, the camera had taken forty photos! Every one showed the neighbour’s cat. [HERO] slipped on the pile. “Tonight I will leave it out all night!”", prompt: "Why did the camera take so many photos of the cat?", glow: "photo",
       scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "sad" }, { who: "cat", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "photo", at: "ground" }], labels: [], action: "slip" } },
-    { kind: "lesson", beat: "Because of that", mood: "up", lesson: "l2", text: "That night, [HERO] left the camera out and waited with Pip. In the morning, every photo was grey. There was no colour at all! [HERO] pointed at the little lights on the camera.", prompt: "Why do you think the photos came out grey?", glow: "photo_bw",
+    { kind: "lesson", beat: "Because of that", mood: "up", lesson: "l2", text: "That night, [HERO] left the camera out. At night it shines infrared light that we cannot see, so every photo came out grey. [HERO] pointed at the little lights.", prompt: "Why do you think the photos came out grey?", glow: "photo_bw",
       scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "point" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "photo_bw", at: "ground" }], labels: [{ on: "trail_camera", part: "lights", text: "infrared lights" }, { on: "photo_bw", text: "night photo" }], action: "cheer" } },
-    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "Because [HERO] had left the camera out all night, it clicked again and again. It had caught Captain Copycat, sneaking past with an orange scarf! “Now I can fool your camera,” giggled Captain Copycat.", prompt: "What do you think Captain Copycat will do with the scarf?", glow: null,
+    { kind: "story", beat: "Because of that", mood: "down", lesson: null, text: "Because [HERO] had left the camera out all night, it clicked and clicked. It caught Captain Copycat sneaking past in an orange scarf! “Now watch me fool it!” giggled Captain Copycat.", prompt: "What do you think Captain Copycat will do with the scarf?", glow: null,
       scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "hero", at: "left", pose: "surprised" }, { who: "villain", at: "right", pose: "walk", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: "villain_sneak" } },
-    { kind: "story", beat: "Because of that (the twist)", mood: "low", lesson: null, text: "Next morning, a drizzle began. The Fox-Finder on [HERO]’s laptop beeped. “Fox! 61% sure.” But it was only the orange scarf on the washing line. Captain Copycat giggled. Pip’s lantern flickered low.", prompt: "What could Pip try to help the Fox-Finder?", glow: "laptop",
+    { kind: "story", beat: "Because of that (the twist)", mood: "low", lesson: null, text: "Next morning, a drizzle began. The Fox-Finder on [HERO]’s laptop beeped. “Fox! 61% sure.” But it was only the orange scarf on the washing line. Pip’s lantern flickered low.", prompt: "What could Pip try to help the Fox-Finder?", glow: "laptop",
       scene: { setting: "garden", time: "day", weather: "rain", cast: [{ who: "hero", at: "left", pose: "sad" }, { who: "villain", at: "right", pose: "stand" }], props: [{ what: "laptop", at: "ground", text: "Fox? 61%" }, { what: "washing_line", at: "centre" }, { what: "scarf", at: "centre" }], labels: [], action: "villain_laugh" } },
-    { kind: "lesson", beat: "Because of that", mood: "rising", lesson: "l3", text: "[HERO] had an idea. [HERO] showed the Fox-Finder many photos of foxes and scarves. Each photo had a label. Pip wrote it all in a notebook.", prompt: "How might lots of photos help the Fox-Finder learn?", glow: "photo",
+    { kind: "lesson", beat: "Because of that", mood: "rising", lesson: "l3", text: "[HERO] had an idea. The Fox-Finder is a computer that learns from labelled photos. [HERO] showed it many photos of foxes and scarves, and Pip wrote it all down.", prompt: "How might lots of photos help the Fox-Finder learn?", glow: "photo",
       scene: { setting: "garden", time: "day", weather: "clear", cast: [{ who: "hero", at: "left", pose: "point" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "laptop", at: "centre", text: "fox / scarf" }, { what: "photo", at: "ground" }, { what: "scarf", at: "ground" }, { what: "book", at: "left" }], labels: [{ on: "laptop", text: "Fox-Finder (a computer)" }, { on: "photo", text: "labelled photos" }], action: "think" } },
-    { kind: "story", beat: "Until finally", mood: "triumph", lesson: null, text: "That night, a real fox trotted into the garden. Click! The warm fox woke the camera. The grey picture went to the Fox-Finder. “Fox! 97% sure!” [HERO] and Pip cheered. Captain Copycat’s scarf trick had failed.", prompt: "Which of the three lessons helped [HERO] most?", glow: "trail_camera",
+    { kind: "story", beat: "Until finally", mood: "triumph", lesson: null, text: "That night, a real fox trotted into the garden. Click! The warm fox woke the camera, and the Fox-Finder said, “Fox! 97% sure!” [HERO] and Pip cheered. The scarf trick had failed.", prompt: "Which of the three lessons helped [HERO] most?", glow: "trail_camera",
       scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "hero", at: "left", pose: "cheer" }, { who: "fox", at: "centre", pose: "walk" }, { who: "villain", at: "right", pose: "surprised", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "laptop", at: "ground", text: "Fox! 97%" }], labels: [], action: "confetti" } },
-    { kind: "story", beat: "Ever since", mood: "warm", lesson: null, text: "Captain Copycat gave a small, grumpy smile. “Can I help with the next camera?” asked Captain Copycat. “Yes, please,” said [HERO]. “You can hold the lantern.” [HERO] had tried three times, and trying had paid off. Pip smiled.", prompt: "How did Pip show kindness to Captain Copycat?", glow: null,
+    { kind: "story", beat: "Ever since", mood: "warm", lesson: null, text: "Captain Copycat gave a small, grumpy smile. “Can I help with the next camera?” “Yes, please,” said [HERO]. “You can hold the lantern.” [HERO] had tried three times, and trying paid off.", prompt: "How did Pip show kindness to Captain Copycat?", glow: null,
       scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "stand" }, { who: "villain", at: "right", pose: "hold", holding: "lantern" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
-    { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "Pip is pretend. Foxes are real. Here is how a real trail camera works.", prompt: "What mistakes could a camera still make?", glow: null,
+    { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "In the real world, trail cameras feel the warmth of animals. At night they use infrared light we cannot see. A learning program can guess the animal, but people check.", prompt: "What mistakes could a camera still make?", glow: null,
       scene: { setting: "plain", time: "day", weather: "clear", cast: [{ who: "fox", at: "right", pose: "stand" }], props: [{ what: "trail_camera", at: "centre" }], labels: [{ on: "trail_camera", part: "sensor", text: "warmth sensor" }, { on: "trail_camera", part: "lights", text: "infrared lights" }, { on: "trail_camera", part: "lens", text: "lens" }, { on: "fox", text: "red fox" }], action: null } },
-    { kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "[HERO]’s notebook is full! Here are the three lessons [HERO] and Pip found. Read them again, then try the home activity.", prompt: "Which lesson will you remember?", glow: null,
+    { kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "What if a camera could see into your dreams? What would it find?", prompt: "Which lesson will you remember?", glow: null,
       scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "book" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } }
   ],
-  at_home: "Walk around the school garden and draw a map of where a fox might walk. Mark where you would put a camera, and what might fool it there.",
-  wonder_prompt: "How do you think a camera decides it has seen a fox? What could still trick it?"
+  at_home: "You could draw a map of where a fox might walk.",
+  wonder_prompt: "What if a camera could see into your dreams? What would it find?"
 };
 
 /* ---------- the AI prompt ---------- */
@@ -2338,13 +2341,13 @@ ${context}
 """
 
 ` : ""}Write a short picture book that ANSWERS the question truthfully, through three lessons, in a story whose hero is a child called [HERO]. Always write the hero's name as exactly [HERO] (with the square brackets); never invent or use any other name for the hero. The hero's pronouns are ${pf}: use only these for [HERO], and where you can, write the story so it reads well with them. You know nothing else about the hero.
-Pip is [HERO]'s friend and helper: a small, brave, funny explorer with a leaf-sprout head, a saffron raincoat and a lantern. Pip is pretend. Everything [HERO] and Pip learn about the real world is true. A teacher checks the facts before a child reads the book.
+Pip is [HERO]'s friend and helper: a small, brave, funny explorer with a leaf-sprout head, a saffron raincoat and a lantern. Pip is a made-up character, but everything [HERO] and Pip learn about the real world is true. A teacher checks the facts before a child reads the book.
 
 THE BOOK: a cover, then EXACTLY 12 pages (13 entries in "pages"). Page n below means pages[n], with the cover as pages[0].
  page 0  kind "cover"   mood neutral  Title picture and one line that poses the child's question.
  page 1  story   neutral   Once upon a time. Meet [HERO] and Pip. The child's question becomes [HERO]'s question.
  page 2  story   neutral   Every day. [HERO]'s world. A cheeky villain appears (optional). [HERO] decides to find out.
- page 3  lesson  up        Until one day. Try 1. Lesson 1 is found. Fact stated plainly.
+ page 3  lesson  up        Until one day. Try 1. Lesson 1 is found, said simply in the page's own sentences.
  page 4  story   down      Because of that. Try 1 fails in a funny way. [HERO] makes a CHOICE.
  page 5  lesson  up        Try 2, from [HERO]'s choice. Lesson 2 is found, a different way from lesson 1.
  page 6  story   down      The villain's trick, or [HERO]'s earlier choice, bites back. Show the result of the choice from page 4 or 5.
@@ -2352,23 +2355,24 @@ THE BOOK: a cover, then EXACTLY 12 pages (13 entries in "pages"). Page n below m
  page 8  lesson  rising    Try 3. Lesson 3 is found. A notebook holds all three lessons.
  page 9  story   triumph   Until finally. [HERO] uses all three lessons together. The villain's plan fails, kindly.
  page 10 story   warm      Ever since. The villain joins in or is outwitted kindly. Praise [HERO]'s effort.
- page 11 answer  calm      THE PLAIN ANSWER. Realistic. No [HERO], no Pip, no fantasy, no jokes. The text says "Pip is pretend. [The real thing] is real." (it does not use [HERO]) and the plain answer follows in "answer".
- page 12 recap   calm      One short line to introduce the three lessons, which the page lists itself.
+ page 11 answer  calm      THE PLAIN ANSWER. Realistic. No [HERO], no Pip, no fantasy, no jokes. The text is the plain answer, the same words as "answer", and opens warmly (for example "In the real world, ..."). It does not use [HERO].
+ page 12 recap   calm      THE "WHAT IF...?" PAGE. A playful question that grows out of the book and sends the imagination further. Its picture shows [HERO] and Pip looking out at something wide and open (sky, sea, hills, stars).
 
 RULES
-1. Reading level for age ${age}: ${b.note}. NEVER more than ${b.words} words in one page's "text". Short sentences. One refrain for the three tries (for example "[HERO] tried again.").
-2. The three lessons are the only facts the book teaches. Each is one plain, TRUE sentence or two, in the narrator's voice (not a character's), and each lesson page's "text" leads to it. Do not repeat the lesson's wording in the page text: the page shows the "fact" on its own highlighted line.
+1. Reading level for age ${age}: ${b.note}. Aim for about ${b.words} words in a page's "text"; a little more only when the story needs it, but never more than ${b.max} words. Short sentences. One refrain for the three tries (for example "[HERO] tried again.").
+2. The three lessons are the only facts the book teaches. Each lesson page's "text" says its lesson simply, inside the story's own sentences, so a child learns it just by reading the story. Do not write "Lesson 1" or any label, list or box in the text. The lesson's "fact" is that same lesson as one plain, TRUE sentence in the narrator's voice, written for the teacher.
 3. Only [HERO], Pip and named fantasy helpers (a robot) speak, wear clothes or pull faces. Real animals and real objects never talk, never wear clothes and never have human expressions.
 4. The villain (optional) is cheeky, never scary or cruel. The villain must NOT look like the animal or object the question is about (not orange and pointy-eared in a book about foxes), so a child can tell the two apart. The villain may mislead or boast, but never states a false fact as true. [HERO] or Pip corrects any claim with evidence on the same page.
 5. [HERO] tries three times (Pip helps and cheers): fail funny, fail funny, succeed. No failure is cruel, scary or humiliating. Praise effort and noticing, never "clever" or "smart".
 6. A choice Pip makes on page 4 or 5 must visibly change something on page 6 or 9, and the text must say so ("Because [HERO] had ...").
 7. Page 7 is a gentle low point. Page 9 is a clear triumph that uses all three lessons. The hero is [HERO]: write [HERO] in the page "text" wherever the hero acts or speaks (at least once in the book), and never write the word "hero" for the child.
-8. Page 12 recaps the lessons. Page 11's "answer" and the lessons answer the question. End on a warm plain line with no open question.
+8. Page 11's "answer" and the lessons answer the question. Page 12 is the "What if...?" page: one playful question of up to 20 words that grows out of this book (not a quiz, no right answer). Write that same question in both the page's "text" and "wonder_prompt".
 9. Never write hotspots, games or "tap to" lines. The child does not tap the pictures.
 10. Each page may have a "prompt": one open question an adult can ask ("What do you think will happen?"). Leave "" when there is none.
 11. If the question touches a sensitive subject (death, illness, family trouble, bodies, violence, danger, religion, or anything that could worry a child), set needs_teacher true, write teacher_note with why, and keep the book very gentle. This applies even when the question looked ordinary and you only notice the subject while writing. Otherwise needs_teacher false and teacher_note "".${gentle ? `
 13. THIS IS A GENTLE VERSION. A teacher has already talked with this child about the question. Use simple, honest facts. No graphic detail, no frightening pictures, no blame. Be reassuring. Say that it is good to talk with a grown-up about big questions. Set needs_teacher true and say in teacher_note that this is a gentle version for a child who has talked with a teacher.` : ""}
 12. If the question is vague, silly or not quite a question, interpret it generously and kindly. No real people, no brands.
+14. Never write that Pip is pretend, make-believe or not real, and never write anything like "Pip isn't real": it is cold. Pip is a friend in the story, and the lessons and the answer are true.
 
 THE PICTURES. Every page has a "scene" that a painter draws exactly as written.
 - Every drawable thing named in a page's text MUST appear in that page's scene: each animal, each prop (camera, tree, scarf, ...), and the hero (cast "hero"). Pip is painted beside the hero by itself. The picture shows what the words say.
@@ -2392,7 +2396,7 @@ THE PICTURES. Every page has a "scene" that a painter draws exactly as written.
 - At most 4 cast and 8 props on a page. Keep scenes simple: plenty of empty space.
 - Moods: neutral, up, down, low, rising, triumph, warm, calm.
 
-Also write: "subject" (the ONE id from this list that fits the question best, with "other" for anything else: ${SUBJECTS.map((x) => `${x.id} (${x.name})`).join("; ")}), "learning_aim" (one line), "answer" (the plain answer to the question in 1 to 3 true sentences), "facts_to_check" (the true facts behind each lesson and anything else that is stated, written plainly for the teacher), "materials", "at_home" (one hands-on activity away from the screen with everyday materials) and "wonder_prompt" (one open question for the child). villain: {"name","type" (fog, gremlin, machine or shadow),"color":"#rrggbb"} or null.
+Also write: "subject" (the ONE id from this list that fits the question best, with "other" for anything else: ${SUBJECTS.map((x) => `${x.id} (${x.name})`).join("; ")}), "learning_aim" (one line), "answer" (the plain answer to the question in one or two short, true, everyday sentences that open warmly, for example "In the real world, ..."), "facts_to_check" (the true facts behind each lesson and anything else that is stated, written plainly for the teacher), "materials", "at_home" (one short invitation, up to 20 words, to do something away from the screen with everyday things, starting "You could ...") and "wonder_prompt" (the "What if...?" question from page 12). villain: {"name","type" (fog, gremlin, machine or shadow),"color":"#rrggbb"} or null.
 
 Reply with ONLY a JSON object of this shape:
 {"title":"","age_band":"${age}","subject":"<one id from the list above>","learning_aim":"","answer":"",
@@ -2434,7 +2438,7 @@ function missingNouns(page, book) {
   return [...new Set(miss)];
 }
 function bookFlags(book) {
-  const flags = [], lim = (BAND[book.age_band] || BAND["7–9"]).words;
+  const flags = [], bd = BAND[book.age_band] || BAND["7–9"], lim = isSubtitled(book) ? bd.max : bd.legacy; /* a book made before Version 10 was written to the old limit */
   const story = book.pages.slice(1);
   if (story.length !== 12) flags.push(`The book has ${story.length} pages after the cover; the template is 12.`);
   book.pages.forEach((p, i) => {
@@ -2499,6 +2503,7 @@ function cleanScene(s, notes) {
     cast, props, labels, action: cleanAction(s.action, cast)
   };
 }
+const DEFAULT_WHAT_IF = "What if you could ask the sky one question? What would you ask?"; /* stands in for a "What if...?" the AI did not write: playful, with no facts in it */
 function validBook(raw, age) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.pages)) return null;
   const notes = [];
@@ -2531,12 +2536,12 @@ function validBook(raw, age) {
   const fillNotes = [];
   if (!pages.some((p) => p.kind === "answer")) {
     const at = pages[pages.length - 1].kind === "recap" ? pages.length - 1 : pages.length;
-    pages.splice(at, 0, { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "Pip is pretend. The facts in this book are real.", prompt: "", glow: null, scene: { setting: "plain", time: "day", weather: "clear", cast: [], props: [{ what: "book", at: "centre" }], labels: [], action: null } });
+    pages.splice(at, 0, { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "In the real world, the facts in this book are true.", prompt: "", glow: null, scene: { setting: "plain", time: "day", weather: "clear", cast: [], props: [{ what: "book", at: "centre" }], labels: [], action: null } });
     fillNotes.push("The answer page was missing, so one was added from the answer.");
   }
   if (!pages.some((p) => p.kind === "recap")) {
-    pages.push({ kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "Here are the lessons Pip found. Read them again!", prompt: "", glow: null, scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "centre", pose: "hold", holding: "book" }], props: [], labels: [], action: null } });
-    fillNotes.push("The recap page was missing, so one was built from the lessons.");
+    pages.push({ kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: DEFAULT_WHAT_IF, prompt: "", glow: null, scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "centre", pose: "hold", holding: "book" }], props: [], labels: [], action: null } });
+    fillNotes.push("The last page was missing, so a “What if…?” page was added.");
   }
   /* the answer and recap pages stay in their places: answer second to last, recap last */
   const ai = pages.findIndex((p) => p.kind === "answer"), ri = pages.findIndex((p) => p.kind === "recap");
@@ -2555,8 +2560,9 @@ function validBook(raw, age) {
     facts_to_check: (Array.isArray(raw.facts_to_check) ? raw.facts_to_check : []).map((x) => strOf(x, "", 300)).filter(Boolean).slice(0, 12),
     materials: (Array.isArray(raw.materials) ? raw.materials : []).map((x) => strOf(x, "", 200)).filter(Boolean).slice(0, 8),
     needs_teacher: !!raw.needs_teacher, teacher_note: strOf(raw.teacher_note, "", 400),
-    pages, at_home: strOf(raw.at_home, "", 400), wonder_prompt: strOf(raw.wonder_prompt, "What do you think the answer is now?", 300)
+    pages, at_home: strOf(raw.at_home, "", 400), wonder_prompt: strOf(raw.wonder_prompt, DEFAULT_WHAT_IF, 300)
   };
+  if (isSubtitled(raw)) book.format = "subtitles"; /* the mark is stamped by start() when the page first accepts the AI's book; a stored book keeps it from then on (nothing the AI writes later can add it to an older book) */
   book.subject = typeof raw.subject === "string" && SUBJECTS.some((x) => x.id === raw.subject) ? raw.subject : "other"; /* a subject that is not on the list is "Other wonders" */
   book.topicId = typeof raw.topicId === "string" && TID_RE.test(raw.topicId) ? raw.topicId : null; /* a stored book keeps its topic. A book the AI has just written never has one: start() sets it, so nothing the AI writes can put a book on a topic's shelf */
   if (!book.villain && book.pages.some((p) => p.scene.cast.some((c) => c.who === "villain"))) book.villain = { name: "The Muddle", type: "gremlin", color: "#7b62b8" };
@@ -4147,7 +4153,7 @@ async function start(rawQ, status, opt = {}) {
     const call = sampleFn.json(buildPrompt(maskNames(q), state.age, { gentle: !!rel, pronoun: (rel ? School.children.get(rel.cid) : tabletChild())?.pronoun, context }), { signal: ctl.signal, modelTier: "default", cache: false });
     /* a child's book has a time limit: a call that never answers is stopped, and the question goes to a teacher */
     const raw = route === "review" ? await withTimeout(call, BOOK_WAIT).catch((e) => { if (e?.code === "timeout") { ctl.timedOut = true; ctl.abort(); } throw e; }) : await call;
-    const book = validBook(raw, state.age);
+    const book = validBook(raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw, format: "subtitles" } : raw, state.age); /* every book the new prompt writes is marked here, once, as the page first accepts it (so its word limits are the new ones); validBook keeps the mark from then on */
     if (!book) throw { code: "bad_story" };
     book.question = q; book.topicId = tid; state.book = book; state.bookId = null; /* the topic is the child's choice, never the AI's */
     if (route === "review") { await submitBook(book, q); return; }
@@ -5061,14 +5067,17 @@ function maskNames(text, heroCid = School.child()?.cid || null) { /* a child's f
 }
 /* the facts a book teaches: each lesson's fact, the plain answer and the recap, each with the page it is on (the cover is 0) */
 function factList(book) {
-  const pages = book.pages, pageOf = (fn) => { const i = pages.findIndex(fn); return i >= 0 ? i : null; }, out = [];
-  book.lessons.forEach((l, i) => out.push({ label: `Lesson ${i + 1}`, text: l.fact, page: pageOf((p) => p.kind === "lesson" && p.lesson === l.id) }));
+  const pages = book.pages, pageOf = (fn) => { const i = pages.findIndex(fn); return i >= 0 ? i : null; }, out = [], sub = isSubtitled(book);
+  book.lessons.forEach((l, i) => { /* a marked book teaches each lesson inside its page's words, so the check reads those words with the lesson's fact beside them */
+    const pg = pageOf((p) => p.kind === "lesson" && p.lesson === l.id), words = sub && pg != null ? pages[pg].text : "";
+    out.push({ label: `Lesson ${i + 1}`, text: words ? `The page says: ${words} The lesson: ${l.fact}` : l.fact, page: pg });
+  });
   if (book.answer) out.push({ label: "The answer", text: book.answer, page: pageOf((p) => p.kind === "answer") });
-  const rc = pages.findIndex((p) => p.kind === "recap"); if (rc >= 0 && pages[rc].text) out.push({ label: "The recap", text: pages[rc].text, page: rc });
-  return out.map((f, i) => ({ ...f, id: "f" + (i + 1), text: oneLine(f.text, 500) }));
+  const rc = pages.findIndex((p) => p.kind === "recap"); if (!sub && rc >= 0 && pages[rc].text) out.push({ label: "The recap", text: pages[rc].text, page: rc }); /* a marked book's last page is a "What if...?" question: imagination, not a fact */
+  return out.map((f, i) => ({ ...f, id: "f" + (i + 1), text: oneLine(f.text, 800) })); /* a lesson's page words and its fact are listed together */
 }
 function factPrompt(list, heroCid) {
-  return `You are checking the facts in a children's picture book for a teacher. The book teaches real facts through a story. The hero is a child, written as [HERO]. Pip is a pretend sprout, and the villain and the story around the facts are pretend too, so check only the facts listed below.
+  return `You are checking the facts in a children's picture book for a teacher. The book teaches real facts through a story. The hero is a child, written as [HERO]. Pip is a pretend sprout, and the villain and the story around the facts are pretend too, so check only the facts listed below.${list.some((f) => f.label === "The recap") ? "" : " The book's last page asks a playful question (a \"What if...?\"): it is imagination, not a fact, so it is not listed and needs no check."}
 For each fact, say whether it is true and whether it is clear and fair for primary-school children.
 Verdicts: "right" (accurate and fine for children), "check" (mostly right, but oversimplified in a way that could mislead, or you are not sure), "wrong" (false or misleading).
 Give a plain reason of at most 140 characters. For "check" or "wrong", also give "fix": one short sentence the book could say instead.
@@ -6553,6 +6562,7 @@ async function setChildAge(cid, age) {
 }
 if (location.hash === "#test") window.__shelfTest = { vanish: (id) => Store.vanish(id), retract: (id) => Store.retract(id), ids: () => Store.shelf().map((e) => e.id) }; /* for tests only: take a book away, and list the shelf */
 if (location.hash === "#test") window.__keep = { yearEndDue, parseUkDate, ukDate, schoolYearOf, newYearDue, areaOk, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
+if (location.hash === "#test" || HASHFAST()) window.__book = { buildPrompt, validBook, factList, factPrompt, DEMO, BAND, isSubtitled }; /* for tests only: the book's words and shape */
 if (location.hash === "#test" || HASHFAST()) window.__report = { reportBooks, shownQuestion, foundOut, reportPrompt, validReport, makeReport, reportDelete, showReport, reportHtml, reportName }; /* for tests only (#fast too: the AI's time limit is short there) */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 
