@@ -281,7 +281,9 @@ body[data-step="read"] header, body[data-step="read"] .foot { display: none; } /
 #voiceBtn[aria-pressed="true"] { background: #fff; color: #1d2540; font-weight: 700; }
 .leafwrap { position: absolute; inset: 0; overflow: hidden; background: var(--leaf); touch-action: pan-y; }
 .leaf { position: absolute; inset: 0; background: var(--leaf); }
-.leaf.out { z-index: 2; pointer-events: none; }
+.leaf { will-change: transform, opacity; } /* each page is painted once and then only slid, not painted again for every frame */
+.leaf.out { pointer-events: none; }
+.leafwrap[data-turning] svg.scene * { animation-play-state: paused !important; } /* the gentle loops wait for the turn to end */
 .pic { position: absolute; inset: 0; }
 .pic svg.scene { display: block; width: 100%; height: 100%; overflow: visible; }
 @media (max-aspect-ratio: 5/4) { .pic { bottom: var(--subsh, 0px); } .nb { top: auto; bottom: calc(var(--subsh, 200px) + 12px); } } /* upright (a phone): the whole picture sits above the bar, in the middle of what is left, and the arrows rest on the bar */
@@ -4473,14 +4475,15 @@ function showPage(idx, dir = 0) {
   $$(".leaf.out", R.wrap).forEach((o) => o.remove());
   const old = $(".leaf", R.wrap);
   R.idx = idx; R.leaf = leaf;
+  let turned = Promise.resolve(); /* the picture's own movement waits until the turn is over: a full-screen painting that is also moving is too heavy to slide smoothly */
   if (!old || NOMOTION() || !dir) {
     old?.remove(); R.wrap.append(leaf); R.turning = false; delete R.wrap.dataset.turning;
   } else {
     old.removeAttribute("id"); old.classList.add("out"); old.setAttribute("aria-hidden", "true");
     R.wrap.append(leaf); R.wrap.dataset.turning = "1"; R.turning = true;
     const a = leaf.animate([{ transform: `translateX(${dir * 54}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "ease-out" });
-    const b = old.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-dir * 70}px) rotate(${-dir * 1.6}deg)`, opacity: 0 }], { duration: 380, easing: "ease-in", transformOrigin: dir > 0 ? "0% 100%" : "100% 100%" });
-    Promise.all([a.finished, b.finished]).catch(() => {}).then(() => { old.remove(); if (R.leaf === leaf) { delete R.wrap.dataset.turning; R.turning = false; } });
+    /* the old page stays where it is, already painted, while the new one slides over it. A full-screen painting can be slow to draw on a slow or busy tablet, so the turn is cut off after half a second whatever the frames did: the page is then simply there. */
+    turned = Promise.race([a.finished.catch(() => {}), new Promise((r) => setTimeout(r, 520))]).then(() => { try { a.finish(); } catch {} old.remove(); if (R.leaf === leaf) { delete R.wrap.dataset.turning; R.turning = false; } });
   }
   mountScene(leaf);
   R.prev.disabled = idx === 0;
@@ -4490,7 +4493,7 @@ function showPage(idx, dir = 0) {
   R.seen.add(idx);
   const patch = { lastPage: idx, mode: R.mode, seen: [...R.seen].sort((x, y) => x - y) };
   if (R.seen.size >= book.pages.length) { patch.reads = (Store.get(R.id)?.reads || 0) + 1; patch.finished = true; patch.seen = []; R.seen = new Set(); Store.put(R.id, patch, { now: true }); } else Store.put(R.id, patch);
-  playAction(book.pages[idx].scene.action);
+  turned.then(() => { if (my === R.run) playAction(book.pages[idx].scene.action); });
   pageFlow(my);
 }
 
