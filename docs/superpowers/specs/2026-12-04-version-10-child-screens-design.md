@@ -1,6 +1,6 @@
 # Version 10: the child's screens, simpler (design)
 
-Status: draft for the user's approval, 2026-12-04. Mockup: the "Version 10: Amira's tablet, simpler" row of the
+Status: draft for the user's approval, 2026-12-04 (all questions answered). Mockup: the "Version 10: Amira's tablet, simpler" row of the
 mockup canvas (https://claude.ai/artifact/LqmoME8jai2FGdv9PWhPLB, version 1796412234-86c6), approved by the user.
 
 ## Why
@@ -69,7 +69,9 @@ and the end should send them into their imagination and their next question, not
   "Your book is being made. Come back soon to check!" (user's wording).
 - **An approved book not yet finished** (approved by a teacher and `reads` still 0; *Claude's call:* this widens
   today's `isNew`, which also drops a book once it has been opened, so the cover stays until the last page): Home shows only that book's cover in the middle, glowing slowly,
-  as in `V10Home`. "Tell a grown-up" stays reachable (a safety rule). Several new books: the oldest in the middle,
+  as in `V10Home`. "Tell a grown-up" stays reachable (a safety rule). There is no question box and no way to ask a
+  new question while a cover is waiting: the child finishes the book first (user, 2026-12-04). The teacher's own
+  tablet is not affected. Several new books: the oldest in the middle,
   the others as a small stack behind it. Tapping the cover opens the book where the child stopped (page 0 the
   first time). The cover stays on Home until the child has reached the last page of that book; then Home shows the
   next new book, or the question screen.
@@ -147,6 +149,12 @@ and the end should send them into their imagination and their next question, not
 - Reports and keepsake copies must not depend on the removed reflection. "How they read it" becomes voice on/off.
 - `docs/storybook.md` rule 6 ("Say the bridge once: Pip is pretend") is updated to say the realistic answer page
   is the bridge.
+
+## Known risk
+
+- A child who does not want to finish a book cannot ask a new question until they do. The teacher can still use
+  the child's tablet as now. If this proves a problem in class, a small "Ask something else" link was the
+  alternative considered.
 
 ## Left to the builder
 
