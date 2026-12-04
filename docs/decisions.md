@@ -253,3 +253,11 @@ Each entry gives the date, the decision and the reason.
 - 2026-12-03: **The pulsing button in the middle of the child's screen is the cover of an approved book**; the child
   taps it to open the book (user). The details (how often the tablet checks, several books, half-read books) are
   proposals awaiting the user's answer.
+- 2026-12-04: **One app whose level follows the child, not three apps by age** (user: "the app should be more
+  flexible and adapt to the level of the child as and when they are ready"). The three age ranges become steps on a
+  dial; several signs of readiness; the app suggests, the teacher confirms every move up once criteria are met; the
+  level is never shown to the child or family (same as the report's no-labels rule); per-interest levels later.
+  For the school-run version; Version 10 stays the middle range.
+- 2026-12-04: **Version 10 child's screens, decided so far:** the glowing cover replaces the question screen once a
+  book is approved; 30-second background checks that never move the screen while someone is typing or reading;
+  option C for reading; lessons as one short story line in the subtitles with a gentle marker. Details in progress.md.

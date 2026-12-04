@@ -173,8 +173,11 @@
 5. Then write `docs/school-app-plan.md`: the school-run version on the Claude API, with three age ranges
    (youngest: pure imagination, no facts, always positive; middle: lessons inside the story, this build;
    oldest: deeper lessons, AI simulations and challenges), and later the collective of schools.
-   The user's idea (2026-12-04, being discussed): rather than three fixed apps by age, one app that adapts to
-   each child's level as and when they are ready.
+   Agreed 2026-12-04: not three fixed apps by age but one app whose level follows each child as and when they
+   are ready. The three ranges become steps on a dial (small steps in between allowed). Readiness comes from
+   several signs (reads alone or uses "Read to me", words tapped for help, depth of questions, returning to a
+   topic). When the criteria are met the app suggests a move up and the teacher confirms every move. The level is
+   never shown to the child or the family. A child can be at different levels for different interests (later).
 
 ## Suggested, not agreed
 - "Wonder next": suggest follow-up questions from the book and the child's shelf.
