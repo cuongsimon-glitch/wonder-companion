@@ -268,52 +268,61 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .mood[data-tone="down"] { color: var(--down); border-color: var(--down); }
 
 /* the reader */
-.reader { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
-.rbar .rtitle { font-family: var(--display); font-weight: 600; font-size: 1.05rem; flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tbtn { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: .92rem; min-height: 44px; }
-.tbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.leafwrap { position: relative; overflow: hidden; border-radius: 24px; background: var(--leaf); border: 1px solid var(--line); box-shadow: 0 14px 34px -22px rgba(20,30,60,.5); touch-action: pan-y; }
-.leaf { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--leaf); }
-.leaf.out { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.pic { position: relative; width: 100%; aspect-ratio: 4 / 3; }
+.reader { position: relative; height: 100vh; height: 100dvh; min-width: 0; overflow: hidden; background: var(--leaf); }
+body[data-step="read"] { padding: 0; }
+body[data-step="read"] .wrap { max-width: none; gap: 0; }
+body[data-step="read"] header, body[data-step="read"] .foot { display: none; } /* the reader brings its own Home and Tell a grown-up buttons */
+/* the top buttons float over the picture; they are dark pills (and the Voice button a white one) so they read on any painting, in light and dark mode */
+.rbar { position: absolute; z-index: 6; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: start; padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+.rbar > * { pointer-events: auto; }
+.rpill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 99px; background: rgba(22,28,50,.84); color: #fff; font-size: .95rem; font-family: var(--body); box-shadow: 0 0 0 1px rgba(255,255,255,.28), 0 2px 10px rgba(10,14,30,.35); white-space: nowrap; }
+.rpill svg { width: 20px; height: 20px; flex: none; }
+#toShelf { justify-self: start; } #tellRead { justify-self: center; } #voiceBtn { justify-self: end; }
+#voiceBtn[aria-pressed="true"] { background: #fff; color: #1d2540; font-weight: 700; }
+.leafwrap { position: absolute; inset: 0; overflow: hidden; background: var(--leaf); touch-action: pan-y; }
+.leaf { position: absolute; inset: 0; background: var(--leaf); }
+.leaf.out { z-index: 2; pointer-events: none; }
+.pic { position: absolute; inset: 0; }
 .pic svg.scene { display: block; width: 100%; height: 100%; overflow: visible; }
+@media (max-aspect-ratio: 5/4) { .pic { bottom: var(--subsh, 0px); } .nb { top: auto; bottom: calc(var(--subsh, 200px) + 12px); } } /* upright (a phone): the whole picture sits above the bar, in the middle of what is left, and the arrows rest on the bar */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pic svg.scene { filter: brightness(.84) contrast(1.04); } }
 :root[data-theme="dark"] .pic svg.scene { filter: brightness(.84) contrast(1.04); }
-.replay { position: absolute; right: 12px; bottom: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font-size: .88rem; min-height: 40px; opacity: .94; }
-.txt { padding: clamp(16px, 3.2vw, 34px); display: flex; flex-direction: column; gap: 14px; justify-content: center; min-width: 0; }
-.cover-title { font-size: clamp(1.5rem, 4vw, 2.3rem); }
-.read { font-family: var(--read); font-size: var(--rs, 26px); line-height: 1.55; max-width: var(--measure, 46ch); margin: 0; color: var(--ink); overflow-wrap: break-word; }
-.reader[data-band="4–6"] { --rs: clamp(24px, 1.6vw + 18px, 34px); --measure: 38ch; }
-.reader[data-band="7–9"] { --rs: clamp(20px, 1.2vw + 14px, 28px); --measure: 48ch; }
-.reader[data-band="10–11"] { --rs: clamp(18px, 1vw + 12px, 24px); --measure: 58ch; }
+.replay { position: absolute; right: 14px; top: 70px; background: rgba(22,28,50,.84); color: #fff; border: 0; border-radius: 99px; padding: 6px 14px; font-size: .88rem; min-height: 40px; }
+/* the subtitle bar: the page's words, big and cream on a dark bar across the bottom */
+.subs { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; background: rgba(22,28,50,.88); color: #fff7e6; padding: clamp(14px, 2.2vw, 26px) clamp(16px, 7vw, 110px) 6px; min-width: 0; }
+.subin { width: 100%; max-width: 70rem; margin-inline: auto; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cover-title { font-size: clamp(1.4rem, 3.4vw, 2.2rem); color: #fff; }
+.read { font-family: var(--read); font-size: var(--rs, 26px); line-height: 1.45; margin: 0; color: #fff7e6; overflow-wrap: break-word; }
+.reader[data-band="4–6"] { --rs: clamp(24px, 1.6vw + 18px, 34px); }
+.reader[data-band="7–9"] { --rs: clamp(20px, 1.2vw + 14px, 28px); }
+.reader[data-band="10–11"] { --rs: clamp(18px, 1vw + 12px, 24px); }
 .w { display: inline-block; border-radius: 7px; cursor: pointer; }
 .w.reading { background: var(--hl); color: var(--hl-ink); box-shadow: 0 0 0 3px var(--hl); }
 .w.bounce { animation: wbounce .45s ease; }
-.ribbon { align-self: flex-start; background: var(--saffron); color: #2a1d05; font-family: var(--display); font-weight: 600; font-size: 1rem; padding: 4px 22px 4px 14px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%); }
-.fact { background: var(--gold-soft); border-left: 6px solid var(--saffron); border-radius: 4px 14px 14px 4px; padding: 10px 16px; }
-.fact .read { font-size: calc(var(--rs, 26px) * .94); }
-.talk { font-size: .95rem; color: var(--ink-soft); border-top: 1px dashed var(--line); padding-top: 8px; max-width: var(--measure, 46ch); }
-.talk b { font-family: var(--display); font-weight: 600; color: var(--teal-text); margin-right: 4px; }
-.recap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.recap-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: center; }
-.recap-list .th { width: 92px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--leaf); border: 1px solid var(--line); }
+.ribbon { align-self: flex-start; background: var(--saffron); color: #2a1d05; font-family: var(--display); font-weight: 600; font-size: .92rem; padding: 2px 20px 2px 12px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%); }
+/* a lesson (or the answer) is one gently marked line: a soft glow and a saffron edge */
+.markline { border-radius: 4px 16px 16px 4px; border-left: 5px solid var(--saffron); padding: 6px 16px; background: linear-gradient(90deg, rgba(245,180,83,.30), rgba(245,180,83,.07)); box-shadow: 0 0 24px rgba(245,180,83,.22); }
+.recap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.recap-list li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: center; }
+.recap-list .th { width: 76px; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--leaf); }
 .recap-list .th svg { display: block; width: 100%; height: 100%; }
-.recap-list b { font-family: var(--display); font-weight: 600; display: block; }
-.recap-list .rf { font-family: var(--read); font-size: calc(var(--rs, 26px) * .72); line-height: 1.4; }
-.athome { background: var(--teal-soft); border-radius: 14px; padding: 10px 14px; max-width: var(--measure, 46ch); }
+.recap-list b { font-family: var(--display); font-weight: 600; display: block; font-size: .9rem; color: #fff; }
+.recap-list .markline { padding: 3px 12px; }
+.recap-list .markline .read { font-size: calc(var(--rs, 26px) * .8); }
+.athome { background: rgba(255,255,255,.1); border-radius: 12px; padding: 6px 12px; font-size: .92rem; color: #fff7e6; }
 .athome b { font-family: var(--display); font-weight: 600; }
-.rnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; position: sticky; bottom: 0; z-index: 5; background: var(--paper); padding: 8px 0 10px; }
-.rnav .nb { font-family: var(--display); font-weight: 600; font-size: 1.05rem; background: var(--teal-btn); color: var(--on-teal); border-radius: 99px; padding: 10px 22px; min-height: 52px; min-width: 112px; box-shadow: 0 3px 0 var(--teal-btn-deep); }
-.rnav .nb:disabled { opacity: .4; cursor: default; box-shadow: none; }
-.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; order: 3; flex: 1 1 100%; }
-@media (min-width: 640px) { .dots { order: 0; flex: 1 1 auto; } }
-.dot { position: relative; width: 28px; height: 40px; background: none; display: grid; place-items: center; color: var(--ink-soft); }
+.subs .row { gap: 10px; }
+.subs .btn.ghost { color: #fff7e6; box-shadow: inset 0 0 0 2px rgba(255,247,230,.6); }
+.nb { position: absolute; z-index: 6; top: 38%; width: 56px; height: 56px; border-radius: 50%; background: rgba(22,28,50,.8); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(255,255,255,.28), 0 2px 10px rgba(10,14,30,.35); }
+.nb svg { width: 28px; height: 28px; }
+#prevBtn { left: max(14px, env(safe-area-inset-left, 0px)); } #nextBtn { right: max(14px, env(safe-area-inset-right, 0px)); }
+.nb:disabled { opacity: .35; cursor: default; }
+.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; }
+.dot { position: relative; width: 28px; height: 40px; background: none; display: grid; place-items: center; color: #c5cbe6; }
 .dot svg { width: 18px; height: 18px; display: block; }
-.dot[data-tone="up"] { color: var(--up); }
-.dot[data-tone="down"] { color: var(--down); }
-.dot[aria-current="page"]::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 4px; border-radius: 99px; background: var(--ink); }
+.dot[data-tone="up"] { color: #7fdcb4; }
+.dot[data-tone="down"] { color: #f4a3a0; }
+.dot[aria-current="page"]::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 4px; border-radius: 99px; background: #fff7e6; }
 .dot[aria-current="page"] svg { transform: scale(1.3); }
 .nb-label { font-size: .8rem; color: var(--ink-soft); text-align: center; flex: 1 1 100%; order: 4; }
 .savednote { font-size: .8rem; color: var(--ink-soft); }
@@ -727,13 +736,6 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 @media (max-width: 900px) { .shelfgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .shelfgrid { grid-template-columns: minmax(0, 1fr); } }
 
-/* the reading bar: one mode control, and the rest behind "More" */
-.rbar { position: relative; }
-.more { position: relative; }
-@media (max-width: 560px) { .more { position: static; } }
-.moremenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; max-width: calc(100vw - 28px); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 16px 34px -18px rgba(20,30,60,.6); }
-.moremenu .tbtn { text-align: left; min-height: 48px; border-radius: 14px; }
-
 /* picture life: gentle loops. They stop under reduced motion. */
 svg.scene .amb { transform-box: fill-box; }
 .a-sway { animation: sway 4.2s ease-in-out infinite; transform-origin: 50% 100%; }
@@ -764,15 +766,13 @@ svg.scene .amb { transform-box: fill-box; }
 @keyframes wbounce { 40% { transform: translateY(-9px) scale(1.12); } }
 @keyframes pulse { 50% { opacity: .7; } }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
-@media (min-width: 760px) and (min-height: 480px) and (orientation: landscape) {
-  .leaf[data-page-kind="recap"] .pic { align-self: start; }
-  .leaf { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: stretch; }
-  .pic { align-self: center; }
-}
 @media (max-width: 560px) {
   svg.scene .lbl text { font-size: 30px; }
-  .rbar .rtitle { flex-basis: 100%; order: 3; }
-  .rnav { position: static; }
+  .rbar { gap: 6px; }
+  .rpill { padding: 6px 10px; font-size: .82rem; gap: 5px; }
+  .rpill svg { width: 17px; height: 17px; }
+  .nb { width: 48px; height: 48px; }
+  .subs { max-height: 55%; }
   .dot { width: 22px; }
   .tbtn { padding: 6px 12px; font-size: .85rem; min-height: 40px; }
 }
@@ -3554,7 +3554,7 @@ const panel = $("#panel"), reader = $("#reader");
 const setPanel = (...kids) => panel.replaceChildren(...kids.flat().filter((k) => k != null));
 let msgTimer = null;
 function setStep(s) { /* ask (Home and the messages), library, check, read, reflect, note, teacher */
-  clearTimeout(msgTimer); peekStop(); closeMore();
+  clearTimeout(msgTimer); peekStop();
   if (state.step === "read" && s !== "read") { narStop(); stopPlayer(); R.run++; }
   state.step = s; document.body.dataset.step = s; delete document.body.dataset.home; panel.classList.remove("homepanel");
   panel.hidden = s === "read"; reader.hidden = s !== "read";
@@ -4288,15 +4288,13 @@ function approve(book, id) { /* the teacher's own try-out (the sample never come
 }
 
 /* ---------- the reader ---------- */
-const R = { book: null, id: null, idx: 0, mode: "self", prompts: true, turning: false, seen: new Set(), leaf: null, run: 0 };
-let slowVoice = false;
+const R = { book: null, id: null, idx: 0, mode: "self", turning: false, seen: new Set(), leaf: null, run: 0 }; /* mode: "self" = voice off; "to" (and an older "with") = voice on */
 const Nar = { tok: 0, live: false, map: [], sent: 0, tapT: null };
 const TICK = {
   up: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 17 16H3Z" fill="currentColor"/></svg>',
   down: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 3 4h14Z" fill="currentColor"/></svg>',
   neutral: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.2" fill="currentColor"/></svg>'
 };
-const rate = () => (slowVoice ? .8 : 1);
 function clearReading() { if (R.leaf) $$(".w.reading", R.leaf).forEach((w) => w.classList.remove("reading")); }
 function setReading(i) {
   const ws = R.leaf?._words; if (!ws || !ws[i]) return;
@@ -4306,7 +4304,7 @@ function setReading(i) {
 function narStop() { Nar.tok++; Nar.live = false; clearTimeout(Nar.tapT); try { tts?.stop().catch(() => {}); } catch {} clearReading(); }
 const sentText = (si) => { const s = R.leaf._sents[si], ws = R.leaf._words; return ws.slice(s.start, s.end + 1).map((w) => w.textContent).join(" "); };
 async function timerRead(list, my) {
-  const ws = R.leaf._words, ss = R.leaf._sents, base = HASHFAST() ? 14 : (BAND[R.book.age_band] || BAND["7–9"]).ms * (slowVoice ? 1.45 : 1);
+  const ws = R.leaf._words, ss = R.leaf._sents, base = HASHFAST() ? 14 : (BAND[R.book.age_band] || BAND["7–9"]).ms;
   for (const si of list) {
     const s = ss[si]; Nar.sent = si;
     for (let i = s.start; i <= s.end; i++) {
@@ -4327,7 +4325,7 @@ async function narrate(startSent = 0, only = false) {
   if (tts) {
     Nar.live = true; Nar.map = list;
     try {
-      await tts.speak(list.map((si) => ({ text: sentText(si), id: "s" + si })), { voice: "airy", rate: rate() });
+      await tts.speak(list.map((si) => ({ text: sentText(si), id: "s" + si })), { voice: "airy", rate: 1 });
       Nar.live = false; if (my === Nar.tok) clearReading(); return my === Nar.tok;
     } catch (e) {
       Nar.live = false;
@@ -4340,22 +4338,23 @@ async function narrate(startSent = 0, only = false) {
 }
 capsReady.then(() => {
   if (!tts) return;
-  tts.setRate?.(rate()).catch?.(() => {});
   tts.onLine(({ line }) => { if (!Nar.live) return; const si = Nar.map[line]; if (si == null || !R.leaf) return; Nar.sent = si; setReading(R.leaf._sents[si].start); });
-  tts.onPosition(({ ms, line }) => { if (!Nar.live) return; const si = Nar.map[line]; if (si == null || !R.leaf) return; const s = R.leaf._sents[si]; setReading(s.start + Math.min(s.end - s.start, Math.floor(ms / (380 / rate())))); });
-  tts.onState(({ state: st }) => { const b = $("#stopVoice"); if (b) b.hidden = st === "idle"; });
+  tts.onPosition(({ ms, line }) => { if (!Nar.live) return; const si = Nar.map[line]; if (si == null || !R.leaf) return; const s = R.leaf._sents[si]; setReading(s.start + Math.min(s.end - s.start, Math.floor(ms / 380))); });
 });
 
+const portrait = matchMedia("(max-aspect-ratio: 5/4)"); /* the same test as the CSS: upright, the picture sits whole above the bar; wide, it fills the screen behind the bar */
+const fitPic = (root) => { const sv = $("svg.scene", root); if (sv) sv.setAttribute("preserveAspectRatio", portrait.matches ? "xMidYMid meet" : "xMidYMax slice"); };
+portrait.addEventListener?.("change", () => { if (R.leaf) fitPic(R.leaf); });
 function buildLeaf(idx) {
   const book = R.book, p = book.pages[idx], last = book.pages.length - 1;
   const built = sceneSvg(p.scene, sceneOpts(book, p));
   const props = p.scene.props.map((x) => x.what), cast = built.castIds;
   const leaf = el("article", { class: "leaf", id: "page", "data-page": idx, "data-page-kind": p.kind, "data-mood": p.mood, "data-props": props.join(","), "data-cast": cast.join(","), "aria-label": idx === 0 ? "Cover" : `Page ${idx} of ${last}` });
-  const pic = el("div", { class: "pic" }); pic.innerHTML = built.html;
+  const pic = el("div", { class: "pic" }); pic.innerHTML = built.html; fitPic(pic);
   const replay = el("button", { class: "replay", type: "button", text: "↻ Play again", "aria-label": "Play the picture again", onclick: () => replayAction() });
   replay.hidden = !p.scene.action || NOMOTION();
   pic.append(replay);
-  const txt = el("div", { class: "txt" });
+  const txt = el("div", { class: "subin" });
   let wi = 0;
   const words = (parent, text) => { const toks = splitWords(text); toks.forEach((t, i) => { parent.append(el("span", { class: "w", "data-word": String(wi++), text: t })); if (i < toks.length - 1) parent.append(" "); }); return parent; };
   if (p.kind === "lesson") { const n = book.lessons.findIndex((l) => l.id === p.lesson); if (n >= 0) txt.append(el("div", { class: "ribbon", text: `Lesson ${n + 1}: ${book.lessons[n].title}` })); }
@@ -4363,20 +4362,22 @@ function buildLeaf(idx) {
   if (p.kind === "recap") txt.append(el("div", { class: "ribbon", text: "Recap" }));
   if (idx === 0) txt.append(el("h2", { class: "cover-title", text: book.title }));
   txt.append(words(el("p", { class: "read" }), p.text));
-  if (p.kind === "lesson" && p.lesson) { const l = book.lessons.find((x) => x.id === p.lesson); if (l) txt.append(el("div", { class: "fact", "data-fact": l.id }, words(el("p", { class: "read" }), l.fact))); }
-  if (p.kind === "answer") txt.append(el("div", { class: "fact", id: "answerLine" }, words(el("p", { class: "read" }), book.answer)));
+  if (p.kind === "lesson" && p.lesson) { const l = book.lessons.find((x) => x.id === p.lesson); if (l) txt.append(el("div", { class: "markline lessonline", "data-lesson": l.id }, words(el("p", { class: "read" }), lessonLine(l)))); }
+  if (p.kind === "answer") txt.append(el("div", { class: "markline", id: "answerLine" }, words(el("p", { class: "read" }), book.answer)));
   if (p.kind === "recap") {
     txt.append(el("ul", { class: "recap-list", id: "recapList" }, book.lessons.map((l, i) => {
       const th = el("div", { class: "th" }); th.innerHTML = thumbHtml(book, lessonPage(book, l));
-      return el("li", { "data-lesson": l.id }, th, el("div", {}, el("b", { text: `${i + 1}. ${l.title}` }), words(el("div", { class: "rf" }), l.fact)));
+      return el("li", { "data-lesson": l.id }, th, el("div", {}, el("b", { text: `${i + 1}. ${l.title}` }), el("div", { class: "markline lessonline", "data-lesson": l.id }, words(el("p", { class: "read" }), lessonLine(l)))));
     })));
     if (book.at_home) txt.append(el("div", { class: "athome" }, el("b", { text: "Try at home: " }), el("span", { text: book.at_home })));
     txt.append(el("div", { class: "row" },
-      el("button", { class: "btn teal", type: "button", id: "toReflect", text: "Tell Pip what you found out", onclick: () => renderReflect() }),
+      el("button", { class: "btn teal", type: "button", id: "toWonder", text: "I wonder…", onclick: () => renderReflect() }), /* Task 3 puts the "I wonder…" screen behind this */
       el("button", { class: "btn ghost", type: "button", id: "readAgain", text: "Read it again", onclick: () => { R.seen = new Set(); showPage(0, -1); } })));
   }
-  if (p.prompt) txt.append(el("div", { class: "talk", hidden: !R.prompts }, el("b", { text: "Talk about it:" }), el("span", { text: p.prompt })));
-  leaf.append(pic, txt);
+  txt.append(R.dots); /* the page dots sit under the words, inside the bar */
+  const subs = el("div", { class: "subs txt" }, txt);
+  leaf.append(pic, subs);
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (R.leaf === leaf || !R.leaf) reader.style.setProperty("--subsh", subs.offsetHeight + "px"); }).observe(subs); /* the bar's height, for the upright layout */
   const ws = $$(".w", leaf), ss = []; let s0 = 0;
   ws.forEach((w, i) => { if (endsSentence(w.textContent) || i === ws.length - 1) { ss.push({ start: s0, end: i }); s0 = i + 1; } });
   leaf._words = ws; leaf._sents = ss; leaf._built = built;
@@ -4388,7 +4389,7 @@ function wordTap(w) {
   const i = Number(w.dataset.word); setReading(i);
   const si = R.leaf._sents.findIndex((s) => i >= s.start && i <= s.end); Nar.sent = Math.max(0, si);
   w.classList.remove("bounce"); void w.offsetWidth; w.classList.add("bounce");
-  if (tts) tts.speak(wordClean(w.textContent) || w.textContent, { voice: "airy", rate: rate() }).catch((e) => { if (e?.code === "not_granted") tts = null; });
+  if (tts) tts.speak(wordClean(w.textContent) || w.textContent, { voice: "airy", rate: 1 }).catch((e) => { if (e?.code === "not_granted") tts = null; });
   const t = Nar.tok; Nar.tapT = setTimeout(() => { if (Nar.tok === t) clearReading(); }, 1600);
 }
 function mountScene(leaf) {
@@ -4401,36 +4402,28 @@ function replayAction() {
   mountStage(svgEl, leaf._built);
   playAction(R.book.pages[R.idx].scene.action);
 }
-function closeMore(refocus = false) { /* the "More" menu on the reading bar */
-  const m = $("#moreMenu"), b = $("#moreBtn"); if (!m) return;
-  m.hidden = true; b?.setAttribute("aria-expanded", "false"); if (refocus) b?.focus();
+const VOICE_ICON = { on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500l4.500 4V5.500l-4.500 4z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>', off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500l4.500 4V5.500l-4.500 4z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/></svg>' };
+function paintVoice() { /* the one speaker button: "Voice on" or "Voice off" */
+  const on = R.mode !== "self", b = R.voice; b.setAttribute("aria-pressed", String(on));
+  b.replaceChildren(el("span", { class: "ic", "aria-hidden": "true" }), el("span", { text: on ? "Voice on" : "Voice off" })); b.firstChild.innerHTML = VOICE_ICON[on ? "on" : "off"];
 }
 function buildShell() {
   const book = R.book;
-  R.seg = el("div", { class: "seg", id: "modeSeg", role: "group", "aria-label": "How to read", "data-mode": R.mode },
-    Object.keys(MODE_LABEL).map((m) => el("button", { type: "button", "data-m": m, "aria-pressed": String(R.mode === m), text: MODE_LABEL[m], onclick: () => setMode(m) })));
-  R.speedBtn = el("button", { class: "tbtn", type: "button", id: "speedBtn", "aria-pressed": String(slowVoice), text: "Slow voice", onclick: () => { slowVoice = !slowVoice; R.speedBtn.setAttribute("aria-pressed", String(slowVoice)); tts?.setRate?.(rate()).catch?.(() => {}); } });
-  R.againBtn = el("button", { class: "tbtn", type: "button", id: "againBtn", text: "Hear it again", onclick: () => { const si = clamp(Nar.sent || 0, 0, Math.max(0, (R.leaf?._sents.length || 1) - 1)); R.run++; narStop(); narrate(si, true); closeMore(true); } });
-  R.talkBtn = el("button", { class: "tbtn", type: "button", id: "talkBtn", "aria-pressed": String(R.prompts), text: "Talk about it", onclick: () => { R.prompts = !R.prompts; R.talkBtn.setAttribute("aria-pressed", String(R.prompts)); $$(".talk", R.wrap).forEach((n) => { n.hidden = !R.prompts; }); } });
-  const stopV = el("button", { class: "tbtn", type: "button", id: "stopVoice", text: "Stop voice", hidden: true, onclick: () => { R.run++; narStop(); } });
-  const more = el("div", { class: "more", id: "moreWrap" },
-    el("button", { class: "tbtn", type: "button", id: "moreBtn", "aria-haspopup": "true", "aria-expanded": "false", "aria-controls": "moreMenu", text: "More", onclick: () => { const m = $("#moreMenu"); if (m.hidden) { m.hidden = false; $("#moreBtn").setAttribute("aria-expanded", "true"); } else closeMore(); } }),
-    el("div", { class: "moremenu", id: "moreMenu", role: "group", "aria-label": "More ways to read", hidden: true }, R.againBtn, R.speedBtn, R.talkBtn));
-  more.addEventListener("focusout", (e) => { if (e.relatedTarget && !more.contains(e.relatedTarget)) closeMore(); });
+  R.voice = el("button", { class: "rpill", type: "button", id: "voiceBtn", onclick: () => toggleVoice() }); paintVoice();
   const hasLib = ["child", "teacher", "loading"].includes(Store.role); /* a tablet nobody has set up has no library: only the sample book on its first screen */
   const leave = () => (hasLib ? renderLibrary() : renderAsk(""));
   const bar = el("div", { class: "rbar" },
-    el("button", { class: "tbtn", type: "button", id: "toShelf", text: hasLib ? "← My library" : "← Back", onclick: leave }),
-    el("div", { class: "rtitle", text: book.title }),
-    el("div", { class: "rtools" }, R.seg, stopV, more));
+    el("button", { class: "rpill", type: "button", id: "toShelf", onclick: leave }, icon("back"), el("span", { text: hasLib ? "My library" : "Back" })),
+    el("button", { class: "rpill", type: "button", id: "tellRead", onclick: (e) => showTell(true, e.currentTarget) }, icon("heart"), el("span", { text: "Tell a grown-up" })),
+    R.voice);
   R.wrap = el("div", { class: "leafwrap", id: "leafwrap" });
-  R.prev = el("button", { class: "nb", type: "button", id: "prevBtn", text: "← Back", onclick: () => showPage(R.idx - 1, -1) });
-  R.next = el("button", { class: "nb", type: "button", id: "nextBtn", text: "Next →", onclick: () => showPage(R.idx + 1, 1) });
+  R.prev = el("button", { class: "nb", type: "button", id: "prevBtn", "aria-label": "Back", onclick: () => showPage(R.idx - 1, -1) }, icon("back"));
+  R.next = el("button", { class: "nb", type: "button", id: "nextBtn", "aria-label": "Next", onclick: () => { if (R.idx >= R.book.pages.length - 1) renderReflect(); else showPage(R.idx + 1, 1); } }, icon("next")); /* on the last page Next goes on to the end of the book */
   R.dots = el("div", { class: "dots", role: "group", "aria-label": "Pages" }, book.pages.map((p, i) => {
     const tone = toneOf(p.mood), b = el("button", { class: "dot", type: "button", "data-i": String(i), "data-tone": tone, "aria-label": `${i === 0 ? "Cover" : "Page " + i}: ${MOOD_WORD[p.mood] || "calm"}`, onclick: () => showPage(i, i > R.idx ? 1 : -1) });
     b.innerHTML = TICK[tone]; return b;
   }));
-  reader.replaceChildren(bar, R.wrap, el("div", { class: "rnav" }, R.prev, R.dots, R.next));
+  reader.replaceChildren(bar, R.wrap, R.prev, R.next);
   /* swipe */
   let sx = 0, sy = 0, st = 0, down = false;
   R.wrap.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); });
@@ -4442,39 +4435,32 @@ function buildShell() {
   R.wrap.addEventListener("pointercancel", () => { down = false; });
 }
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && $("#moreMenu") && !$("#moreMenu").hidden) { e.preventDefault(); closeMore(true); return; }
   if (state.step !== "read" || e.altKey || e.ctrlKey || e.metaKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); showPage(R.idx + 1, 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); showPage(R.idx - 1, -1); }
 });
-document.addEventListener("pointerdown", (e) => { if ($("#moreMenu") && !$("#moreMenu").hidden && !e.target.closest("#moreWrap")) closeMore(); });
 function startReading(book, id, idx, { fresh = false, child } = {}) {
   setStep("read");
   book = heroBook(book, child); state.book = book; /* the name goes in here, when the book is shown */
   const st = Store.get(id) || {};
   R.book = book; R.id = id; R.mode = ["self", "with", "to"].includes(st.mode) ? st.mode : defaultMode(book);
-  R.prompts = !(st.reads > 0); R.leaf = null; R.run++;
+  R.leaf = null; R.run++;
   R.seen = new Set(fresh || !Array.isArray(st.seen) ? [] : st.seen.filter((n) => Number.isInteger(n) && n >= 0 && n < book.pages.length));
   reader.dataset.band = book.age_band;
   buildShell();
   if (fresh || !idx) Store.put(id, { lastPage: 0, ...(fresh ? { seen: [] } : {}) }, { now: true });
   showPage(clamp(idx, 0, book.pages.length - 1), 0);
 }
-function setMode(m) {
-  if (m === R.mode) return;
-  R.mode = m; R.seg.dataset.mode = m;
-  $$("button", R.seg).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
-  Store.put(R.id, { mode: m });
+function toggleVoice() { /* the speaker button: the setting is kept on the book ("to" is on, "self" is off) */
+  R.mode = R.mode === "self" ? "to" : "self"; paintVoice();
+  Store.put(R.id, { mode: R.mode });
   narStop(); const my = ++R.run;
-  pageFlow(my, Promise.resolve());
+  pageFlow(my);
 }
-async function pageFlow(my, actionP) {
+async function pageFlow(my) { /* with the voice on, the page is read when it opens; the child turns every page */
   if (R.mode === "self") return;
   await sleep(HASHFAST() ? 20 : 450); if (my !== R.run) return;
-  const ok = await narrate(0); if (!ok || my !== R.run) return;
-  if (R.mode !== "to") return;
-  await actionP; await sleep(HASHFAST() ? 60 : 1100);
-  if (my === R.run && R.idx < R.book.pages.length - 1) showPage(R.idx + 1, 1);
+  await narrate(0);
 }
 function showPage(idx, dir = 0) {
   const book = R.book; if (!book) return;
@@ -4482,6 +4468,7 @@ function showPage(idx, dir = 0) {
   if (idx === R.idx && R.leaf && dir !== -1 && !(idx === 0)) return;
   narStop(); stopPlayer(); Nar.sent = 0;
   const my = ++R.run;
+  const fd = R.dots?.contains(document.activeElement) ? document.activeElement.dataset.i : null; /* building the page moves the dots into it, which would drop the focus */
   const leaf = buildLeaf(idx);
   $$(".leaf.out", R.wrap).forEach((o) => o.remove());
   const old = $(".leaf", R.wrap);
@@ -4496,14 +4483,15 @@ function showPage(idx, dir = 0) {
     Promise.all([a.finished, b.finished]).catch(() => {}).then(() => { old.remove(); if (R.leaf === leaf) { delete R.wrap.dataset.turning; R.turning = false; } });
   }
   mountScene(leaf);
-  R.prev.disabled = idx === 0; R.next.disabled = idx === book.pages.length - 1;
+  R.prev.disabled = idx === 0;
+  if (fd != null) $(`.dot[data-i="${fd}"]`, R.dots)?.focus({ preventScroll: true });
   $$(".dot", R.dots).forEach((d) => { if (Number(d.dataset.i) === idx) d.setAttribute("aria-current", "page"); else d.removeAttribute("aria-current"); });
     /* remember the place. A read counts as finished only when every page has been shown */
   R.seen.add(idx);
   const patch = { lastPage: idx, mode: R.mode, seen: [...R.seen].sort((x, y) => x - y) };
   if (R.seen.size >= book.pages.length) { patch.reads = (Store.get(R.id)?.reads || 0) + 1; patch.finished = true; patch.seen = []; R.seen = new Set(); Store.put(R.id, patch, { now: true }); } else Store.put(R.id, patch);
-  const actionP = playAction(book.pages[idx].scene.action);
-  pageFlow(my, actionP);
+  playAction(book.pages[idx].scene.action);
+  pageFlow(my);
 }
 
 /* ---------- after the last page: "What did you find out?", the family note, then Home ---------- */
