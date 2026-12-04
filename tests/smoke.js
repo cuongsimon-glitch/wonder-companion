@@ -215,8 +215,9 @@ async function readWithMe(browser) {
   const t0 = Date.now();
   await page.locator('#nextBtn').click();
   await page.waitForFunction(() => document.querySelector('#leafwrap').dataset.turning === '1', null, { timeout: 1500 }).catch(() => failures.push('page turn: no animated turn was seen'));
-  await page.waitForFunction(() => !document.querySelector('#leafwrap').dataset.turning, null, { timeout: 2000 });
-  check(Date.now() - t0 < 1800, 'the animated page turn took too long');
+  await page.waitForFunction(() => !document.querySelector('#leafwrap').dataset.turning, null, { timeout: 5000 });
+  // (the picture fills the screen, and a test browser with no graphics card paints it slowly: about 1.5 s to turn, 0.6 s when the picture was a quarter of the size)
+  check(Date.now() - t0 < 3500, `the animated page turn took too long (${Date.now() - t0} ms)`);
   check((await page.locator('.leaf').count()) === 1, 'the old page was left behind after the turn');
   check((await page.locator('#v10Strip').count()) === 1, 'the old page\'s words were left behind after the turn');
   // run each page's action for real (they play without errors) through to the lesson page and a down page
@@ -386,9 +387,9 @@ async function reducedMotion(browser) {
   const { page, errs } = await newPage(browser, { width: 1100, height: 760 }, { reducedMotion: 'reduce' });
   await page.goto(pageUrl); // no #fast
   await openSample(page);
-  const rs = await page.evaluate(async () => { // three turns: a turn with an animation takes 380 ms every time, so the quickest of three shows it is instant even when the machine is busy with other work
+  const rs = await page.evaluate(async () => { // three turns: a turn with an animation takes 380 ms every time, so the quickest of three shows it is instant even when the machine is busy with other work. The time is the page's own work in the click (the picture now fills the screen, and painting it in a test browser without a graphics card takes about 250 ms by itself)
     const out = [];
-    for (let i = 0; i < 3; i++) { const t = performance.now(); document.querySelector('#nextBtn').click(); out.push(await new Promise((res) => requestAnimationFrame(() => res({ dt: performance.now() - t, page: document.querySelector('#page').dataset.page, turning: !!document.querySelector('#leafwrap').dataset.turning, leaves: document.querySelectorAll('.leaf').length })))); }
+    for (let i = 0; i < 3; i++) { const t = performance.now(); document.querySelector('#nextBtn').click(); const sync = performance.now() - t; out.push(await new Promise((res) => requestAnimationFrame(() => res({ dt: sync, page: document.querySelector('#page').dataset.page, turning: !!document.querySelector('#leafwrap').dataset.turning, leaves: document.querySelectorAll('.leaf').length })))); }
     return out;
   });
   check(rs.every((r, i) => r.page === String(i + 1) && !r.turning && r.leaves === 1), `reduced motion: a page turn was not instant (${JSON.stringify(rs)})`);
@@ -614,7 +615,7 @@ async function accountAndVoice(browser) {
   const before = await page.evaluate(() => window.__stub.log.spoken.length);
   await page.waitForFunction((n) => window.__stub.log.spoken.length > n, before);
   const spoken = await page.evaluate(() => window.__stub.log.spoken.at(-1));
-  const sentences = (await stripText(page)).split(/(?<=[.!?…])\s+/).filter(Boolean);
+  const sentences = []; { let cur = []; for (const w of (await stripText(page)).split(' ')) { cur.push(w); if (/[.!?…]["”’')\]]*$/.test(w)) { sentences.push(cur.join(' ')); cur = []; } } if (cur.length) sentences.push(cur.join(' ')); }
   check(spoken.length >= 2 && spoken.length === sentences.length && spoken.every((t) => t.length > 2), `voice: expected one line per sentence (${sentences.length}), got ${spoken.length}`);
   await page.waitForSelector('#page .w.reading');
   const seenIdx = new Set();
@@ -1462,7 +1463,7 @@ async function tellAndNotice(browser) {
   const screens = [['home', async () => {}], ['library', async () => { await openLib(page); }], ['reader', async () => { await samePageCardOpen(page).click(); await page.waitForSelector('#page'); }], ['reflect', async () => { await goPage(page, 12); await btn(page, 'Tell Pip what you found out').click(); }], ['family note', async () => { await btn(page, 'Make the family note').click(); }]];
   for (const [name, go] of screens) {
     await go();
-    const tb = name === 'home' ? '#tellHome' : '#tellBtn'; // Home has its own quiet button; every other screen has the one in the header
+    const tb = name === 'home' ? '#tellHome' : name === 'reader' ? '#v10Tell' : '#tellBtn'; // Home has its own quiet button, the reader has one in its top corner; every other screen has the one in the header
     check(await page.locator(tb).isVisible() && (await page.getByText('Tell a grown-up', { exact: true }).locator('visible=true').count()) === 1, `tell a grown-up: the button is not visible (or is shown twice) on the ${name} screen`);
     await page.locator(tb).click();
     check((((await page.locator('#tellBox p').textContent()) || '').trim()) === WANT && (await page.locator('#tellBox').isVisible()), `tell a grown-up: wrong message on the ${name} screen`);
@@ -3023,9 +3024,9 @@ async function homeAndLibrary(browser) {
   await shot(ph.page, 'phone-library.png', true);
   await ph.page.locator('[data-book-id="book-squirrel"] [data-act="open"]').click(); await ph.page.waitForSelector('#page');
   check((await psw()) <= 390, `phone reader: scrollWidth ${await psw()} > 390`);
-  await ph.page.locator('#moreBtn').click();
-  check((await psw()) <= 390 && await ph.page.evaluate(() => { const r = document.querySelector('#moreMenu').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), 'phone reader: the "More" menu runs off the screen');
-  await shot(ph.page, 'phone-reader-more.png');
+  check(await ph.page.evaluate(() => ['#v10HomeBtn', '#v10Tell', '#v10Voice', '#prevBtn', '#nextBtn', '#v10Strip'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'phone reader: a corner button, an arrow or the strip runs off the screen');
+  check(await ph.page.evaluate(() => { const c = ['#v10HomeBtn', '#v10Tell', '#v10Voice'].map((q) => document.querySelector(q).getBoundingClientRect()); return c[0].right <= c[1].left && c[1].right <= c[2].left; }), 'phone reader: the corner buttons overlap');
+  await shot(ph.page, 'phone-reader-corners.png');
   failures.push(...ph.errs); await ph.page.close();
 
   // reduced motion: only a still Pip
@@ -3070,7 +3071,7 @@ async function homeAndLibrary(browser) {
   failures.push(...lo.errs); await lo.page.close();
 
   // sample-book progress made while the role was still loading is saved when it settles
-  const lp = await openPageWith(browser, { opts: { names, childrenGetDelay: 5000, persist: false }, hash: '#test', waitFor: '#q' });
+  const lp = await openPageWith(browser, { opts: { names, childrenGetDelay: 9000, persist: false }, hash: '#test', waitFor: '#q' });
   check(!(await lp.page.locator('#hello').count()), 'loading: the name is shown before the school\'s records are read');
   await openLib(lp.page);
   await samePageCardOpen(lp.page).click(); await lp.page.waitForSelector('#page');
@@ -3184,7 +3185,7 @@ async function avatarHero(browser) {
       const leaf = document.querySelector('#page'), h = leaf.querySelector('.pic svg.scene [data-who="hero"]'), p = leaf.querySelector('.pic svg.scene [data-who="pip"]');
       const sv = leaf.querySelector('.pic svg.scene').getBoundingClientRect();
       const box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { h: r.height, x: r.x + r.width / 2, at: (r.x + r.width / 2 - sv.x) / sv.width }; }; /* at: where across the painting (0 to 1) */
-      return { text: leaf.querySelector('.txt').innerText, hero: leaf.querySelectorAll('.pic svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('.pic svg.scene [data-who="pip"]').length, hb: box(h), pb: box(p), cast: leaf.dataset.cast, label: leaf.querySelector('svg.scene').getAttribute('aria-label') };
+      return { text: leaf.querySelector('#v10Strip').innerText, hero: leaf.querySelectorAll('.pic svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('.pic svg.scene [data-who="pip"]').length, hb: box(h), pb: box(p), cast: leaf.dataset.cast, label: leaf.querySelector('svg.scene').getAttribute('aria-label') };
     });
     o.attrs = await heroAttrs(page, '#page .pic svg.scene [data-who="hero"]');
     rows.push(o);
@@ -3213,8 +3214,8 @@ async function avatarHero(browser) {
   await leaveToLib(page);
   check(/Zoë-Test/.test((await page.locator('[data-book-id="sample-fox-camera"]').textContent()) || '') && !/\[HERO\]/.test((await page.locator('#libBody').innerText())), 'hero: the library card does not show the child\'s name in the title');
   await page.locator('[data-book-id="book-ai"] [data-act="open"]').click(); await page.waitForSelector('#page');
-  const ai = await page.evaluate(() => { const leaf = document.querySelector('#page'); return { hero: leaf.querySelectorAll('svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('svg.scene [data-who="pip"]').length, text: leaf.querySelector('.txt').innerText }; });
-  check(ai.hero === 1 && ai.pip === 1 && /Zoë-Test/.test(ai.text), `AI book: the cover shows ${ai.hero} hero, ${ai.pip} Pip and "${ai.text.slice(0, 40)}"`);
+  const ai = await page.evaluate(() => { const leaf = document.querySelector('#page'); return { hero: leaf.querySelectorAll('svg.scene [data-who="hero"]').length, pip: leaf.querySelectorAll('svg.scene [data-who="pip"]').length, text: leaf.querySelector('#v10Strip').innerText }; });
+  check(ai.hero === 1 && ai.pip === 1 && ai.text.trim() === 'Pip and the Blue Sky', `AI book: the cover shows ${ai.hero} hero, ${ai.pip} Pip and "${ai.text.slice(0, 40)}"`);
   check(JSON.stringify(await heroAttrs(page, '#page svg.scene [data-who="hero"]')) === JSON.stringify(wantAttrs(AV_WANT)), 'AI book: the hero is not drawn from the avatar');
   await goPage(page, 11);
   check((await page.locator('#page svg.scene [data-who="hero"], #page svg.scene [data-who="pip"]').count()) === 0, 'AI book: the answer page shows the hero or Pip');
@@ -3338,6 +3339,7 @@ async function oddNames(browser) {
     check((await card.locator('[data-act="open"]').getAttribute('aria-label')) === `Open ${title}`, `odd name ${name}: the Open label is "${await card.locator('[data-act="open"]').getAttribute('aria-label')}"`);
     await noRaw(page, `${name} library`); await noJunkText(page, `${name} library`);
     await page.locator('[data-book-id="book-ai"] [data-act="open"]').click(); await page.waitForSelector('#page');
+    await goPage(page, 1); // the cover shows only the title: the name is in the words of page 1
     const ai = await page.evaluate(() => ({ text: document.querySelector('#v10Strip').innerText, label: document.querySelector('#page svg.scene').getAttribute('aria-label') }));
     check(ai.text.includes(name) && ai.label.includes(name), `odd name ${name}: the AI book's cover text or picture description lacks the name: "${ai.text.slice(0, 40)}" / "${ai.label.slice(0, 60)}"`);
     await noRaw(page, `${name} AI book`);
@@ -6065,10 +6067,18 @@ function installSpeech() {
 }
 const DANIEL = { name: 'Daniel', lang: 'en-GB', localService: true }, GOOGLE = { name: 'Google UK English Female', lang: 'en-GB', localService: false };
 async function deviceVoice(browser) {
-  const open = (speech, extra = {}) => openPageWith(browser, { opts: { speech, noTts: true, ...extra }, init: installSpeech, viewport: { width: 1100, height: 760 } });
+  const open = (speech, extra = {}) => openPageWith(browser, { opts: { speech, noTts: true, ...extra }, init: installSpeech, local: { 'wonder-voice': 'off' }, viewport: { width: 1100, height: 760 } }); // the speaker starts off here, so the cover says nothing before a part turns it on
   const log = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__speech || { speaks: [], primers: [], cancels: 0, queued: 0 })));
   const pageText = (page) => page.evaluate(() => [...document.querySelectorAll('#page .w')].map((w) => w.textContent).join(' '));
   const readingIdx = (page) => page.evaluate(() => { const w = document.querySelector('#page .w.reading'); return w ? Number(w.dataset.word) : null; });
+  // open the sample on page n with the speaker off (see open), then turn it on: the voice reads that page from its first word. Returns how many utterances came before.
+  const readOn = async (page, n) => {
+    await openSample(page); await page.locator('#v10Voice').waitFor();
+    await goPage(page, n); await page.waitForTimeout(150);
+    const base = (await log(page)).speaks.length;
+    await page.locator('#v10Voice').click();
+    return base;
+  };
   const check_ = async (page, label, tick) => { // the tablet's own checks screen on a tablet nobody has set up
     await pickBtn(page, 'Mary-Jane').click(); await page.locator('#pinInput').fill('2468'); await page.locator('#pinGo').click();
     await page.locator('#tabletChecks').waitFor({ timeout: 6000 }).catch(() => failures.push(`${label}: no tablet checks`));
@@ -6077,14 +6087,13 @@ async function deviceVoice(browser) {
   };
   // (a) no tts; the Google voice is a network voice, Daniel is on the device; the voices arrive late
   const a = await open({ voices: [GOOGLE, DANIEL], late: true });
-  await openSample(a.page); await a.page.locator('#nextBtn').click(); await waitPage(a.page, 1);
+  const base1 = await readOn(a.page, 1);
   const text1 = await pageText(a.page);
-  await btn(a.page, 'Read to me').click();
-  await a.page.waitForFunction(() => window.__speech && window.__speech.speaks.length > 0, null, { timeout: 6000 }).catch(() => failures.push('device voice: "Read to me" spoke nothing with an on-device voice'));
+  await a.page.waitForFunction((n) => window.__speech && window.__speech.speaks.length > n, base1, { timeout: 6000 }).catch(() => failures.push('device voice: the speaker spoke nothing with an on-device voice'));
   const seenOk = await a.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); if (w) (window.__seenIdx = window.__seenIdx || new Set()).add(w.dataset.word); return !!window.__seenIdx && window.__seenIdx.size >= 3; }, null, { polling: 15, timeout: 8000 }).then(() => true, () => false);
   check(seenOk, `device voice: the highlight did not visit 3 words after the word events (${await a.page.evaluate(() => [...(window.__seenIdx || [])])})`);
   await a.page.waitForFunction((t) => window.__speech.speaks.map((x) => x.text).join(' ').length >= t.length, text1, { timeout: 8000 }).catch(() => failures.push('device voice: the whole page was not spoken'));
-  const la = await log(a.page);
+  const la = await log(a.page); la.speaks = la.speaks.slice(base1);
   check(la.speaks.length >= 2 && la.speaks.every((x) => x.voice === 'Daniel' && x.lang === 'en-GB' && Math.abs(x.rate - 0.9) < 1e-9), `device voice: utterances were ${JSON.stringify(la.speaks.slice(0, 3))}, expected Daniel, en-GB, rate 0.9`);
   let k = 0, joined = ''; while (k < la.speaks.length && joined !== text1) { joined = la.speaks.slice(0, ++k).map((x) => x.text).join(' '); }
   check(joined === text1, `device voice: the sentences spoken were "${la.speaks.map((x) => x.text).join(' | ').slice(0, 200)}", the page says "${text1.slice(0, 120)}"`);
@@ -6109,45 +6118,43 @@ async function deviceVoice(browser) {
   check(p1.primers.length === 1 && p1.primers[0].text === ' ' && p1.primers[0].volume === 0 && p1.primers[0].voice === 'Daniel' && p1.speaks.length === 0, `device voice: the first tap sent ${JSON.stringify(p1.primers)} and ${p1.speaks.length} spoken utterances`);
   await pr.page.mouse.click(8, 8); await pr.page.keyboard.press('Tab'); await pr.page.waitForTimeout(100);
   check((await log(pr.page)).primers.length === 1, 'device voice: a second tap sent another primer');
-  await openSample(pr.page); await pr.page.locator('#nextBtn').click(); await waitPage(pr.page, 1);
-  await btn(pr.page, 'Read to me').click();
-  await pr.page.waitForFunction(() => window.__speech.speaks.length > 1, null, { timeout: 5000 }).catch(() => failures.push('device voice: after the primer "Read to me" did not speak'));
+  await readOn(pr.page, 1);
+  await pr.page.waitForFunction(() => window.__speech.speaks.length > 1, null, { timeout: 5000 }).catch(() => failures.push('device voice: after the primer the speaker did not speak'));
   const p2 = await log(pr.page);
   check(p2.primers.length === 1 && p2.speaks.every((x) => x.voice === 'Daniel' && x.text.trim()) && p2.queued === 0, `device voice: after the primer ${JSON.stringify(p2.speaks.slice(0, 2))}, queued ${p2.queued}, primers ${p2.primers.length}`);
   failures.push(...pr.errs); await pr.page.close();
   // word events in a known place: word 3 of the first sentence lights up; with no word events, the highlight steps along by itself
   const h = await open({ voices: [DANIEL], hold: 3 });
-  await openSample(h.page); await h.page.locator('#nextBtn').click(); await waitPage(h.page, 1);
-  await btn(h.page, 'Read with me').click();
+  await readOn(h.page, 1);
   await h.page.waitForFunction(() => document.querySelector('#page .w.reading')?.dataset.word === '3', null, { timeout: 4000 }).catch(async () => failures.push(`device voice: after a word event for word 3 the highlight is on ${await readingIdx(h.page)}`));
   failures.push(...h.errs); await h.page.close();
   const nb = await open({ voices: [DANIEL], noBoundary: true, msPerWord: 700 });
-  await openSample(nb.page); await nb.page.locator('#nextBtn').click(); await waitPage(nb.page, 1);
-  await btn(nb.page, 'Read with me').click();
-  await nb.page.waitForFunction(() => window.__speech.speaks.length > 0 && document.querySelector('#page .w.reading'), null, { timeout: 4000 });
+  const nb0 = await readOn(nb.page, 1);
+  await nb.page.waitForFunction((n) => window.__speech.speaks.length > n && document.querySelector('#page .w.reading'), nb0, { timeout: 4000 });
   const i0 = await readingIdx(nb.page);
   const stepped = await nb.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); return !!w && Number(w.dataset.word) >= 2; }, null, { polling: 20, timeout: 8000 }).then(() => true, () => false);
   const i1 = await readingIdx(nb.page);
-  check(i0 === 0 && stepped && (await nb.page.evaluate(() => window.__speech.speaks.length)) === 1, `device voice: with no word events the highlight went from ${i0} to ${i1} (expected steps by itself, within the first utterance)`);
+  check(i0 === 0 && stepped && (await nb.page.evaluate(() => window.__speech.speaks.length)) === nb0 + 1, `device voice: with no word events the highlight went from ${i0} to ${i1} (expected steps by itself, within the first utterance)`);
   failures.push(...nb.errs); await nb.page.close();
   // (b) Stop, a page turn and a tapped word
   const b = await open({ voices: [GOOGLE, DANIEL], msPerWord: 150 });
-  await openSample(b.page); await b.page.locator('#nextBtn').click(); await waitPage(b.page, 1);
-  await btn(b.page, 'Read to me').click();
-  await b.page.waitForFunction(() => window.__speech.speaks.length > 0 && !document.querySelector('#stopVoice').hidden, null, { timeout: 4000 }).catch(() => failures.push('device voice: the Stop voice button did not show while speaking'));
+  const bb = await readOn(b.page, 1);
+  await b.page.waitForFunction((n) => window.__speech.speaks.length > n, bb, { timeout: 4000 }).catch(() => failures.push('device voice: the speaker did not speak'));
   const preStop = await log(b.page);
-  await b.page.locator('#stopVoice').click();
+  await b.page.locator('#v10Voice').click(); // turning the speaker off stops the voice at once
   const afterStop = await log(b.page);
-  check(afterStop.cancels > preStop.cancels, 'device voice: Stop did not cancel the voice');
+  check(afterStop.cancels > preStop.cancels, 'device voice: turning the speaker off did not cancel the voice');
   await b.page.waitForTimeout(500);
   const quiet = await log(b.page);
-  check(quiet.speaks.length === afterStop.speaks.length && (await b.page.locator('#stopVoice').isHidden()), `device voice: after Stop ${quiet.speaks.length - afterStop.speaks.length} more utterances were spoken, or the Stop button stayed`);
+  check(quiet.speaks.length === afterStop.speaks.length && (await b.page.locator('#page .w.reading').count()) === 0, `device voice: after the speaker went off ${quiet.speaks.length - afterStop.speaks.length} more utterances were spoken, or a word stayed lit`);
   const n0 = quiet.speaks.length;
-  await b.page.locator('#nextBtn').click(); await waitPage(b.page, 2);
+  await b.page.locator('#nextBtn').click(); await waitPage(b.page, 2); await b.page.waitForTimeout(400);
+  check((await log(b.page)).speaks.length === n0, 'device voice: a page opened with the speaker off was spoken');
   const text2 = await pageText(b.page);
+  await b.page.locator('#v10Voice').click(); // on again: the current page from its first word
   await b.page.waitForFunction((n) => window.__speech.speaks.length > n, n0, { timeout: 4000 });
   const l2 = await log(b.page);
-  check(l2.speaks[n0].text === text2.slice(0, l2.speaks[n0].text.length) && l2.speaks[n0].cancelsBefore > quiet.cancels - 1 && l2.speaks[n0].cancelsBefore >= 1, `device voice: the next page began with "${l2.speaks[n0].text}", the page starts "${text2.slice(0, 60)}"`);
+  check(l2.speaks[n0].text === text2.slice(0, l2.speaks[n0].text.length) && l2.speaks[n0].cancelsBefore > quiet.cancels - 1 && l2.speaks[n0].cancelsBefore >= 1, `device voice: the page began with "${l2.speaks[n0].text}", the page starts "${text2.slice(0, 60)}"`);
   const firstSentenceEnd = await b.page.evaluate(() => { const ws = [...document.querySelectorAll('#page .w')]; const i = ws.findIndex((w) => /[.!?]["”’']?$/.test(w.textContent)); return ws.slice(0, i + 1).map((w) => w.textContent).join(' '); });
   check(l2.speaks[n0].text === firstSentenceEnd, `device voice: the next page began with "${l2.speaks[n0].text}", not its first sentence "${firstSentenceEnd}"`);
   // a turn while speaking: nothing of the old page is spoken after the cancel
@@ -6168,8 +6175,7 @@ async function deviceVoice(browser) {
   // (c) only a network voice: nothing is ever spoken, and the check says so
   const c = await open({ voices: [GOOGLE] });
   await openSample(c.page); await c.page.locator('#nextBtn').click(); await waitPage(c.page, 1);
-  await btn(c.page, 'Read with me').click();
-  await c.page.waitForSelector('#page .w.reading');
+  check((await c.page.locator('#v10Voice').count()) === 0, 'device voice: a network voice got a speaker button');
   await c.page.waitForTimeout(500); await c.page.locator('#page .w[data-word="2"]').click(); await c.page.waitForTimeout(300);
   const lc = await log(c.page);
   check(lc.speaks.length === 0, `device voice: a network voice was used (${lc.speaks.length} utterances)`);
@@ -6181,8 +6187,7 @@ async function deviceVoice(browser) {
   failures.push(...c3.errs); await c3.page.close();
   // (d) Claude's tts is there as well: it speaks, and the device voice is never touched
   const d = await open({ voices: [DANIEL] }, { noTts: false });
-  await openSample(d.page); await d.page.locator('#nextBtn').click(); await waitPage(d.page, 1);
-  await btn(d.page, 'Read with me').click();
+  await readOn(d.page, 1);
   await d.page.waitForFunction(() => window.__stub.log.spoken.length > 0, null, { timeout: 4000 }).catch(() => failures.push('device voice: Claude\'s voice did not speak when both were there'));
   await d.page.locator('#page .w[data-word="2"]').click(); await d.page.waitForTimeout(300);
   const ld = await log(d.page);
@@ -6192,34 +6197,31 @@ async function deviceVoice(browser) {
   const cd = await check_(d2.page, 'both voices checks');
   check(cd.ok === 'true' && /Read-aloud works/.test(cd.text) && !/own voice/.test(cd.text), `device voice: with Claude's voice the check reads "${cd.text}"`);
   failures.push(...d2.errs); await d2.page.close();
-  // (e) no speechSynthesis and no tts: no error, the captions still carry on, and the check says so
+  // (e) no speechSynthesis and no tts: no error, no speaker button, the words show, and the check says so
   const e = await openPageWith(browser, { opts: { noTts: true }, viewport: { width: 1100, height: 760 } });
   check(await e.page.evaluate(() => !window.speechSynthesis), 'device voice: the page has a speechSynthesis in the no-voice case');
   await openSample(e.page); await e.page.locator('#nextBtn').click(); await waitPage(e.page, 1);
-  await btn(e.page, 'Read with me').click();
-  await e.page.waitForSelector('#page .w.reading', { timeout: 4000 }).catch(() => failures.push('device voice: with no voice at all the captions did not run'));
+  await e.page.waitForTimeout(600);
+  check((await e.page.locator('#v10Voice').count()) === 0 && (await e.page.locator('#page .w.reading').count()) === 0 && (await e.page.locator('#v10Strip .w').count()) > 3, 'device voice: with no voice at all there is a speaker button or a lit word, or the words are missing');
   await e.page.locator('#page .w[data-word="2"]').click(); await e.page.waitForTimeout(200);
   failures.push(...e.errs); await e.page.close();
-  // slow voice pressed while reading: the highlight still lands on the word the voice names
+  // while reading: the highlight lands on the word the voice names (the "Slow voice" button is gone)
   const sl = await open({ voices: [DANIEL], msPerWord: 250 });
-  await openSample(sl.page); await sl.page.locator('#nextBtn').click(); await waitPage(sl.page, 1);
-  await btn(sl.page, 'Read with me').click();
+  await readOn(sl.page, 1);
   await sl.page.waitForFunction(() => window.__speech.lastUtt === 1 && window.__speech.lastWord >= 1, null, { timeout: 6000 });
-  await openMore(sl.page); await sl.page.locator('#speedBtn').click();
   await sl.page.waitForFunction(() => window.__speech.lastUtt === 1 && window.__speech.lastWord >= 7, null, { timeout: 8000 }).catch(() => failures.push('device voice (slow): the first sentence did not get to its eighth word'));
   const drift = await sl.page.evaluate(() => { const w = document.querySelector('#page .w.reading'); return { word: w ? Number(w.dataset.word) : null, said: window.__speech.lastWord, utt: window.__speech.lastUtt }; });
   check(drift.utt === 1 && drift.word === drift.said, `device voice (slow): the voice is on word ${drift.said} and the highlight on ${drift.word}`);
   failures.push(...sl.errs); await sl.page.close();
   // the page is hidden (tablet locked, app switched): the voice stops
   const hv = await open({ voices: [DANIEL], msPerWord: 250 });
-  await openSample(hv.page); await hv.page.locator('#nextBtn').click(); await waitPage(hv.page, 1);
-  await btn(hv.page, 'Read with me').click();
-  await hv.page.waitForFunction(() => window.__speech.speaks.length > 0 && !document.querySelector('#stopVoice').hidden, null, { timeout: 5000 }).catch(() => failures.push('device voice (hidden): the voice did not start'));
+  const hvb = await readOn(hv.page, 1);
+  await hv.page.waitForFunction((n) => window.__speech.speaks.length > n, hvb, { timeout: 5000 }).catch(() => failures.push('device voice (hidden): the voice did not start'));
   const hv0 = await log(hv.page);
   await hv.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await hv.page.waitForTimeout(400);
   const hv1 = await log(hv.page);
-  check(hv1.cancels > hv0.cancels && hv1.speaks.length === hv0.speaks.length && (await hv.page.locator('#stopVoice').isHidden()), `device voice (hidden): cancels ${hv0.cancels} -> ${hv1.cancels}, utterances ${hv0.speaks.length} -> ${hv1.speaks.length}, stop button hidden: ${await hv.page.locator('#stopVoice').isHidden()}`);
+  check(hv1.cancels > hv0.cancels && hv1.speaks.length === hv0.speaks.length, `device voice (hidden): cancels ${hv0.cancels} -> ${hv1.cancels}, utterances ${hv0.speaks.length} -> ${hv1.speaks.length}`);
   failures.push(...hv.errs); await hv.page.close();
   // no voices at all, and no "voiceschanged": the page loads, nothing is spoken, the check says so
   const nv = await openPageWith(browser, { opts: { tablet: 'none', noTts: true, speech: { voices: [] } }, init: installSpeech, seed: { store: seedSchool() }, waitFor: '[data-child-pick]' });
@@ -6228,17 +6230,15 @@ async function deviceVoice(browser) {
   failures.push(...nv.errs); await nv.page.close();
   // an utterance that never starts: after the 5 s watch the captions carry on and nothing overlaps
   const ns = await open({ voices: [DANIEL], noStart: true });
-  await openSample(ns.page); await ns.page.locator('#nextBtn').click(); await waitPage(ns.page, 1);
-  await btn(ns.page, 'Read with me').click();
+  const nsb = await readOn(ns.page, 1);
   await ns.page.waitForSelector('#page .w.reading', { timeout: 12000 }).catch(() => failures.push('device voice (no start): the captions did not carry on after the 5 s watch'));
   await ns.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); return !!w && Number(w.dataset.word) >= 2; }, null, { timeout: 6000 }).catch(() => failures.push('device voice (no start): the captions did not move on'));
   const lns = await log(ns.page);
-  check(lns.speaks.length === 1 && lns.queued === 0 && lns.cancels >= 1, `device voice (no start): ${lns.speaks.length} utterances, ${lns.queued} queued, ${lns.cancels} cancels`);
+  check(lns.speaks.length === nsb + 1 && lns.queued === 0 && lns.cancels >= 1, `device voice (no start): ${lns.speaks.length} utterances, ${lns.queued} queued, ${lns.cancels} cancels`);
   failures.push(...ns.errs); await ns.page.close();
   // the first utterance is refused ('not-allowed'): the captions carry on, no error
   const nf = await open({ voices: [DANIEL], failFirst: 'not-allowed' });
-  await openSample(nf.page); await nf.page.locator('#nextBtn').click(); await waitPage(nf.page, 1);
-  await btn(nf.page, 'Read with me').click();
+  await readOn(nf.page, 1);
   await nf.page.waitForSelector('#page .w.reading', { timeout: 6000 }).catch(() => failures.push('device voice (refused): the captions did not carry on'));
   await nf.page.waitForFunction(() => { const w = document.querySelector('#page .w.reading'); return !!w && Number(w.dataset.word) >= 2; }, null, { timeout: 6000 }).catch(() => failures.push('device voice (refused): the captions did not move on'));
   check((await log(nf.page)).queued === 0, 'device voice (refused): two utterances overlapped');
