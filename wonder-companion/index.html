@@ -272,16 +272,17 @@ body[data-step="read"] { padding: 0; overflow: hidden; }
 body[data-step="read"] .wrap { max-width: none; gap: 0; }
 body[data-step="read"] header, body[data-step="read"] .foot { display: none; }
 body[data-step="read"] #banners { position: fixed; top: 0; left: 0; right: 0; z-index: 25; padding: 8px 12px; }
-.reader { position: fixed; inset: 0; z-index: 8; min-width: 0; background: #1b2236; color: #fff8e8; --v10-fs: clamp(22px, calc(18px + 1.1vw), 32px); }
-.reader[data-band="4–6"] { --v10-fs: clamp(24px, calc(20px + 1.2vw), 36px); }
+.reader { position: fixed; inset: 0; z-index: 8; min-width: 0; background: #1b2236; color: #fff8e8; --v10-fs: clamp(22px, calc(18px + 1.1vw), 32px); --v10-fs-min: 18px; --v10-banner: 0px; }
+.reader[data-band="4–6"] { --v10-fs: clamp(24px, calc(20px + 1.2vw), 36px); --v10-fs-min: 20px; }
 .reader[data-band="10–11"] { --v10-fs: clamp(20px, calc(16px + 1vw), 28px); }
 .leafwrap { position: absolute; inset: 0; overflow: hidden; background: #bcd9e6; touch-action: pan-y; }
 .leaf { position: absolute; inset: 0; }
 .leaf.out { z-index: 2; pointer-events: none; }
-.pic { position: absolute; inset: 0; }
-.pic svg.scene { display: block; width: 100%; height: 100%; overflow: visible; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pic svg.scene { filter: brightness(.84) contrast(1.04); } }
-:root[data-theme="dark"] .pic svg.scene { filter: brightness(.84) contrast(1.04); }
+/* the picture fills the screen: the painting is framed by its viewBox (see v10Layout) so the cast stays above the words; where it does not reach an edge, a wash of its own sky, hill and ground colours carries on behind it */
+.pic { position: absolute; inset: 0; background: #bcd9e6; }
+.pic svg.scene { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pic { filter: brightness(.84) contrast(1.04); } }
+:root[data-theme="dark"] .pic { filter: brightness(.84) contrast(1.04); }
 .v10-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 45%; display: flex; flex-direction: column; min-height: 0; }
 .v10-last { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; padding: 0 16px 14px; }
 .v10-last .btn.ghost { background: rgba(24, 30, 52, .76); color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
@@ -290,7 +291,7 @@ body[data-step="read"] #banners { position: fixed; top: 0; left: 0; right: 0; z-
 .w { display: inline-block; border-radius: 8px; cursor: pointer; }
 .w.reading { background: var(--hl); color: var(--hl-ink); box-shadow: 0 0 0 3px var(--hl); padding: 0 6px; margin: 0 -2px; }
 .w.bounce { animation: wbounce .45s ease; }
-.v10-corners { position: absolute; z-index: 6; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: max(16px, env(safe-area-inset-top, 0px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; pointer-events: none; }
+.v10-corners { position: absolute; z-index: 6; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: calc(max(16px, env(safe-area-inset-top, 0px)) + var(--v10-banner, 0px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; pointer-events: none; }
 .v10-corners > div { display: flex; min-width: 0; }
 .v10-corners > div:first-child { justify-self: start; }
 .v10-corners > div:last-child { justify-self: end; }
@@ -320,7 +321,7 @@ body[data-step="read"] #banners { position: fixed; top: 0; left: 0; right: 0; z-
   .v10-strip .read { text-align: left; max-width: 354px; }
   .v10-dots { gap: 6px; bottom: 12px; } .v10-dots .dot { width: 8px; height: 8px; } .v10-dots .dot[aria-current="page"] { width: 18px; }
 }
-@media (max-height: 460px) { .v10-strip .read { font-size: min(var(--v10-fs), 21px); } .v10-strip { padding-top: 12px; } }
+@media (max-height: 460px) { .v10-strip .read { font-size: min(var(--v10-fs), 21px); } .v10-strip { padding-top: 12px; } .v10-arrow { width: 56px; height: 56px; } .v10-arrow svg { width: 30px; height: 30px; } }
 .tbtn { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: .92rem; min-height: 44px; }
 .tbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .fact { background: var(--gold-soft); border-left: 6px solid var(--saffron); border-radius: 4px 14px 14px 4px; padding: 10px 16px; }
@@ -1180,7 +1181,7 @@ function settingArt(key, time, ctx) {
       back += layer(wl(ell(400, 500, 300, 36), "#e4d9bf", .6));
     }
   }
-  return { back, front, gid };
+  return { back, front, gid, wash: [sky[0], sky[1], far, mid, gr] }; /* the colours of the sky, the far hills, the near hills and the ground: the reader paints them behind a picture that does not reach the screen's edges */
 }
 /* weather and light */
 function weatherArt(weather, time, ctx) {
@@ -1861,7 +1862,37 @@ const CAST_SCALE = { hero: 1.32, pip: 1.32, villain: 1.24, robot: 1.2 };
 const SIDEKICK_K = .66; /* Pip beside the hero is smaller */
 const SIDE_POSE = { stand: "stand", walk: "walk", jump: "jump", sit: "sit", think: "think", cheer: "cheer", sad: "sad", surprised: "surprised", sleep: "sleep", point: "stand", hold: "stand" }; /* Pip reacts with the hero's mood */
 const ANIMAL_K = 1.2, PROP_K = 1.25;
-function labelLayout(labels, anchors, big) {
+function labelLayoutNear(labels, anchors, big) { /* the reader's labels: each name stands beside the thing it names (or above it) with a short line to the spot, so the picture's sides stay free and the picture can fill a narrow screen */
+  const fs = big ? 30 : 25, est = Math.max(fs, 30), placed = [];
+  let out = "";
+  const fits = (x0, x1, y) => x0 >= 12 && x1 <= 788 && y - est >= 4 && !placed.some((b) => x0 < b.x1 && x1 > b.x0 && Math.abs(y - b.y) < est * 1.25);
+  const list = labels.map((l) => { const a = anchors[l.key], b = a.box, mid = b ? (b[0] + b[2]) / 2 : a.x; return { ...l, ax: a.x + (l.dx || 0), ay: a.y + (l.dy || 0), box: b, mid, clear: Math.abs(a.x - mid) > 2 ? 0 : 1 }; });
+  list.sort((p, q) => p.clear - q.clear || p.ay - q.ay || p.ax - q.ax); /* a spot clearly on one side takes that side first; a spot in the middle takes what is left */
+  list.forEach((l, n) => {
+    const tw = l.text.length * est * .56 + 12, b = l.box || [l.ax - 20, l.ay - 20, l.ax + 20, l.ay + 20], mid = (b[0] + b[2]) / 2;
+    const first = l.ax < mid - 2 ? "L" : l.ax > mid + 2 ? "R" : n % 2 ? "L" : "R";
+    let pick = null;
+    for (let k = 0; k < 14 && !pick; k++) { /* beside it, on the side the spot is on first, then the other side; then a line lower or higher */
+      const y = l.ay + 8 + (k < 2 ? 0 : (k % 2 ? 1 : -1) * Math.ceil((k - 1) / 2) * est * 1.3);
+      for (const side of first === "L" ? ["L", "R"] : ["R", "L"]) {
+        const x0 = side === "R" ? b[2] + 16 : b[0] - 16 - tw, x1 = x0 + tw;
+        if (fits(x0, x1, y)) { pick = { side, x0, x1, y }; break; }
+      }
+    }
+    if (!pick) { /* above it */
+      const cx = clamp(l.ax, 12 + tw / 2, 788 - tw / 2); let y = b[1] - 14;
+      for (let k = 0; k < 8 && !fits(cx - tw / 2, cx + tw / 2, y); k++) y -= est * 1.3;
+      pick = { side: "A", x0: cx - tw / 2, x1: cx + tw / 2, y: Math.max(y, est + 6) };
+    }
+    placed.push({ x0: pick.x0, x1: pick.x1, y: pick.y });
+    const tx = pick.side === "R" ? pick.x0 + 6 : pick.side === "L" ? pick.x1 - 6 : (pick.x0 + pick.x1) / 2, anchor = pick.side === "R" ? "start" : pick.side === "L" ? "end" : "middle";
+    const lx = pick.side === "R" ? pick.x0 : pick.side === "L" ? pick.x1 : tx, ly = pick.side === "A" ? pick.y + 8 : pick.y - fs * .3;
+    out += `<g class="lbl" data-for="${esc(l.key)}"><path d="M${f1(lx)} ${f1(ly)}Q${f1((lx + l.ax) / 2)} ${f1(ly)} ${f1(l.ax)} ${f1(l.ay)}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" opacity=".85"/><circle cx="${f1(l.ax)}" cy="${f1(l.ay)}" r="4" fill="#fbf7ec" stroke="${INK}" stroke-width="1.6"/><text x="${f1(tx)}" y="${f1(pick.y)}" text-anchor="${anchor}" font-family="Atkinson Hyperlegible, Verdana, sans-serif" font-weight="700" font-size="${fs}" fill="#2f2d3e" stroke="#fbf7ec" stroke-width="6" paint-order="stroke" stroke-linejoin="round">${esc(l.text)}</text></g>`;
+  });
+  return out;
+}
+function labelLayout(labels, anchors, big, near = false) {
+  if (near) return labelLayoutNear(labels.filter((l) => anchors[l.key]), anchors, big);
   const fs = big ? 30 : 25, sides = { left: [], right: [] };
   labels.forEach((l, i) => {
     const a = anchors[l.key]; if (!a) return;
@@ -1973,9 +2004,10 @@ function buildScene(scene, opts = {}) {
     for (const it of items) {
       if (it.t === "prop") {
         const parts = it.def.parts || {}; /* fixed table in this file */
-        anchors[it.id] = { x: it.x, y: it.y - it.h * .55 };
-        for (const [k, v] of Object.entries(parts)) anchors[it.id + "." + k] = { x: it.x + v[0] * it.s, y: it.y + v[1] * it.s };
-      } else anchors[it.id] = { x: it.x, y: it.y - (it.art.h || 100) * it.s * .62 };
+        const box = [it.x - it.w / 2, it.y - it.h, it.x + it.w / 2, it.y]; /* where the thing is drawn: the reader's labels stand beside it, not on it */
+        anchors[it.id] = { x: it.x, y: it.y - it.h * .55, box };
+        for (const [k, v] of Object.entries(parts)) anchors[it.id + "." + k] = { x: it.x + v[0] * it.s, y: it.y + v[1] * it.s, box };
+      } else anchors[it.id] = { x: it.x, y: it.y - (it.art.h || 100) * it.s * .62, box: [it.x - it.w / 2, it.y - (it.art.h || 100) * it.s, it.x + it.w / 2, it.y] };
     }
     /* paint */
     place.sort((a, b) => a.z - b.z || (a.it.y - b.it.y) || 0);
@@ -1999,7 +2031,7 @@ function buildScene(scene, opts = {}) {
     for (const l of scene.labels || []) { const key = l.part ? `${l.on}.${l.part}` : l.on; if (anchors[key]) labelList.push({ key, text: l.text, part: l.part }); else if (anchors[l.on]) labelList.push({ key: l.on, text: l.text }); }
     /* labels that share one target fan out a little so the leader lines do not stack */
     const seen = {}; labelList.forEach((l) => { seen[l.key] = (seen[l.key] || 0) + 1; l.dy = (seen[l.key] - 1) * 16; l.dx = (seen[l.key] - 1) * 8; });
-    const labelsMarkup = !opts.noLabels && (diag || labelList.length) ? labelLayout(labelList, anchors, opts.kind === "answer") : "";
+    const labelsMarkup = !opts.noLabels && (diag || labelList.length) ? labelLayout(labelList, anchors, opts.kind === "answer", !!opts.near) : "";
     body += weatherArt(weather, time, { setting });
     if (glowMarkup && !glowDone) body += glowMarkup;
     body += up ? `<rect width="800" height="600" fill="#ffd488" opacity=".09" style="mix-blend-mode:multiply"/>` : dim ? `<rect width="800" height="600" fill="#5d6a92" opacity=".13" style="mix-blend-mode:multiply"/>` : "";
@@ -2009,7 +2041,7 @@ function buildScene(scene, opts = {}) {
       ? `<defs><clipPath id="${clipId}"><rect width="800" height="600" rx="40"/></clipPath></defs><g clip-path="url(#${clipId})">${body}</g>${labelsMarkup}`
       : `<g mask="url(#vig)">${body}</g>${labelsMarkup}`;
     const alt = `${SETTINGS[setting].name}, ${time}${weather !== "clear" ? ", " + weather : ""}. ${castItems.map((c) => (c.id === "hero" ? opts.heroName || "the hero" : c.id)).join(", ")}${castItems.length && (scene.props || []).length ? "; " : ""}${(scene.props || []).map((p) => PROP_NAME(p.what)).join(", ")}.`;
-    return { markup: wrapped, alt, castIds: castItems.map((c) => c.id), castPos: Object.fromEntries(castItems.map((c) => [c.id, { x: c.x, y: c.y, s: c.s, face: c.face }])) };
+    return { markup: wrapped, alt, wash: art.wash, castIds: castItems.map((c) => c.id), castPos: Object.fromEntries(castItems.map((c) => [c.id, { x: c.x, y: c.y, s: c.s, face: c.face }])) };
   } finally { lite = false; }
 }
 const sceneSvg = (scene, opts = {}) => { const b = buildScene(scene, opts); return { html: `<svg class="scene" viewBox="0 0 800 600" role="img" aria-label="${esc(b.alt)}">${b.markup}</svg>`, ...b }; };
@@ -4362,7 +4394,7 @@ function stripWords(book, idx) {
 }
 function buildLeaf(idx) {
   const book = R.book, p = book.pages[idx], last = book.pages.length - 1;
-  const built = sceneSvg(p.scene, sceneOpts(book, p));
+  const built = sceneSvg(p.scene, sceneOpts(book, p, { near: true }));
   const props = p.scene.props.map((x) => x.what), cast = built.castIds;
   const leaf = el("article", { class: "leaf", id: "page", "data-page": idx, "data-page-kind": p.kind, "data-mood": p.mood, "data-props": props.join(","), "data-cast": cast.join(","), "aria-label": idx === 0 ? "Cover" : `Page ${idx} of ${last}` });
   const pic = el("div", { class: "pic" }); pic.innerHTML = built.html;
@@ -4448,7 +4480,7 @@ function buildShell() {
     el("div", {}, v10Corner("v10-tell", "v10Tell", V10_ICON.heart, "Tell a grown-up", (e) => showTell($("#tellBox").hidden, e.currentTarget))),
     voiceSlot);
   reader.replaceChildren(R.wrap, corners, R.prev, R.next, R.dots);
-  paintVoice();
+  paintVoice(); v10Banner();
   /* swipe */
   let sx = 0, sy = 0, st = 0, down = false;
   R.wrap.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); });
@@ -4464,6 +4496,80 @@ document.addEventListener("keydown", (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
   if (e.key === "ArrowRight") { e.preventDefault(); showPage(R.idx + 1, 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); showPage(R.idx - 1, -1); }
 });
+/* ---------- the picture fills the screen, and the words never hide it (Version 10) ----------
+   The painting is 800 x 600. Its svg always covers the whole screen; what it shows is chosen by its viewBox: the biggest picture (up to "cover") that keeps the whole cast, every prop,
+   every label and the glow inside the screen and above the words, with the two arrows clear of all of them. Where the painting does not reach an edge, the wash behind it (the colours of
+   its own sky, hills and ground) carries on. The words' text first shrinks to a minimum size, then the strip scrolls. */
+function v10FitText(leaf) {
+  const strip = $(".v10-strip", leaf), read = strip && $(".read", strip); if (!read) return;
+  read.style.fontSize = "";
+  const min = parseFloat(getComputedStyle(strip).getPropertyValue("--v10-fs-min")) || 18;
+  let fs = parseFloat(getComputedStyle(read).fontSize);
+  while (strip.scrollHeight > strip.clientHeight + 1 && fs > min) { fs = Math.max(min, fs - 1); read.style.fontSize = fs + "px"; }
+}
+function v10Extent(leaf) { /* what must stay in sight, in the painting's own units (kept: it does not change with the screen) */
+  if (leaf._ext) return leaf._ext;
+  const svg = $("svg.scene", leaf), m = svg && svg.getScreenCTM(); if (!m) return null;
+  const inv = m.inverse(), boxes = [];
+  $$("g.cast, g.prop, g.lbl", svg).forEach((e) => {
+    const q = e.getBoundingClientRect(); if (!q.width && !q.height) return;
+    const a = new DOMPoint(q.left, q.top).matrixTransform(inv), b = new DOMPoint(q.right, q.bottom).matrixTransform(inv);
+    boxes.push([a.x - 5, a.y - 5, b.x + 5, b.y + 5]);
+  });
+  const g = $(".glowpool ellipse", svg);
+  if (g) { const q = g.getBoundingClientRect(), c = new DOMPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2).matrixTransform(inv); boxes.push([c.x - 5, c.y - 5, c.x + 5, c.y + 5]); }
+  if (!boxes.length) boxes.push([0, 0, 800, 600]);
+  leaf._ext = { boxes, x0: Math.min(...boxes.map((b) => b[0])), y0: Math.min(...boxes.map((b) => b[1])), x1: Math.max(...boxes.map((b) => b[2])), y1: Math.max(...boxes.map((b) => b[3])) };
+  return leaf._ext;
+}
+function v10Arrows(vw, vh, T, top, hit) { /* a free place for each arrow along its edge: tablets, mid-height; phones, just above the words; never over what must stay in sight */
+  const compact = vw <= 560 || vh <= 460, out = [];
+  for (const btn of [R.prev, R.next]) {
+    const r = btn.getBoundingClientRect(), size = r.width || 56, x0 = r.left, x1 = r.right, lo = top + size / 2, hi = T - 4 - size / 2;
+    if (hi < lo) { out.push(null); continue; }
+    const want = Math.min(hi, Math.max(lo, compact ? hi : vh * 0.44)), cand = [want];
+    for (let d = 12; d < vh; d += 12) { if (want + d <= hi) cand.push(want + d); if (want - d >= lo) cand.push(want - d); }
+    out.push(cand.find((c) => !hit(x0 - 4, c - size / 2 - 4, x1 + 4, c + size / 2 + 4)) ?? null);
+  }
+  return out;
+}
+function v10Layout(leaf) {
+  if (!leaf || !R.wrap) return;
+  v10FitText(leaf);
+  const svg = $("svg.scene", leaf), bottom = $(".v10-bottom", leaf), ext = v10Extent(leaf); if (!svg || !bottom || !ext) return;
+  const vw = R.wrap.clientWidth, vh = R.wrap.clientHeight; if (!vw || !vh) return;
+  const T = vh - bottom.offsetHeight, corners = $(".v10-corners", reader), top = Math.min(T / 3, (corners ? corners.getBoundingClientRect().bottom : 0) + 8);
+  const M = 6, gap = 10, cw = ext.x1 - ext.x0, cover = Math.max(vw / 800, vh / 600);
+  const solve = (topMin) => { /* the biggest picture, up to "cover", with everything inside the screen, above the words, and the arrows clear of it */
+    const ch = ext.y1 - ext.y0;
+    let s = Math.max(0.2, Math.min(cover, (vw - 2 * M) / cw, (T - gap - topMin) / ch)), fr = null;
+    for (let k = 0; k < 60; k++) {
+      const ideal = 800 * s >= vw ? clamp(vw / 2 - s * (ext.x0 + ext.x1) / 2, vw - 800 * s, 0) : (vw - 800 * s) / 2;
+      const tx = clamp(ideal, M - s * ext.x0, vw - M - s * ext.x1);
+      const hi2 = T - gap - s * ext.y1, lo2 = topMin - s * ext.y0, ta = Math.min(0, hi2);
+      const ty = ta + 600 * s >= T ? Math.max(ta, lo2) : clamp(T - 600 * s, lo2, hi2);
+      const hit = (a, b, c, d) => ext.boxes.some((q) => a < tx + s * q[2] && c > tx + s * q[0] && b < ty + s * q[3] && d > ty + s * q[1]);
+      const ar = v10Arrows(vw, vh, T, top, hit);
+      fr = { s, tx, ty, ar };
+      if (ar[0] != null && ar[1] != null) break;
+      s *= 0.96;
+    }
+    return fr;
+  };
+  let fr = solve(4); const clear = solve(top); if (clear.s >= fr.s * 0.85) fr = clear; /* clear of the corner buttons too, when that costs little */
+  svg.setAttribute("viewBox", `${(-fr.tx / fr.s).toFixed(2)} ${(-fr.ty / fr.s).toFixed(2)} ${(vw / fr.s).toFixed(2)} ${(vh / fr.s).toFixed(2)}`);
+  const w = leaf._built && leaf._built.wash, y = (u) => Math.round(fr.ty + fr.s * u);
+  if (w) $(".pic", leaf).style.background = `linear-gradient(to bottom, ${w[0]} 0, ${w[1]} ${y(300)}px, ${w[2]} ${y(340)}px, ${w[3]} ${y(400)}px, ${w[4]} ${y(450)}px, ${w[4]} 100%)`;
+  [R.prev, R.next].forEach((b, i) => { const c = fr.ar[i] ?? Math.max(top + 28, T - 32); b.style.top = Math.round(c - (b.offsetHeight || 56) / 2) + "px"; b.style.transform = "none"; });
+}
+let v10ResizeT = 0;
+window.addEventListener("resize", () => { clearTimeout(v10ResizeT); v10ResizeT = setTimeout(() => { if (state.step === "read" && R.leaf) v10Layout(R.leaf); }, 60); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (state.step === "read" && R.leaf) v10Layout(R.leaf); });
+function v10Banner() { /* a banner across the top (an alert on the teacher's own tablet) pushes the corner buttons below it, so they stay in view and reachable */
+  const b = $("#banners"), h = b && state.step === "read" && b.childElementCount ? Math.ceil(b.getBoundingClientRect().bottom) + 8 : 0;
+  reader.style.setProperty("--v10-banner", h + "px");
+}
+if (window.ResizeObserver) new ResizeObserver(() => { v10Banner(); if (state.step === "read" && R.leaf) v10Layout(R.leaf); }).observe($("#banners"));
 function startReading(book, id, idx, { fresh = false, child } = {}) {
   setStep("read");
   book = heroBook(book, child); state.book = book; /* the name goes in here, when the book is shown */
@@ -4492,10 +4598,10 @@ function showPage(idx, dir = 0) {
   const old = $(".leaf", R.wrap);
   R.idx = idx; R.leaf = leaf;
   if (!old || NOMOTION() || !dir) {
-    old?.remove(); R.wrap.append(leaf); R.turning = false; delete R.wrap.dataset.turning;
+    old?.remove(); R.wrap.append(leaf); v10Layout(leaf); R.turning = false; delete R.wrap.dataset.turning;
   } else {
     old.removeAttribute("id"); old.querySelector("#v10Strip")?.removeAttribute("id"); old.classList.add("out"); old.setAttribute("aria-hidden", "true");
-    R.wrap.append(leaf); R.wrap.dataset.turning = "1"; R.turning = true;
+    R.wrap.append(leaf); v10Layout(leaf); R.wrap.dataset.turning = "1"; R.turning = true;
     const a = leaf.animate([{ transform: `translateX(${dir * 54}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "ease-out" });
     const b = old.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-dir * 70}px) rotate(${-dir * 1.6}deg)`, opacity: 0 }], { duration: 380, easing: "ease-in", transformOrigin: dir > 0 ? "0% 100%" : "100% 100%" });
     Promise.all([a.finished, b.finished]).catch(() => {}).then(() => { old.remove(); if (R.leaf === leaf) { delete R.wrap.dataset.turning; R.turning = false; } });

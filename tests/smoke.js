@@ -515,7 +515,7 @@ function installStubs() {
   };
   window.__mk = mk;
   const older = (b) => { b.pages = b.pages.slice(1, 11); b.pages[0].text = 'This is a long page for older readers. '.repeat(18).trim(); return b; }; /* 10 pages, no cover entry, 700 characters */
-  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.format ? { format: b.format } : {}), ...(b.pipPretend ? { pages: mk(b.age || '7–9').pages.map((pg) => (pg.kind === 'answer' ? { ...pg, text: 'Pip is pretend, but the facts are real. ' + pg.text } : pg)) } : {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
+  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.format ? { format: b.format } : {}), ...(b.pipPretend ? { pages: mk(b.age || '7–9').pages.map((pg) => (pg.kind === 'answer' ? { ...pg, text: 'Pip is pretend, but the facts are real. ' + pg.text } : pg)) } : {}), ...(b.longPage ? { pages: mk(b.age || '7–9').pages.map((pg, i) => (i === b.longPage ? { ...pg, text: Array.from({ length: 100 }, (_, k) => (k === 0 ? '[HERO]' : ['looked', 'up', 'at', 'the', 'sky', 'and', 'saw', 'bright', 'colours'][k % 9] + (k % 10 === 9 ? '.' : ''))).join(' ') } : pg)) } : {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
   /* the names guard: nothing a child is called, their id or their class may ever reach the AI. It remembers everything seeded at any time in this page (a record that is later removed is still remembered). */
   const seen = { names: new Set(), cids: new Set(), classes: new Set() };
   const remember = () => { for (const [k, v] of Object.entries(store)) { const m = /^children\/(.+)$/.exec(k); if (!m || !v || typeof v !== 'object') continue; seen.cids.add(m[1]); if (typeof v.name === 'string' && v.name.trim()) seen.names.add(v.name.trim()); if (typeof v.cls === 'string' && v.cls.trim().length >= 3) seen.classes.add(v.cls.trim()); } };
@@ -918,6 +918,104 @@ async function v10Reader(browser) {
   failures.push(...th.errs); await th.page.close();
 }
 
+// Version 10, Task 3: the picture fills the screen and the words never hide it.
+// For every page of the sample and for an older book with one 100-word page, at a tablet, a small tablet, a phone and a phone on its side:
+// no bars; the whole cast, the named props, the labels and the glow lie inside the screen and above the strip; the arrows cover none of them;
+// the strip is never over 45% of the height, and a long page first shrinks to a minimum text size and then scrolls, with no word cut off.
+const PICTURE_SIZES = [[1280, 800], [1024, 768], [390, 844], [844, 390]];
+const PICTURE_SHOTS = new Set([0, 3, 11, 12]);
+// the in-page audit: every box in screen pixels; items are what must stay in sight
+const pictureAudit = (page) => page.evaluate(() => {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const box = (e) => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+  const leaf = document.querySelector('#page'), svg = leaf.querySelector('svg.scene');
+  const m = svg.getScreenCTM(), p0 = new DOMPoint(0, 0).matrixTransform(m), p1 = new DOMPoint(800, 600).matrixTransform(m);
+  const inv = m.inverse(), unit = (b) => { const a = new DOMPoint(b.l, b.t).matrixTransform(inv), c = new DOMPoint(b.r, b.b).matrixTransform(inv); return [a.x, a.y, c.x, c.y].map(Math.round); };
+  const named = (leaf.dataset.props || '').split(',').filter(Boolean);
+  const items = [];
+  leaf.querySelectorAll('g.cast').forEach((e) => items.push({ kind: 'cast', name: e.dataset.who, ...box(e) }));
+  leaf.querySelectorAll('g.prop').forEach((e) => { if (named.includes(e.dataset.prop)) items.push({ kind: 'prop', name: e.dataset.prop, ...box(e) }); });
+  leaf.querySelectorAll('g.lbl').forEach((e) => items.push({ kind: 'label', name: e.dataset.for, ...box(e) }));
+  leaf.querySelectorAll('.glowpool ellipse').forEach((e) => { const q = box(e); items.push({ kind: 'glow', name: 'glow', l: (q.l + q.r) / 2, r: (q.l + q.r) / 2, t: (q.t + q.b) / 2, b: (q.t + q.b) / 2 }); }); // the glow's centre: its soft edge may fade out under the strip
+  items.forEach((i) => { i.u = unit(i); });
+  const strip = document.querySelector('#v10Strip'), bottom = leaf.querySelector('.v10-bottom'), cs = getComputedStyle(strip), read = strip.querySelector('.read');
+  const wash = /linear-gradient/.test(leaf.querySelector('.pic').style.background || getComputedStyle(leaf.querySelector('.pic')).backgroundImage);
+  const sb = box(strip), bb = box(bottom);
+  const words = [...strip.querySelectorAll('.w')].map(box);
+  const first = words[0], last = words[words.length - 1];
+  const arrows = ['#prevBtn', '#nextBtn'].map((s) => ({ id: s, ...box(document.querySelector(s)) }));
+  return { vw, vh, wash, svg: box(svg), art: { l: p0.x, t: p0.y, r: p1.x, b: p1.y }, items, arrows, strip: sb, bottomTop: bb.t, stripOv: cs.overflowY, sh: strip.scrollHeight, ch: strip.clientHeight, fs: parseFloat(getComputedStyle(read).fontSize), minFs: parseFloat(cs.getPropertyValue('--v10-fs-min')) || parseFloat(getComputedStyle(document.querySelector('#reader')).getPropertyValue('--v10-fs-min')) || 0, scrollTop: strip.scrollTop, first, last, wordN: words.length, stripPad: { b: parseFloat(cs.paddingBottom) } };
+});
+function pictureProblems(a, label) {
+  const bad = [];
+  const eps = 1.5;
+  // no bars: the page's box and the painted picture both cover the screen
+  if (a.svg.l > eps || a.svg.t > eps || a.svg.r < a.vw - eps || a.svg.b < a.vh - eps) bad.push(`${label}: the picture's box (${Math.round(a.svg.l)},${Math.round(a.svg.t)} to ${Math.round(a.svg.r)},${Math.round(a.svg.b)}) does not cover ${a.vw}x${a.vh}`);
+  // where the painting itself does not reach an edge, its own colours carry on behind it (a wash), and on a tablet the painting reaches most of the way
+  const seen = Math.max(0, Math.min(a.art.r, a.vw) - Math.max(a.art.l, 0)) * Math.max(0, Math.min(a.art.b, a.bottomTop) - Math.max(a.art.t, 0)) / (a.vw * a.bottomTop);
+  if (!a.wash) bad.push(`${label}: the picture has no wash behind it, so a painting that stops short leaves bars`);
+  if (a.vw >= 1000 && seen < 0.65) bad.push(`${label}: the painting covers only ${Math.round(seen * 100)}% (under 65%) of the picture above the words on a ${a.vw}x${a.vh} screen`);
+  const top = a.bottomTop + 4;
+  for (const i of a.items) {
+    const tag = `${i.kind} ${i.name} [${i.u}]`;
+    if (i.l < -eps || i.r > a.vw + eps || i.t < -eps) bad.push(`${label}: ${tag} leaves the screen (${Math.round(i.l)},${Math.round(i.t)} to ${Math.round(i.r)},${Math.round(i.b)} of ${a.vw}x${a.vh})`);
+    if (i.b > top) bad.push(`${label}: ${tag} goes under the words (its bottom ${Math.round(i.b)}, the strip starts at ${Math.round(a.bottomTop)})`);
+    for (const ar of a.arrows) if (i.kind !== 'glow' && i.l < ar.r && i.r > ar.l && i.t < ar.b && i.b > ar.t) bad.push(`${label}: the ${ar.id} arrow covers ${tag}`);
+  }
+  // the strip: at most 45% of the height; a longer page shrinks to the minimum and then scrolls; no word cut off
+  const sh = a.strip.b - a.strip.t, bh = a.vh - a.bottomTop;
+  if (sh > a.vh * 0.45 + 1) bad.push(`${label}: the strip is ${Math.round(sh)}px tall, over 45% of ${a.vh}`);
+  if (bh > a.vh * 0.45 + 1) bad.push(`${label}: the words and buttons are ${Math.round(bh)}px tall, over 45% of ${a.vh}`);
+  if (a.sh > a.ch + 1) {
+    if (a.stripOv !== 'auto' && a.stripOv !== 'scroll') bad.push(`${label}: the words are longer than the strip, which does not scroll (${a.stripOv})`);
+    if (!(a.minFs >= 16)) bad.push(`${label}: the strip has no minimum text size (--v10-fs-min is ${a.minFs})`);
+    if (a.fs > a.minFs + 0.6) bad.push(`${label}: the words are longer than the strip but the text is ${a.fs}px, not yet down to its minimum ${a.minFs}px`);
+  }
+  if (a.fs < (a.minFs || 16) - 0.6) bad.push(`${label}: the text is ${a.fs}px, under the minimum ${a.minFs}px`);
+  if (a.first.l < a.strip.l - 1 || a.last.r > a.strip.r + 1 || a.first.r > a.strip.r + 1) bad.push(`${label}: a word is cut off at the side of the strip`);
+  if (a.sh <= a.ch + 1 && (a.first.t < a.strip.t - 1 || a.last.b > a.strip.b + 1)) bad.push(`${label}: a word is cut off at the top or bottom of the strip`);
+  return bad;
+}
+const LONG_PAGE = 2; // the older book's 100-word page
+async function pictureRun(page, label, pages, shotTag) {
+  for (const n of pages) {
+    await goPage(page, n);
+    const a = await pictureAudit(page);
+    if (process.env.V10_DUMP) console.log(label, 'p' + n, JSON.stringify({ seen: Math.round(100 * Math.max(0, Math.min(a.art.r, a.vw) - Math.max(a.art.l, 0)) * Math.max(0, Math.min(a.art.b, a.bottomTop) - Math.max(a.art.t, 0)) / (a.vw * a.bottomTop)), bottomTop: Math.round(a.bottomTop), fs: a.fs, ov: [a.sh, a.ch], svg: [a.svg.l, a.svg.t, a.svg.r, a.svg.b].map(Math.round), art: [a.art.l, a.art.t, a.art.r, a.art.b].map(Math.round), items: a.items.map((i) => `${i.kind}:${i.name}=${i.u}`) }));
+    failures.push(...pictureProblems(a, `${label} p${n}`));
+    if (shotTag && PICTURE_SHOTS.has(n)) await shot(page, `v10-picture-${a.vw}x${a.vh}-p${n}${shotTag}.png`);
+  }
+}
+async function v10Picture(browser) {
+  const seed = { books: [{ uid: 'c_test', id: 'book-long', longPage: LONG_PAGE }] };
+  for (const [w, h] of PICTURE_SIZES) {
+    for (const scheme of ['light', 'dark']) {
+      const s = await openPageWith(browser, { seed, viewport: { width: w, height: h }, ctx: { colorScheme: scheme } });
+      await openSample(s.page);
+      if (scheme === 'dark') { await s.page.locator('#v10Voice').click(); } // the speaker in its off state, in dark mode
+      await pictureRun(s.page, `${w}x${h} ${scheme} sample`, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], scheme === 'dark' ? '-dark' : '-light');
+      if (scheme === 'dark') { // the speaker's "Voice off" label against the brightest picture it could sit on (a white page under the translucent button)
+        const c = await s.page.evaluate(() => { const b = document.querySelector('#v10Voice'), cs = getComputedStyle(b), p = cs.backgroundColor.match(/[\d.]+/g).map(Number), a = p.length > 3 ? p[3] : 1, f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, L = (r, g, bl) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl), fg = cs.color.match(/[\d.]+/g).map(Number); const bg = p.slice(0, 3).map((v) => v * a + 255 * (1 - a)); const l1 = L(...fg), l2 = L(...bg); return { ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05), label: b.textContent.trim(), pressed: b.getAttribute('aria-pressed') }; });
+        check(c.label === 'Voice off' && c.pressed === 'false', `${w}x${h} dark: the speaker is "${c.label}", pressed ${c.pressed}`);
+        check(c.ratio >= 4.5, `${w}x${h} dark: "Voice off" is ${c.ratio.toFixed(2)}:1 on the brightest picture, under 4.5`);
+        const c2 = await contrastOf(s.page, '#v10Voice'); check(c2 >= 4.5, `${w}x${h} dark: "Voice off" contrast ${c2 && c2.toFixed(2)} < 4.5`);
+      }
+      failures.push(...s.errs); await s.page.close();
+    }
+    // an older book with one 100-word page: it must pass all of the above, including on a phone on its side
+    const o = await openPageWith(browser, { seed, viewport: { width: w, height: h } });
+    await openLib(o.page); await o.page.locator('[data-book-id="book-long"] [data-act="open"]').click(); await o.page.waitForSelector('#page');
+    await pictureRun(o.page, `${w}x${h} 100-word page`, [LONG_PAGE - 1, LONG_PAGE, LONG_PAGE + 1], '');
+    await goPage(o.page, LONG_PAGE);
+    const lw = await o.page.evaluate(() => document.querySelectorAll('#v10Strip .w').length);
+    check(lw >= 100, `${w}x${h}: the long page has only ${lw} words`);
+    // scrolled to the end, the last word is in view
+    await o.page.evaluate(() => { const s = document.querySelector('#v10Strip'); s.scrollTop = s.scrollHeight; });
+    const end = await o.page.evaluate(() => { const s = document.querySelector('#v10Strip').getBoundingClientRect(), ws = document.querySelectorAll('#v10Strip .w'), l = ws[ws.length - 1].getBoundingClientRect(); return { top: l.top >= s.top - 1, bottom: l.bottom <= s.bottom + 1 }; });
+    check(end.top && end.bottom, `${w}x${h}: the last word of the long page cannot be scrolled into view`);
+    failures.push(...o.errs); await o.page.close();
+  }
+}
 
 // m) Home is drawn again when the capabilities arrive late, keeping what was typed and the cursor
 async function lateCapabilities(browser) {
@@ -6249,10 +6347,10 @@ async function deviceVoice(browser) {
   failures.push(...e2.errs); await e2.page.close();
 }
 
-const ALL_PARTS = [v10Book, v10Reader, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [v10Book, v10Reader, v10Picture, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { v10Picture: 120, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
