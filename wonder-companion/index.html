@@ -4541,7 +4541,8 @@ function v10Layout(leaf) {
   const vw = R.wrap.clientWidth, vh = R.wrap.clientHeight; if (!vw || !vh) return;
   const T = vh - bottom.offsetHeight, corners = $(".v10-corners", reader), top = Math.min(T / 3, (corners ? corners.getBoundingClientRect().bottom : 0) + 8);
   const M = 6, gap = 10, cw = ext.x1 - ext.x0, cover = Math.max(vw / 800, vh / 600);
-  const solve = (topMin) => { /* the biggest picture, up to "cover", with everything inside the screen, above the words, and the arrows clear of it */
+  const keep = $$(".v10-corner", reader).map((b) => { const q = b.getBoundingClientRect(); return [q.left - 6, q.top - 6, q.right + 6, q.bottom + 6]; });
+  const solve = (topMin, avoid) => { /* the biggest picture, up to "cover", with everything inside the screen, above the words, and the arrows clear of it */
     const ch = ext.y1 - ext.y0;
     let s = Math.max(0.2, Math.min(cover, (vw - 2 * M) / cw, (T - gap - topMin) / ch)), fr = null;
     for (let k = 0; k < 60; k++) {
@@ -4550,14 +4551,14 @@ function v10Layout(leaf) {
       const hi2 = T - gap - s * ext.y1, lo2 = topMin - s * ext.y0, ta = Math.min(0, hi2);
       const ty = ta + 600 * s >= T ? Math.max(ta, lo2) : clamp(T - 600 * s, lo2, hi2);
       const hit = (a, b, c, d) => ext.boxes.some((q) => a < tx + s * q[2] && c > tx + s * q[0] && b < ty + s * q[3] && d > ty + s * q[1]);
-      const ar = v10Arrows(vw, vh, T, top, hit);
-      fr = { s, tx, ty, ar };
-      if (ar[0] != null && ar[1] != null) break;
+      const ar = v10Arrows(vw, vh, T, top, hit), free = !avoid || !keep.some((q) => hit(q[0], q[1], q[2], q[3]));
+      fr = { s, tx, ty, ar, ok: free && ar[0] != null && ar[1] != null };
+      if (fr.ok) break;
       s *= 0.96;
     }
     return fr;
   };
-  let fr = solve(4); const clear = solve(top); if (clear.s >= fr.s * 0.85) fr = clear; /* clear of the corner buttons too, when that costs little */
+  let fr = solve(4, false); const clear = solve(4, true); if (clear.ok && clear.s >= fr.s * 0.85) fr = clear; /* clear of the three corner buttons too, when that costs little */
   svg.setAttribute("viewBox", `${(-fr.tx / fr.s).toFixed(2)} ${(-fr.ty / fr.s).toFixed(2)} ${(vw / fr.s).toFixed(2)} ${(vh / fr.s).toFixed(2)}`);
   const w = leaf._built && leaf._built.wash, y = (u) => Math.round(fr.ty + fr.s * u);
   if (w) $(".pic", leaf).style.background = `linear-gradient(to bottom, ${w[0]} 0, ${w[1]} ${y(300)}px, ${w[2]} ${y(340)}px, ${w[3]} ${y(400)}px, ${w[4]} ${y(450)}px, ${w[4]} 100%)`;
