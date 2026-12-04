@@ -216,8 +216,9 @@ async function readWithMe(browser) {
   await page.locator('#nextBtn').click();
   await page.waitForFunction(() => document.querySelector('#leafwrap').dataset.turning === '1', null, { timeout: 1500 }).catch(() => failures.push('page turn: no animated turn was seen'));
   await page.waitForFunction(() => !document.querySelector('#leafwrap').dataset.turning, null, { timeout: 5000 });
-  // (the picture fills the screen, and a test browser with no graphics card paints it slowly: about 1.5 s to turn, 0.6 s when the picture was a quarter of the size)
-  check(Date.now() - t0 < 3500, `the animated page turn took too long (${Date.now() - t0} ms)`);
+  // (the picture fills the screen, and a test browser with no graphics card paints it slowly: a turn took 1.5 to 1.9 s before and 1.5 to 1.7 s after Task 3's framing, so the bound is about 1.5 times that; 0.6 s when the picture was a quarter of the size)
+  if (process.env.SMOKE_TIMES) console.log(`page turn ${Date.now() - t0} ms`);
+  check(Date.now() - t0 < 2600, `the animated page turn took too long (${Date.now() - t0} ms)`);
   check((await page.locator('.leaf').count()) === 1, 'the old page was left behind after the turn');
   check((await page.locator('#v10Strip').count()) === 1, 'the old page\'s words were left behind after the turn');
   // run each page's action for real (they play without errors) through to the lesson page and a down page
@@ -943,8 +944,9 @@ const pictureAudit = (page) => page.evaluate(() => {
   const sb = box(strip), bb = box(bottom);
   const words = [...strip.querySelectorAll('.w')].map(box);
   const first = words[0], last = words[words.length - 1];
+  const dots = box(document.querySelector('.v10-dots'));
   const arrows = ['#prevBtn', '#nextBtn'].map((s) => ({ id: s, ...box(document.querySelector(s)) }));
-  return { vw, vh, wash, svg: box(svg), art: { l: p0.x, t: p0.y, r: p1.x, b: p1.y }, items, arrows, strip: sb, bottomTop: bb.t, stripOv: cs.overflowY, sh: strip.scrollHeight, ch: strip.clientHeight, fs: parseFloat(getComputedStyle(read).fontSize), minFs: parseFloat(cs.getPropertyValue('--v10-fs-min')) || parseFloat(getComputedStyle(document.querySelector('#reader')).getPropertyValue('--v10-fs-min')) || 0, scrollTop: strip.scrollTop, first, last, wordN: words.length, stripPad: { b: parseFloat(cs.paddingBottom) } };
+  return { vw, vh, wash, svg: box(svg), art: { l: p0.x, t: p0.y, r: p1.x, b: p1.y }, items, arrows, dots, strip: sb, bottomTop: bb.t, stripOv: cs.overflowY, sh: strip.scrollHeight, ch: strip.clientHeight, fs: parseFloat(getComputedStyle(read).fontSize), minFs: parseFloat(cs.getPropertyValue('--v10-fs-min')) || parseFloat(getComputedStyle(document.querySelector('#reader')).getPropertyValue('--v10-fs-min')) || 0, scrollTop: strip.scrollTop, first, last, wordN: words.length, stripPad: { b: parseFloat(cs.paddingBottom) } };
 });
 function pictureProblems(a, label) {
   const bad = [];
@@ -972,6 +974,7 @@ function pictureProblems(a, label) {
     if (a.fs > a.minFs + 0.6) bad.push(`${label}: the words are longer than the strip but the text is ${a.fs}px, not yet down to its minimum ${a.minFs}px`);
   }
   if (a.fs < (a.minFs || 16) - 0.6) bad.push(`${label}: the text is ${a.fs}px, under the minimum ${a.minFs}px`);
+  if (a.dots.t < a.strip.b - 1) bad.push(`${label}: the page dots (top ${Math.round(a.dots.t)}) sit over the words (the strip ends at ${Math.round(a.strip.b)})`);
   if (a.first.l < a.strip.l - 1 || a.last.r > a.strip.r + 1 || a.first.r > a.strip.r + 1) bad.push(`${label}: a word is cut off at the side of the strip`);
   if (a.sh <= a.ch + 1 && (a.first.t < a.strip.t - 1 || a.last.b > a.strip.b + 1)) bad.push(`${label}: a word is cut off at the top or bottom of the strip`);
   return bad;
@@ -1000,6 +1003,12 @@ async function v10Picture(browser) {
         check(c.ratio >= 4.5, `${w}x${h} dark: "Voice off" is ${c.ratio.toFixed(2)}:1 on the brightest picture, under 4.5`);
         const c2 = await contrastOf(s.page, '#v10Voice'); check(c2 >= 4.5, `${w}x${h} dark: "Voice off" contrast ${c2 && c2.toFixed(2)} < 4.5`);
       }
+      if (scheme === 'light' && w === 390) { // turned on its side while reading: the same page is framed again for the new shape
+        await goPage(s.page, 3); await s.page.setViewportSize({ width: 844, height: 390 }); await s.page.waitForTimeout(400);
+        failures.push(...pictureProblems(await pictureAudit(s.page), '390x844 turned to 844x390 p3'));
+        await s.page.setViewportSize({ width: 390, height: 844 }); await s.page.waitForTimeout(400);
+        failures.push(...pictureProblems(await pictureAudit(s.page), '844x390 turned back to 390x844 p3'));
+      }
       failures.push(...s.errs); await s.page.close();
     }
     // an older book with one 100-word page: it must pass all of the above, including on a phone on its side
@@ -1007,6 +1016,7 @@ async function v10Picture(browser) {
     await openLib(o.page); await o.page.locator('[data-book-id="book-long"] [data-act="open"]').click(); await o.page.waitForSelector('#page');
     await pictureRun(o.page, `${w}x${h} 100-word page`, [LONG_PAGE - 1, LONG_PAGE, LONG_PAGE + 1], '');
     await goPage(o.page, LONG_PAGE);
+    await shot(o.page, `v10-picture-${w}x${h}-long.png`);
     const lw = await o.page.evaluate(() => document.querySelectorAll('#v10Strip .w').length);
     check(lw >= 100, `${w}x${h}: the long page has only ${lw} words`);
     // scrolled to the end, the last word is in view
@@ -1014,6 +1024,23 @@ async function v10Picture(browser) {
     const end = await o.page.evaluate(() => { const s = document.querySelector('#v10Strip').getBoundingClientRect(), ws = document.querySelectorAll('#v10Strip .w'), l = ws[ws.length - 1].getBoundingClientRect(); return { top: l.top >= s.top - 1, bottom: l.bottom <= s.bottom + 1 }; });
     check(end.top && end.bottom, `${w}x${h}: the last word of the long page cannot be scrolled into view`);
     failures.push(...o.errs); await o.page.close();
+  }
+  // the teacher's own tablet with an urgent alert up: the banner across the top never covers "Home" or "Tell a grown-up", and Home still works
+  for (const [w, h] of [[1280, 800], [390, 844]]) {
+    const T = await openPageWith(browser, { opts: { names: { c_ben01: 'Ben Test' }, classifierTier: 'safe' }, session: { uid: 'u_teacher', tablet: 'teacher' }, viewport: { width: w, height: h },
+      seed: { store: { 'flags/c_ben01': { count: 1, open: 1, latestAt: 5, highest: 'risk' }, 'flags/c_ben01/items/fb1': { tier: 'risk', category: 'abuse_or_hurt', reason: 'r', question: 'My uncle hurts me', age: '7–9', createdAt: 5, status: 'new', source: 'local' } } } });
+    await toAsk(T.page); await openLib(T.page); await samePageCardOpen(T.page).click();
+    await T.page.waitForSelector('#page'); await T.page.waitForSelector('#urgentBanner');
+    await T.page.waitForTimeout(300);
+    const cov = await T.page.evaluate(() => {
+      const bn = document.querySelector('#urgentBanner').getBoundingClientRect(), out = { banner: [bn.top, bn.bottom] };
+      for (const id of ['v10HomeBtn', 'v10Tell', 'v10Voice']) { const b = document.getElementById(id); if (!b) continue; const r = b.getBoundingClientRect(), t = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); out[id] = { top: r.top, bottom: r.bottom, hit: !!t && (t === b || b.contains(t)), shown: r.width > 0 && getComputedStyle(b).visibility !== 'hidden' }; }
+      return out;
+    });
+    for (const id of ['v10HomeBtn', 'v10Tell', 'v10Voice']) { const c = cov[id]; if (!c) continue; check(c.shown && c.hit && c.top >= cov.banner[1] - 1, `${w}x${h} teacher alert: ${id} is covered by the banner (button ${Math.round(c.top)}-${Math.round(c.bottom)}, banner ${Math.round(cov.banner[0])}-${Math.round(cov.banner[1])}, reachable ${c.hit})`); }
+    await shot(T.page, `v10-picture-banner-${w}x${h}.png`);
+    await T.page.locator('#v10HomeBtn').click({ timeout: 2500 }).catch(() => failures.push(`${w}x${h} teacher alert: "Home" could not be clicked with the banner up`)); await T.page.locator('#q').waitFor({ timeout: 2500 }).catch(() => failures.push(`${w}x${h} teacher alert: "Home" did not work with the banner up`));
+    failures.push(...T.errs); await T.page.close();
   }
 }
 

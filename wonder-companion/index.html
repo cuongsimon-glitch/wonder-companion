@@ -283,10 +283,11 @@ body[data-step="read"] #banners { position: fixed; top: 0; left: 0; right: 0; z-
 .pic svg.scene { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; overflow: visible; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pic { filter: brightness(.84) contrast(1.04); } }
 :root[data-theme="dark"] .pic { filter: brightness(.84) contrast(1.04); }
-.v10-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 45%; display: flex; flex-direction: column; min-height: 0; }
+.v10-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 45%; display: flex; flex-direction: column; min-height: 0; padding-bottom: 28px; } /* the bottom 28px is the dots' own row: the words scroll above it, never under the dots */
+.v10-bottom::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: rgba(22, 28, 50, .88); }
 .v10-last { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; padding: 0 16px 14px; }
 .v10-last .btn.ghost { background: rgba(24, 30, 52, .76); color: #fff; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
-.v10-strip { position: relative; flex: 0 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 24px clamp(84px, 10vw, 130px) 44px; background: rgba(22, 28, 50, .88); box-shadow: 0 -14px 28px -6px rgba(22, 28, 50, .45); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.v10-strip { position: relative; flex: 0 1 auto; min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 24px clamp(84px, 10vw, 130px) 12px; background: rgba(22, 28, 50, .88); box-shadow: 0 -14px 28px -6px rgba(22, 28, 50, .45); display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .v10-strip .read { font-family: var(--read); font-size: var(--v10-fs); line-height: 1.4; max-width: 1020px; margin: 0; text-align: center; color: #fff8e8; overflow-wrap: break-word; }
 .w { display: inline-block; border-radius: 8px; cursor: pointer; }
 .w.reading { background: var(--hl); color: var(--hl-ink); box-shadow: 0 0 0 3px var(--hl); padding: 0 6px; margin: 0 -2px; }
@@ -317,7 +318,7 @@ body[data-step="read"] #banners { position: fixed; top: 0; left: 0; right: 0; z-
   .v10-arrow { width: 48px; height: 48px; }
   .v10-arrow svg { width: 26px; height: 26px; }
   #prevBtn { left: 8px; } #nextBtn { right: 8px; }
-  .v10-strip { padding: 18px 18px 38px; }
+  .v10-strip { padding: 18px 18px 8px; }
   .v10-strip .read { text-align: left; max-width: 354px; }
   .v10-dots { gap: 6px; bottom: 12px; } .v10-dots .dot { width: 8px; height: 8px; } .v10-dots .dot[aria-current="page"] { width: 18px; }
 }
@@ -4564,7 +4565,7 @@ function v10Layout(leaf) {
 }
 let v10ResizeT = 0;
 window.addEventListener("resize", () => { clearTimeout(v10ResizeT); v10ResizeT = setTimeout(() => { if (state.step === "read" && R.leaf) v10Layout(R.leaf); }, 60); });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (state.step === "read" && R.leaf) v10Layout(R.leaf); });
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => { if (state.step === "read" && R.leaf) { R.leaf._ext = null; v10Layout(R.leaf); } }); /* a label's width follows its font: measure again when one arrives */
 function v10Banner() { /* a banner across the top (an alert on the teacher's own tablet) pushes the corner buttons below it, so they stay in view and reachable */
   const b = $("#banners"), h = b && state.step === "read" && b.childElementCount ? Math.ceil(b.getBoundingClientRect().bottom) + 8 : 0;
   reader.style.setProperty("--v10-banner", h + "px");
