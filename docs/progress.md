@@ -151,10 +151,21 @@
 1. The user tries Version 9 on the iPhone: lesson text in whole lines, "Read to me" with the phone's own
    voice, and Refresh on the teacher's tablet. Then the rest of `docs/live-checks.md`. (The inbox gap is now
    covered by Refresh.)
-2. The child's screens redesign (brainstorming started): a full-screen picture with the words as subtitles,
-   the lessons inside the subtitles, a pulsing button in the centre to enter the story, no "What did you find
-   out?", no "Pip is pretend" lines, ending with imagination and a choice of another question or leaving the
-   tablet. Open question: when the pulsing button appears and what tapping it does. Then a mockup, design, plan, build.
+2. The child's screens redesign, Version 10 (brainstorming, decided so far on 2026-12-04):
+   - Home shows the question screen. Once the teacher approves a book, only that book's cover is on screen,
+     glowing slowly (still with reduced motion); several new books stack behind the oldest. Tapping opens where the
+     child stopped; after the last page the question screen returns and the book stays in the library. Before
+     approval a quiet line says "Your teacher is checking your book."
+   - The child's tablet checks for approved books every 30 seconds, only while Home is on screen, never while a
+     book is open, and waits while the child is typing a question.
+   - The teacher's inbox checks every 30 seconds and shows new books in place without moving the screen; while the
+     teacher is typing a note or has an item open it lights "Refresh (n new)" instead.
+   - Moving through the book: option C, "a mix". The child turns the pages; the voice reads by itself when the one
+     speaker button is on; subtitles show the line being read with words lighting up.
+   - Lessons: no lesson box. Each lesson is one story line (about 12 everyday words at most) in the subtitles,
+     marked gently (a soft glow or a small leaf); the recap shows the three lesson lines again.
+   - Still to decide: the end of the book (imagination prompt, then "ask another question" or "all done for now"),
+     whether the family note stays, removing the "Pip is pretend" lines. Then a mockup, design, plan, build.
 3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
    resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
 4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
@@ -162,6 +173,8 @@
 5. Then write `docs/school-app-plan.md`: the school-run version on the Claude API, with three age ranges
    (youngest: pure imagination, no facts, always positive; middle: lessons inside the story, this build;
    oldest: deeper lessons, AI simulations and challenges), and later the collective of schools.
+   The user's idea (2026-12-04, being discussed): rather than three fixed apps by age, one app that adapts to
+   each child's level as and when they are ready.
 
 ## Suggested, not agreed
 - "Wonder next": suggest follow-up questions from the book and the child's shelf.
