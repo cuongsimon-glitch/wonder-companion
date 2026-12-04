@@ -1,6 +1,6 @@
 # Version 10: the child's screens, simpler (design)
 
-Status: draft for the user's approval, 2026-12-04 (all questions answered). Mockup: the "Version 10: Amira's tablet, simpler" row of the
+Status: approved by the user, 2026-12-04 ("approved! go for it!"). Mockup: the "Version 10: Amira's tablet, simpler" row of the
 mockup canvas (https://claude.ai/artifact/LqmoME8jai2FGdv9PWhPLB, version 1796412234-86c6), approved by the user.
 
 ## Why
