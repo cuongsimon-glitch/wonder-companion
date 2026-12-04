@@ -67,7 +67,7 @@ Smeets and Bus (2015) tested animation plus hotspots for kindergartners' word le
 3. Facts come in the narrator's voice, in plain realistic terms.
 4. The villain may mislead but never states a false fact as true. Pip corrects any claim with evidence on the same page.
 5. Page 11 is a realistic diagram page with no fantasy.
-6. Say the bridge once: "Pip is pretend. Foxes are real."
+6. The realistic answer page is the bridge ("Foxes are real. Here is how a real trail camera works."). No "Pip is pretend" line anywhere a child sees.
 7. The teacher checks facts before the story is shown (already built).
 
 ## 5. Readable text

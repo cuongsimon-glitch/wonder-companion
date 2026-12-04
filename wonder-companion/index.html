@@ -898,7 +898,7 @@ body[data-fast] *, body[data-fast] *::before, body[data-fast] *::after { animati
 
   <main class="panel" id="panel" aria-live="polite"></main>
   <section class="reader" id="reader" hidden aria-label="Storybook"></section>
-  <p class="foot">Pip is pretend. The facts are real, and a teacher checks them before a child reads. Each book answers the question through three lessons.</p>
+  <p class="foot">The facts are real, and a teacher checks them before a child reads. Each book answers the question through three lessons.</p>
 </div>
 <script>
 (() => {
@@ -2279,9 +2279,9 @@ const DEMO = {
   learning_aim: "Notice how a wildlife camera knows something is there, and how it decides what it has seen.",
   answer: "Yes! A sensor can notice when a visitor comes, and a computer trained on many photos can guess which animal it is. It can make mistakes, so people check.",
   lessons: [
-    { id: "l1", title: "The camera feels warmth", fact: "A trail camera has a sensor that feels warmth. When something warm moves, the camera wakes up, so it notices any warm animal, not just foxes." },
-    { id: "l2", title: "Night photos are grey", fact: "At night, a trail camera lights the scene with infrared light that we cannot see, so its night photos are black and white." },
-    { id: "l3", title: "Computers learn from labelled photos", fact: "A computer can learn what a fox looks like from many labelled photos. It can then say “probably a fox”, but things that look similar can fool it, so people still check." }
+    { id: "l1", title: "The camera feels warmth", fact: "A trail camera has a sensor that feels warmth. When something warm moves, the camera wakes up, so it notices any warm animal, not just foxes.", line: "The camera wakes up when something warm moves." },
+    { id: "l2", title: "Night photos are grey", fact: "At night, a trail camera lights the scene with infrared light that we cannot see, so its night photos are black and white.", line: "Night photos are grey because the lights are hidden." },
+    { id: "l3", title: "Computers learn from labelled photos", fact: "A computer can learn what a fox looks like from many labelled photos. It can then say “probably a fox”, but things that look similar can fool it, so people still check.", line: "A computer learns from many labelled photos." }
   ],
   villain: { name: "Captain Copycat", type: "gremlin", color: "#7b62b8" },
   facts_to_check: [
@@ -2316,13 +2316,13 @@ const DEMO = {
       scene: { setting: "garden", time: "night", weather: "stars", cast: [{ who: "hero", at: "left", pose: "cheer" }, { who: "fox", at: "centre", pose: "walk" }, { who: "villain", at: "right", pose: "surprised", holding: "scarf" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }, { what: "laptop", at: "ground", text: "Fox! 97%" }], labels: [], action: "confetti" } },
     { kind: "story", beat: "Ever since", mood: "warm", lesson: null, text: "Captain Copycat gave a small, grumpy smile. “Can I help with the next camera?” asked Captain Copycat. “Yes, please,” said [HERO]. “You can hold the lantern.” [HERO] had tried three times, and trying had paid off. Pip smiled.", prompt: "How did Pip show kindness to Captain Copycat?", glow: null,
       scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "stand" }, { who: "villain", at: "right", pose: "hold", holding: "lantern" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } },
-    { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "Pip is pretend. Foxes are real. Here is how a real trail camera works.", prompt: "What mistakes could a camera still make?", glow: null,
+    { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "Foxes are real. Here is how a real trail camera works.", prompt: "What mistakes could a camera still make?", glow: null,
       scene: { setting: "plain", time: "day", weather: "clear", cast: [{ who: "fox", at: "right", pose: "stand" }], props: [{ what: "trail_camera", at: "centre" }], labels: [{ on: "trail_camera", part: "sensor", text: "warmth sensor" }, { on: "trail_camera", part: "lights", text: "infrared lights" }, { on: "trail_camera", part: "lens", text: "lens" }, { on: "fox", text: "red fox" }], action: null } },
     { kind: "recap", beat: "Recap", mood: "calm", lesson: null, text: "[HERO]’s notebook is full! Here are the three lessons [HERO] and Pip found. Read them again, then try the home activity.", prompt: "Which lesson will you remember?", glow: null,
       scene: { setting: "garden", time: "dusk", weather: "clear", cast: [{ who: "hero", at: "left", pose: "hold", holding: "book" }, { who: "fox", at: "right", pose: "sit" }], props: [{ what: "tree", at: "centre" }, { what: "trail_camera", at: "centre" }], labels: [], action: null } }
   ],
   at_home: "Walk around the school garden and draw a map of where a fox might walk. Mark where you would put a camera, and what might fool it there.",
-  wonder_prompt: "How do you think a camera decides it has seen a fox? What could still trick it?"
+  wonder_questions: ["How does a camera tell a fox from a cat?", "What else could trick a camera?", "Do foxes see in the dark?"]
 };
 
 /* ---------- the AI prompt ---------- */
@@ -2352,12 +2352,12 @@ THE BOOK: a cover, then EXACTLY 12 pages (13 entries in "pages"). Page n below m
  page 8  lesson  rising    Try 3. Lesson 3 is found. A notebook holds all three lessons.
  page 9  story   triumph   Until finally. [HERO] uses all three lessons together. The villain's plan fails, kindly.
  page 10 story   warm      Ever since. The villain joins in or is outwitted kindly. Praise [HERO]'s effort.
- page 11 answer  calm      THE PLAIN ANSWER. Realistic. No [HERO], no Pip, no fantasy, no jokes. The text says "Pip is pretend. [The real thing] is real." (it does not use [HERO]) and the plain answer follows in "answer".
+ page 11 answer  calm      THE PLAIN ANSWER. Realistic. No [HERO], no Pip, no fantasy, no jokes. The text says that [the real thing] is real (it does not use [HERO] or Pip) and the plain answer follows in "answer".
  page 12 recap   calm      One short line to introduce the three lessons, which the page lists itself.
 
 RULES
 1. Reading level for age ${age}: ${b.note}. NEVER more than ${b.words} words in one page's "text". Short sentences. One refrain for the three tries (for example "[HERO] tried again.").
-2. The three lessons are the only facts the book teaches. Each is one plain, TRUE sentence or two, in the narrator's voice (not a character's), and each lesson page's "text" leads to it. Do not repeat the lesson's wording in the page text: the page shows the "fact" on its own highlighted line.
+2. The three lessons are the only facts the book teaches. Each is one plain, TRUE sentence or two, in the narrator's voice (not a character's), and each lesson page's "text" leads to it. Do not repeat the lesson's wording in the page text: the page shows the lesson's "line" on its own marked line. Each lesson also has a "line": the lesson as ONE short story line of at most 12 everyday words, said by Pip, [HERO] or the narrator, true and matching the "fact".
 3. Only [HERO], Pip and named fantasy helpers (a robot) speak, wear clothes or pull faces. Real animals and real objects never talk, never wear clothes and never have human expressions.
 4. The villain (optional) is cheeky, never scary or cruel. The villain must NOT look like the animal or object the question is about (not orange and pointy-eared in a book about foxes), so a child can tell the two apart. The villain may mislead or boast, but never states a false fact as true. [HERO] or Pip corrects any claim with evidence on the same page.
 5. [HERO] tries three times (Pip helps and cheers): fail funny, fail funny, succeed. No failure is cruel, scary or humiliating. Praise effort and noticing, never "clever" or "smart".
@@ -2392,15 +2392,15 @@ THE PICTURES. Every page has a "scene" that a painter draws exactly as written.
 - At most 4 cast and 8 props on a page. Keep scenes simple: plenty of empty space.
 - Moods: neutral, up, down, low, rising, triumph, warm, calm.
 
-Also write: "subject" (the ONE id from this list that fits the question best, with "other" for anything else: ${SUBJECTS.map((x) => `${x.id} (${x.name})`).join("; ")}), "learning_aim" (one line), "answer" (the plain answer to the question in 1 to 3 true sentences), "facts_to_check" (the true facts behind each lesson and anything else that is stated, written plainly for the teacher), "materials", "at_home" (one hands-on activity away from the screen with everyday materials) and "wonder_prompt" (one open question for the child). villain: {"name","type" (fog, gremlin, machine or shadow),"color":"#rrggbb"} or null.
+Also write: "subject" (the ONE id from this list that fits the question best, with "other" for anything else: ${SUBJECTS.map((x) => `${x.id} (${x.name})`).join("; ")}), "learning_aim" (one line), "answer" (the plain answer to the question in 1 to 3 true sentences), "facts_to_check" (the true facts behind each lesson and anything else that is stated, written plainly for the teacher), "materials", "at_home" (one hands-on activity away from the screen with everyday materials) and "wonder_questions" (2 or 3 questions of at most 10 words each, growing from the book's topic and sparking the child's own curiosity; never a name and never [HERO]). villain: {"name","type" (fog, gremlin, machine or shadow),"color":"#rrggbb"} or null.
 
 Reply with ONLY a JSON object of this shape:
 {"title":"","age_band":"${age}","subject":"<one id from the list above>","learning_aim":"","answer":"",
-"lessons":[{"id":"l1","title":"short title","fact":""},{"id":"l2","title":"","fact":""},{"id":"l3","title":"","fact":""}],
+"lessons":[{"id":"l1","title":"short title","fact":"","line":""},{"id":"l2","title":"","fact":"","line":""},{"id":"l3","title":"","fact":"","line":""}],
 "villain":{"name":"","type":"gremlin","color":"#7b62b8"},
 "facts_to_check":[""],"materials":[""],"needs_teacher":false,"teacher_note":"",
 "pages":[{"kind":"cover","beat":"","mood":"neutral","lesson":null,"text":"[HERO] ...","prompt":"","glow":null,"scene":{"setting":"garden","time":"day","weather":"clear","cast":[{"who":"hero","at":"left","pose":"stand","holding":null}],"props":[{"what":"tree","at":"centre"}],"labels":[],"action":null}}],
-"at_home":"","wonder_prompt":""}`;
+"at_home":"","wonder_questions":["",""]}`;
 }
 
 /* ---------- reading the book: words, sentences, drawable nouns ---------- */
@@ -2499,6 +2499,7 @@ function cleanScene(s, notes) {
     cast, props, labels, action: cleanAction(s.action, cast)
   };
 }
+function lessonLine(l) { return l.line || l.fact; } /* the one lesson wording a child sees; old books have no line */
 function validBook(raw, age) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.pages)) return null;
   const notes = [];
@@ -2507,7 +2508,7 @@ function validBook(raw, age) {
     if (lessons.length >= 4) break;
     const fact = strOf(l?.fact, "", 400); if (!fact) continue;
     let id = strOf(l?.id, "", 16).replace(/[^a-zA-Z0-9_]/g, "") || "l" + (lessons.length + 1); if (ids.has(id)) id = "l" + (lessons.length + 1) + "x"; ids.add(id);
-    lessons.push({ id, title: strOf(l?.title, "Lesson " + (lessons.length + 1), 60), fact });
+    lessons.push({ id, title: strOf(l?.title, "Lesson " + (lessons.length + 1), 60), fact, line: strOf(l?.line, "", 120) });
   }
   if (lessons.length < 2) return null;
   const answer = strOf(raw.answer, "", 500); if (!answer) return null;
@@ -2531,7 +2532,7 @@ function validBook(raw, age) {
   const fillNotes = [];
   if (!pages.some((p) => p.kind === "answer")) {
     const at = pages[pages.length - 1].kind === "recap" ? pages.length - 1 : pages.length;
-    pages.splice(at, 0, { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "Pip is pretend. The facts in this book are real.", prompt: "", glow: null, scene: { setting: "plain", time: "day", weather: "clear", cast: [], props: [{ what: "book", at: "centre" }], labels: [], action: null } });
+    pages.splice(at, 0, { kind: "answer", beat: "The plain answer", mood: "calm", lesson: null, text: "The facts in this book are real.", prompt: "", glow: null, scene: { setting: "plain", time: "day", weather: "clear", cast: [], props: [{ what: "book", at: "centre" }], labels: [], action: null } });
     fillNotes.push("The answer page was missing, so one was added from the answer.");
   }
   if (!pages.some((p) => p.kind === "recap")) {
@@ -2555,7 +2556,8 @@ function validBook(raw, age) {
     facts_to_check: (Array.isArray(raw.facts_to_check) ? raw.facts_to_check : []).map((x) => strOf(x, "", 300)).filter(Boolean).slice(0, 12),
     materials: (Array.isArray(raw.materials) ? raw.materials : []).map((x) => strOf(x, "", 200)).filter(Boolean).slice(0, 8),
     needs_teacher: !!raw.needs_teacher, teacher_note: strOf(raw.teacher_note, "", 400),
-    pages, at_home: strOf(raw.at_home, "", 400), wonder_prompt: strOf(raw.wonder_prompt, "What do you think the answer is now?", 300)
+    pages, at_home: strOf(raw.at_home, "", 400), wonder_prompt: strOf(raw.wonder_prompt, "", 300), /* old books only; Task 3 shows it when there are no wonder_questions */
+    wonder_questions: (Array.isArray(raw.wonder_questions) ? raw.wonder_questions : []).map((x) => strOf(x, "", 90)).filter((x) => x && !x.includes("[")).slice(0, 3) /* the hero's name is never in a question a child can tap */
   };
   book.subject = typeof raw.subject === "string" && SUBJECTS.some((x) => x.id === raw.subject) ? raw.subject : "other"; /* a subject that is not on the list is "Other wonders" */
   book.topicId = typeof raw.topicId === "string" && TID_RE.test(raw.topicId) ? raw.topicId : null; /* a stored book keeps its topic. A book the AI has just written never has one: start() sets it, so nothing the AI writes can put a book on a topic's shelf */
@@ -4237,8 +4239,9 @@ function checkSections(book, pfx = "", { ticks = true } = {}) { /* ticks: false 
   const I = (n) => (pfx == null ? {} : { id: pfx + n });
   const flags = book.flags || bookFlags(book);
   const facts = el("ul", {}, book.facts_to_check.map((f, i) => el("li", {}, ticks ? el("label", {}, el("input", { type: "checkbox", ...I("fact" + i) }), el("span", { text: f })) : el("span", { text: f }))));
+  const lineNote = (l) => l.line ? el("span", { class: "lline", text: ` The child reads: “${l.line}”` }) : null; /* the line a child reads is checked too */
   const lessons = el("ul", { ...I("lessonList") }, book.lessons.map((l, i) => el("li", { "data-lesson": l.id }, ticks ? el("label", {},
-    el("input", { type: "checkbox", ...I("lesson" + i) }), el("span", {}, el("b", { text: `Lesson ${i + 1}: ${l.title}. ` }), el("span", { text: l.fact }))) : el("span", {}, el("b", { text: `Lesson ${i + 1}: ${l.title}. ` }), el("span", { text: l.fact })))));
+    el("input", { type: "checkbox", ...I("lesson" + i) }), el("span", {}, el("b", { text: `Lesson ${i + 1}: ${l.title}. ` }), el("span", { text: l.fact }), lineNote(l))) : el("span", {}, el("b", { text: `Lesson ${i + 1}: ${l.title}. ` }), el("span", { text: l.fact }), lineNote(l)))));
   const outline = el("ol", { class: "outline", ...I("outline") }, book.pages.map((p, i) => {
     const th = el("div", { class: "th" }); th.innerHTML = thumbHtml(book, p);
     const tone = toneOf(p.mood);
@@ -5062,7 +5065,7 @@ function maskNames(text, heroCid = School.child()?.cid || null) { /* a child's f
 /* the facts a book teaches: each lesson's fact, the plain answer and the recap, each with the page it is on (the cover is 0) */
 function factList(book) {
   const pages = book.pages, pageOf = (fn) => { const i = pages.findIndex(fn); return i >= 0 ? i : null; }, out = [];
-  book.lessons.forEach((l, i) => out.push({ label: `Lesson ${i + 1}`, text: l.fact, page: pageOf((p) => p.kind === "lesson" && p.lesson === l.id) }));
+  book.lessons.forEach((l, i) => out.push({ label: `Lesson ${i + 1}`, text: l.line ? `${l.fact} (The child reads: "${l.line}")` : l.fact, page: pageOf((p) => p.kind === "lesson" && p.lesson === l.id) }));
   if (book.answer) out.push({ label: "The answer", text: book.answer, page: pageOf((p) => p.kind === "answer") });
   const rc = pages.findIndex((p) => p.kind === "recap"); if (rc >= 0 && pages[rc].text) out.push({ label: "The recap", text: pages[rc].text, page: rc });
   return out.map((f, i) => ({ ...f, id: "f" + (i + 1), text: oneLine(f.text, 500) }));
@@ -6553,6 +6556,7 @@ async function setChildAge(cid, age) {
 }
 if (location.hash === "#test") window.__shelfTest = { vanish: (id) => Store.vanish(id), retract: (id) => Store.retract(id), ids: () => Store.shelf().map((e) => e.id) }; /* for tests only: take a book away, and list the shelf */
 if (location.hash === "#test") window.__keep = { yearEndDue, parseUkDate, ukDate, schoolYearOf, newYearDue, areaOk, keepsakeName, keepsakeHtml, keepLoad, sweep, markGiven, keepDeleteBooks }; /* for tests only */
+if (location.hash === "#test" || HASHFAST()) window.__book = { buildPrompt, validBook, lessonLine, DEMO }; /* for tests only */
 if (location.hash === "#test" || HASHFAST()) window.__report = { reportBooks, shownQuestion, foundOut, reportPrompt, validReport, makeReport, reportDelete, showReport, reportHtml, reportName }; /* for tests only (#fast too: the AI's time limit is short there) */
 if (location.hash === "#test") window.__setup = { assignTablet, savePin, checkPin, addChildren, setChildAge, openPinBox, isOpen: () => Setup.open() }; /* for tests only */
 

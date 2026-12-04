@@ -183,7 +183,7 @@ async function everyPage(browser) {
   check(((await page.locator('#page').textContent()) || '').includes('Walk around the school garden'), 'page 12: the at-home activity is missing');
   await page.locator('.dot[data-i="11"]').click(); await waitPage(page, 11);
   check(((await page.locator('#answerLine').textContent()) || '').includes(ANSWER_START), 'page 11: the plain answer is not shown');
-  check(((await page.locator('#page').textContent()) || '').includes('Pip is pretend. Foxes are real.'), 'page 11: the "Pip is pretend. Foxes are real." line is missing');
+  check(((await page.locator('#page').textContent()) || '').includes('Foxes are real.') && !/Pip is pretend/.test((await page.locator('#page').textContent()) || ''), 'page 11: the "Foxes are real." line is missing, or "Pip is pretend" is still shown');
   for (const n of [3, 5, 8]) { await page.locator(`.dot[data-i="${n}"]`).click(); await waitPage(page, n); check((await page.locator('#page .fact').count()) === 1, `page ${n}: the fact line is missing`); }
   // the dots show the mood of each page
   const tones = await page.locator('.dot').evaluateAll((ds) => ds.map((d) => d.dataset.tone));
@@ -539,14 +539,14 @@ function installStubs() {
     const moods = ['neutral', 'neutral', 'neutral', 'up', 'down', 'up', 'down', 'low', 'rising', 'triumph', 'warm', 'calm', 'calm'];
     return {
       title: 'Pip and the Blue Sky', age_band: age, learning_aim: 'Why the sky looks blue.', answer: 'Sunlight is all colours, and the air scatters blue light the most, so the sky looks blue.',
-      lessons: [{ id: 'l1', title: 'Sunlight has many colours', fact: 'Sunlight looks white but is made of many colours.' }, { id: 'l2', title: 'Air scatters blue light', fact: 'Air scatters blue light more than red light.' }, { id: 'l3', title: 'We see the scattered light', fact: 'The scattered blue light reaches our eyes from all over the sky.' }],
+      lessons: [{ id: 'l1', title: 'Sunlight has many colours', fact: 'Sunlight looks white but is made of many colours.', line: 'Sunlight hides every colour.' }, { id: 'l2', title: 'Air scatters blue light', fact: 'Air scatters blue light more than red light.', line: 'Air bounces blue light about.' }, { id: 'l3', title: 'We see the scattered light', fact: 'The scattered blue light reaches our eyes from all over the sky.', line: 'Blue light comes from everywhere.' }],
       villain: { name: 'Grumbly Fog', type: 'fog', color: '#8a5cc2' },
       facts_to_check: ['Sunlight is a mix of colours.'], materials: [], needs_teacher: false, teacher_note: '',
       pages: kinds.map((k, i) => ({ kind: k, beat: 'b' + i, mood: moods[i], lesson: k === 'lesson' ? 'l' + (kinds.slice(0, i + 1).filter((x) => x === 'lesson').length) : null,
-        text: i === 2 ? HERO + ' saw a fox on page 2.' : i === 0 ? 'Why is the sky blue? ' + HERO + ' is about to find out!' : k === 'answer' ? 'Pip is pretend. The sky is real.' : HERO + ' looked up at the sky on page ' + i + '.',
+        text: i === 2 ? HERO + ' saw a fox on page 2.' : i === 0 ? 'Why is the sky blue? ' + HERO + ' is about to find out!' : k === 'answer' ? 'The sky is real.' : HERO + ' looked up at the sky on page ' + i + '.',
         prompt: i === 1 ? 'What colour is the sky?' : '', glow: null,
         scene: { setting: i === 3 ? 'constructor' : k === 'answer' ? 'plain' : ['sky', 'garden', 'riverbank'][i % 3], time: 'day', weather: i === 4 ? 'wind' : 'clear', cast: k === 'answer' ? [{ who: 'bird', at: 'right', pose: 'fly' }] : [{ who: 'pip', at: 'left', pose: ['stand', 'cheer', 'point', 'laugh'][i % 4] }, { who: 'unicorn', at: 'right' }], props: [{ what: ['sun', 'cloud', 'kite', 'rainbow', 'globe', 'umbrella'][i % 6], at: 'centre' }, { what: 'nonsense', at: 'left' }, { what: 'constructor', at: 'right' }], labels: k === 'lesson' ? [{ on: 'sun', text: 'the sun' }] : [], action: i === 4 ? 'slip' : i === 5 ? 'cartwheel' : null } })),
-      at_home: 'Look at the sky at noon and at sunset and draw both.', wonder_prompt: 'Why is the sunset red?'
+      at_home: 'Look at the sky at noon and at sunset and draw both.', wonder_questions: ['Do owls see at night?', 'Where does [HERO] go?', 'Why is the sunset red?', 'Why is grass green?']
     };
   };
   window.__mk = mk;
@@ -3038,7 +3038,7 @@ async function avatarHero(browser) {
     await noJunkText(page, `hero page ${n}`);
   }
   rows.forEach((o, n) => {
-    if (n === 11) { check(o.hero === 0 && o.pip === 0, `hero: page 11 (the answer) shows the hero (${o.hero}) or Pip (${o.pip})`); check(!/Zoë-Test|Wren/.test(o.text.replace(/Pip is pretend[^.]*\./, '')), 'hero: the answer page names the hero'); return; }
+    if (n === 11) { check(o.hero === 0 && o.pip === 0, `hero: page 11 (the answer) shows the hero (${o.hero}) or Pip (${o.pip})`); check(!/Zoë-Test|Wren/.test(o.text), 'hero: the answer page names the hero'); return; }
     check(o.hero === 1 && o.pip === 1, `hero: page ${n} has ${o.hero} hero and ${o.pip} Pip, expected one of each`);
     check(JSON.stringify(o.attrs) === JSON.stringify(wantAttrs(AV_WANT)), `hero: page ${n} does not draw the chosen avatar: ${JSON.stringify(o.attrs)}`);
     check(o.hb && o.pb && o.pb.h < o.hb.h * 0.9 && o.pb.h > o.hb.h * 0.35 && Math.abs(o.pb.x - o.hb.x) > 25, `hero: page ${n}: Pip is not a smaller friend beside the hero (${JSON.stringify([o.hb, o.pb])})`);
@@ -3641,7 +3641,7 @@ async function teacherTablet(browser) {
   check((await p.evaluate(() => window.__stub.log.facts[0].o.cache)) === false, 'teacher: the fact check was cached by the AI service');
   // a page link turns the book to that page
   await p.locator('#factList li').nth(3).locator('[data-act="goto-page"]').click();
-  check((await p.locator('#bookView').getAttribute('data-page')) === '11' && /Pip is pretend/.test((await p.locator('#tcText').textContent()) || ''), 'teacher: the page link did not turn the book to page 11');
+  check((await p.locator('#bookView').getAttribute('data-page')) === '11' && /The sky is real/.test((await p.locator('#tcText').textContent()) || ''), 'teacher: the page link did not turn the book to page 11');
   // ticks
   await p.locator('#factList li').nth(0).locator('[data-act="tick"]').click();
   check((await p.locator('#factList li').nth(0).locator('[data-act="tick"]').getAttribute('aria-pressed')) === 'true' && /1 of 5 ticked/.test((await p.locator('#fcTicked').textContent()) || ''), 'teacher: "I\'ve checked this" did not tick');
@@ -5716,6 +5716,58 @@ async function lessonBox(browser) {
   }
 }
 
+// Version 10, Task 1: the book has a short line per lesson and "I wonder" questions; "Pip is pretend" is gone from everything a child sees
+async function v10Book(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test' };
+  // a child's tablet asks; the stand-in's book has a [HERO] question and four questions, and the name guard watches every AI call
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  const o = await kid.page.evaluate(() => {
+    const { buildPrompt, validBook, lessonLine, DEMO } = window.__book;
+    const prompt = buildPrompt('why do foxes come out at night?', '7–9');
+    const raw = { ...DEMO, lessons: DEMO.lessons.map((l) => ({ ...l })), pages: DEMO.pages.map((p) => ({ ...p })) };
+    const wq = (qs) => validBook({ ...raw, wonder_questions: qs }, '7–9').wonder_questions;
+    const noLine = validBook({ ...raw, lessons: raw.lessons.map(({ line, ...l }) => l) }, '7–9');
+    const old = validBook({ ...raw, wonder_questions: undefined, wonder_prompt: 'Why is the sky blue?' }, '7–9');
+    const fb = validBook({ ...raw, pages: raw.pages.filter((p) => p.kind !== 'answer') }, '7–9');
+    return {
+      hasLine: /"line"/.test(prompt), hasWq: /"wonder_questions"/.test(prompt), pretendInAsk: /Pip is pretend/.test(prompt.split('THE BOOK:')[1]),
+      wq: wq(['Do owls see at night?', 'Where does [HERO] go?', 'Q3?', 'Q4?']), wq5: wq(['A?', 'B?', 'C?', 'D?', 'E?']), wqBad: wq([5, '', null, 'Hi [x]', 'Ok?']),
+      noLine: { line: noLine.lessons[0].line, same: lessonLine(noLine.lessons[0]) === noLine.lessons[0].fact }, oldPrompt: old.wonder_prompt, oldWq: old.wonder_questions.length,
+      demoWords: DEMO.lessons.map((l) => (l.line || '').split(/\s+/).filter(Boolean).length), demoWq: DEMO.wonder_questions.length, demoWqName: DEMO.wonder_questions.some((q) => /\[/.test(q)),
+      demoPretend: DEMO.pages.some((p) => /Pip is pretend/.test(p.text)), fbText: fb.pages.find((p) => p.kind === 'answer').text, foot: document.querySelector('.foot').textContent
+    };
+  });
+  check(o.hasLine && o.hasWq && !o.pretendInAsk, `v10 book: the prompt lacks "line" (${o.hasLine}) or "wonder_questions" (${o.hasWq}), or the book's own instructions still say Pip is pretend (${o.pretendInAsk})`);
+  check(JSON.stringify(o.wq) === JSON.stringify(['Do owls see at night?', 'Q3?', 'Q4?']), `v10 book: wonder_questions came out as ${JSON.stringify(o.wq)}`);
+  check(o.wq5.length === 3 && o.wqBad.length === 1 && o.wqBad[0] === 'Ok?', `v10 book: more than 3 questions, or junk entries, were not cut (${o.wq5.length}, ${JSON.stringify(o.wqBad)})`);
+  check(o.noLine.line === '' && o.noLine.same && o.oldWq === 0 && o.oldPrompt === 'Why is the sky blue?', `v10 book: an old book (no line, wonder_prompt) did not read as before ${JSON.stringify([o.noLine, o.oldWq, o.oldPrompt])}`);
+  check(o.demoWords.every((n) => n >= 1 && n <= 12) && o.demoWq >= 2 && o.demoWq <= 3 && !o.demoWqName, `v10 book: DEMO lines have ${o.demoWords} words, ${o.demoWq} questions`);
+  check(!o.demoPretend && !/Pip is pretend/.test(o.fbText) && !/Pip is pretend/.test(o.foot), 'v10 book: "Pip is pretend" is still on the sample page, the fallback answer page or the footer');
+  // the book the child's tablet gets: lines kept, questions cleaned, and nothing about the child went to the AI (the guard throws on a leak)
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const st = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
+  const item = Object.entries(st).find(([k]) => /^reviews\/c_zoe01\/items\/book-r/.test(k));
+  const b = item && item[1].book;
+  check(b && b.lessons.every((l) => l.line) && JSON.stringify(b.wonder_questions) === JSON.stringify(['Do owls see at night?', 'Why is the sunset red?', 'Why is grass green?']), `v10 book: the stored book has lines ${b && b.lessons.map((l) => l.line)} and questions ${b && JSON.stringify(b.wonder_questions)}`);
+  // the teacher's check lists each lesson's line next to its fact
+  const t = await newPage(browser, { width: 1100, height: 760 });
+  await t.page.addInitScript(() => { window.__opts = { tablet: 'teacher', uid: 'c_test' }; });
+  await t.page.addInitScript(installStubs);
+  await t.page.goto(pageUrl + '#fast');
+  await t.page.waitForFunction(() => window.__stub.log.gets.length > 0);
+  await toAsk(t.page);
+  await t.page.locator('#q').fill('Why is the sky blue?'); await btn(t.page, 'Make my book').click();
+  await t.page.locator('#approve').waitFor();
+  const lis = await t.page.locator('#lessonList li').allTextContents();
+  check(lis.length === 3 && /Sunlight looks white but is made of many colours/.test(lis[0]) && /Sunlight hides every colour/.test(lis[0]) && /Blue light comes from everywhere/.test(lis[2]), `v10 book: the check's lessons do not show each fact and line: ${JSON.stringify(lis)}`);
+  await noJunkText(t.page, 'v10 book check'); failures.push(...t.errs); await t.page.close();
+  // the sample book on a child's tablet: no "Pip is pretend" on the answer page
+  const { page, errs } = await openPageWith(browser, {}); await openSample(page);
+  await page.locator('.dot[data-i="11"]').click(); await waitPage(page, 11);
+  check(!/Pip is pretend/.test((await page.locator('#page').textContent()) || ''), 'v10 book: the sample answer page still says Pip is pretend');
+  failures.push(...errs); await page.close();
+}
+
 // The teacher's inbox has a Refresh button: it reads everything again in place (scroll and typed notes stay), and the 2-minute check says how many items are new
 async function inboxRefresh(browser) {
   const NAMES = { c_zoe01: 'Zoë-Test', c_ben01: 'Ben Test' };
@@ -6107,7 +6159,7 @@ async function deviceVoice(browser) {
   failures.push(...e2.errs); await e2.page.close();
 }
 
-const ALL_PARTS = [deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [v10Book, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
 const PART_SECONDS = { followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
