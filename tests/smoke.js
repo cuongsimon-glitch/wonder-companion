@@ -303,42 +303,6 @@ async function resuming(browser) {
   failures.push(...S.errs); await S.page.close();
 }
 
-// f) the end of a book: "What did you find out?", then the family note, then Home (also: a book read right through is counted, and prompts start off the next time)
-async function reflectAndNote(browser) {
-  const { page, errs } = await openPageWith(browser, { viewport: { width: 1100, height: 900 } });
-  await openSample(page);
-  // jumping to the last page does not count as a read
-  await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12);
-  await page.locator('#toWonder').click();
-  await btn(page, 'Back to the book').click();
-  await page.waitForSelector('#page');
-  await page.locator('#toWonder').click();
-  await btn(page, 'Make the family note').click();
-  check(((await page.locator('#noteHow').textContent()) || '').includes('Not read all the way through yet'), 'a jump to the last page counted as a full read');
-  check((await page.locator('#noteCard').textContent() || '').includes('Not recorded yet'), 'note: a skipped reflection is not shown as "Not recorded yet"');
-  await btn(page, 'Back to Home').click();
-  await openSample(page);
-  // paging through every page does
-  await page.locator('.dot[data-i="0"]').click(); await waitPage(page, 0);
-  for (let n = 1; n <= LAST; n++) { await page.locator('#nextBtn').click(); await waitPage(page, n); }
-  await page.locator('#toWonder').click();
-  check((await page.locator('h2').first().textContent()).trim() === 'What did you find out?', 'reflect: heading wrong');
-  await noJunkText(page, 'reflect');
-  check((await page.locator('#likePick').count()) === 0 && (await btn(page, 'Actually, that’s not what I was curious about').count()) === 0, 'reflect: more than the one question is asked');
-  await page.locator('#think').fill('The camera feels warmth, then a computer guesses what it saw.');
-  await shot(page, 'reflect.png');
-  await btn(page, 'Make the family note').click();
-  check((await page.locator('h2').first().textContent()).trim() === 'Note for the family', 'note: heading wrong');
-  const note = (await page.locator('#noteCard').textContent()) || '';
-  for (const s of ['Could a camera tell when a fox visits?', ANSWER_START, ...LESSON_TITLES, 'The camera feels warmth, then a computer guesses what it saw.', 'Read all the way through 1 time', 'Walk around the school garden']) check(note.includes(s), `note: missing "${s}"`);
-  check(!/clever/i.test(note), 'note: uses "clever"');
-  check((await page.locator('#noteLessons li').count()) === 3, 'note: expected 3 lessons');
-  await noJunkText(page, 'family note');
-  await shot(page, 'note.png');
-  failures.push(...errs);
-  await page.close();
-}
-
 // g) phone width: nothing scrolls sideways
 async function phone(browser) {
   const { page, errs } = await openPageWith(browser, { viewport: { width: 390, height: 844 } }); // a child's tablet, so the greeting is on the screen too
@@ -360,9 +324,9 @@ async function phone(browser) {
   check((await sw()) <= 390, `phone recap: scrollWidth ${await sw()} > 390`);
   await shot(page, 'phone-recap.png');
   await page.locator('#toWonder').click();
-  check((await sw()) <= 390, `phone reflect: scrollWidth ${await sw()} > 390`);
-  await btn(page, 'Make the family note').click();
-  check((await sw()) <= 390, `phone note: scrollWidth ${await sw()} > 390`);
+  check((await sw()) <= 390, `phone I wonder: scrollWidth ${await sw()} > 390`);
+  await page.locator('#allDone').click();
+  check((await sw()) <= 390, `phone goodbye: scrollWidth ${await sw()} > 390`);
   failures.push(...errs);
   await page.close();
 }
@@ -533,7 +497,7 @@ function installStubs() {
   };
   window.__mk = mk;
   const older = (b) => { b.pages = b.pages.slice(1, 11); b.pages[0].text = 'This is a long page for older readers. '.repeat(18).trim(); return b; }; /* 10 pages, no cover entry, 700 characters */
-  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
+  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.bookFields || {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
   /* the names guard: nothing a child is called, their id or their class may ever reach the AI. It remembers everything seeded at any time in this page (a record that is later removed is still remembered). */
   const seen = { names: new Set(), cids: new Set(), classes: new Set() };
   const remember = () => { for (const [k, v] of Object.entries(store)) { const m = /^children\/(.+)$/.exec(k); if (!m || !v || typeof v !== 'object') continue; seen.cids.add(m[1]); if (typeof v.name === 'string' && v.name.trim()) seen.names.add(v.name.trim()); if (typeof v.cls === 'string' && v.cls.trim().length >= 3) seen.classes.add(v.cls.trim()); } };
@@ -1245,15 +1209,7 @@ async function scrubFlow(browser) {
   check(((await page.locator('#safetyNote').count()) === 0), 'scrub: a note about running without AI was shown although the AI answered');
   await page.locator('#approve').click(); await page.waitForSelector('#page');
   await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12);
-  await page.locator('#toWonder').click();
-  await page.locator('#think').fill('I will tell nan on 07700 900123 or zed@example.com');
-  await btn(page, 'Make the family note').click();
-  const note = (await page.locator('#noteCard').textContent()) || '';
-  check(/\[phone\]/.test(note) && /\[email\]/.test(note), 'scrub: the family note does not show the placeholders');
-  check(/Why is the sea salty\? Call me on \[phone\] or write to \[email\]/.test(note), 'scrub: the question in the family note is not the scrubbed text');
-  await btn(page, 'Copy note').click();
-  await page.waitForTimeout(300);
-  await btn(page, 'Back to Home').click();
+  await page.locator('#toWonder').click(); await page.locator('#allDone').click(); await page.locator('#backHome').click();
   await page.waitForTimeout(2300);
   const all = JSON.stringify(await stubStore(page)) + (await page.evaluate(() => JSON.stringify(localStorage) + document.documentElement.outerHTML));
   for (const w of ['07700', '900123', 'zed@example.com', 'M1 4AB']) check(!all.includes(w), `scrub: "${w}" is on the shelf, in the saved data or on the page`);
@@ -1279,10 +1235,10 @@ async function scrubFlow(browser) {
 async function tellAndNotice(browser) {
   const { page, errs } = await openPageWith(browser, { opts: { classifierTier: 'safe' } });
   const WANT = 'Please go and find your teacher or a grown-up you trust. They want to help.';
-  const screens = [['home', async () => {}], ['library', async () => { await openLib(page); }], ['reader', async () => { await samePageCardOpen(page).click(); await page.waitForSelector('#page'); }], ['reflect', async () => { await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12); await page.locator('#toWonder').click(); }], ['family note', async () => { await btn(page, 'Make the family note').click(); }]];
+  const screens = [['home', async () => {}], ['library', async () => { await openLib(page); }], ['reader', async () => { await samePageCardOpen(page).click(); await page.waitForSelector('#page'); }], ['I wonder', async () => { await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12); await page.locator('#toWonder').click(); }], ['goodbye', async () => { await page.locator('#allDone').click(); }]];
   for (const [name, go] of screens) {
     await go();
-    const tb = name === 'home' ? '#tellHome' : name === 'reader' ? '#tellRead' : '#tellBtn'; // Home and the reader have their own button; every other screen has the one in the header
+    const tb = name === 'home' ? '#tellHome' : name === 'reader' ? '#tellRead' : name === 'I wonder' || name === 'goodbye' ? '#tellEnd' : '#tellBtn'; // Home and the reader have their own button; every other screen has the one in the header
     check(await page.locator(tb).isVisible() && (await page.getByText('Tell a grown-up', { exact: true }).locator('visible=true').count()) === 1, `tell a grown-up: the button is not visible (or is shown twice) on the ${name} screen`);
     await page.locator(tb).click();
     check((((await page.locator('#tellBox p').textContent()) || '').trim()) === WANT && (await page.locator('#tellBox').isVisible()), `tell a grown-up: wrong message on the ${name} screen`);
@@ -1292,7 +1248,7 @@ async function tellAndNotice(browser) {
     check(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), tb), `tell a grown-up: the focus did not go back to the button on the ${name} screen`);
   }
   check(!(await page.evaluate(() => Object.keys(window.__stub.store).some((k) => k.startsWith('flags/')))), 'tell a grown-up: it wrote an alert');
-  await btn(page, 'Back to Home').click();
+  await page.locator('#backHome').click();
   // the families' notice (in the library)
   await openLib(page);
   await page.locator('#noticeLink').click();
@@ -2029,7 +1985,6 @@ async function questionFlow(browser) {
   await L.page.locator('#q').fill('');
   await openLib(L.page); await samePageCardOpen(L.page).click(); await L.page.waitForSelector('#page');
   await L.page.locator('.dot[data-i="12"]').click(); await waitPage(L.page, 12); await L.page.locator('#toWonder').click();
-  check((await L.page.locator('#think').getAttribute('maxlength')) === '500', 'long question: the reflection box does not stop at 500');
   failures.push(...L.errs); await L.page.close();
 
   // 5) a write to the teacher that never settles must not leave the Write button off for ever
@@ -2770,23 +2725,14 @@ async function homeAndLibrary(browser) {
   for (const id of ['voiceBtn', 'tellRead', 'toShelf', 'prevBtn', 'nextBtn']) check((await page.locator(`#${id}`).boundingBox()).height >= 44, `reader: #${id} is under 44px tall`);
   await voiceOn(page); await voiceOff(page);
   await page.locator('#toShelf').click(); await page.locator('#libBody').waitFor();
-  // finishing the sample: What did you find out?, the family note, then Home
+  // finishing the sample: "I wonder…", then "All done for now", then Home (the full set of checks is in v10End)
   await page.locator('[data-book-id="sample-fox-camera"] [data-act="open"]').click();
   await page.waitForSelector('#page');
   for (let n = 1; n <= LAST; n++) { await page.locator('#nextBtn').click(); await waitPage(page, n); }
   await page.locator('#toWonder').click();
-  check((await page.locator('h2').first().textContent()).trim() === 'What did you find out?' && (await page.getByLabel('What did you find out?').count()) === 1, 'end: "What did you find out?" is not asked');
-  check((await page.locator('#likePick').count()) === 0 && (await page.locator('textarea').count()) === 1, 'end: more than one question is asked');
-  check((await btn(page, 'Say it out loud').count()) === 1, 'end: no microphone on the reflection');
-  await shot(page, 'reflect-new.png');
-  await page.locator('#think').fill('A camera can feel warmth.');
-  await btn(page, 'Make the family note').click();
-  check((await page.locator('h2').first().textContent()).trim() === 'Note for the family' && ((await page.locator('#noteCard').textContent()) || '').includes('A camera can feel warmth.'), 'end: the family note is not shown with the answer');
-  check((await btn(page, 'Copy note').count()) === 1 && (await page.locator('#panel button').filter({ hasText: /copy|send|share/i }).count()) === 1, 'end: the family note does not have exactly one button to copy it');
-  await noJunkText(page, 'end note');
-  await shot(page, 'note-new.png');
-  await btn(page, 'Back to Home').click();
-  check((await page.locator('#q').count()) === 1 && (await page.locator('#hello').textContent()) === 'Hello, Zoë-Test', 'end: the family note does not lead Home');
+  check((await page.locator('#wonderH').textContent()).trim() === 'I wonder…' && (await page.locator('#allDone').count()) === 1, 'end: "I wonder…" is not shown after the recap');
+  await page.locator('#allDone').click(); await page.locator('#backHome').click();
+  check((await page.locator('#q').count()) === 1 && (await page.locator('#hello').textContent()) === 'Hello, Zoë-Test', 'end: "All done for now" does not lead Home');
   failures.push(...H.errs); await page.close();
 
   // no microphone when there is no dictation
@@ -5812,8 +5758,8 @@ async function v10Read(browser) {
   await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12);
   check(!(await page.locator('#nextBtn').isDisabled()) && (await page.locator('#toWonder').isVisible()), 'v10 read: on the last page Next is off or #toWonder is missing');
   await page.locator('#nextBtn').click();
-  await page.waitForFunction(() => document.body.dataset.step !== 'read');
-  check(await page.locator('#reader').isHidden(), 'v10 read: Next on the last page did not leave the reader');
+  await page.waitForFunction(() => document.body.dataset.step === 'wonder');
+  check(await page.locator('#wonderH').isVisible(), 'v10 read: Next on the last page did not go on to "I wonder…"');
   failures.push(...errs); await page.close();
   // "Tell a grown-up" on the reader does what Home's button does
   const t = await openPageWith(browser, { viewport: { width: 1280, height: 800 } });
@@ -5844,6 +5790,140 @@ async function v10Read(browser) {
   const rs = await rm.page.evaluate(async () => { document.querySelector('#nextBtn').click(); await new Promise((r) => requestAnimationFrame(r)); return { page: document.querySelector('#page').dataset.page, turning: !!document.querySelector('#leafwrap').dataset.turning, leaves: document.querySelectorAll('.leaf').length, anim: document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.leafwrap') && !a.effect.target.closest('svg')).length }; });
   check(rs.page === '1' && !rs.turning && rs.leaves === 1 && rs.anim === 0, `v10 read: under reduced motion the page turn animated ${JSON.stringify(rs)}`);
   failures.push(...rm.errs); await rm.page.close();
+}
+
+// V10 Task 3: after the recap, "I wonder…" (tap a question to ask it, or ask your own), then "All done for now" and a calm goodbye; no reflection and no family note
+async function v10End(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test', c_amira: 'Amira' };
+  const toLast = async (page) => { await page.locator('.dot[data-i="12"]').click(); await waitPage(page, 12); };
+  const toWonder = async (page) => { await toLast(page); await page.locator('#toWonder').click(); await page.locator('#wonderH').waitFor(); };
+  const bodyText = (page) => page.evaluate(() => document.body.innerText);
+  const noOld = async (page, tag) => { const t = await bodyText(page); check(!/What did you find out\?|Note for the family|Pip is pretend/.test(t), `v10 end ${tag}: an old line is on the screen`); await noJunkText(page, `v10 end ${tag}`); };
+  const wq = (page) => page.locator('.wonderq').allTextContents().then((a) => a.map((x) => x.trim()));
+  const demoQs = (page) => page.evaluate(() => window.__book.DEMO.wonder_questions);
+  // 1) the sample, 1280x800 and 390x844, light and dark: the screens, and what each button does
+  for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    for (const scheme of ['light', 'dark']) {
+      const tag = `${vp.width}x${vp.height} ${scheme}`;
+      const { page, errs } = await openPageWith(browser, { viewport: vp, ctx: { colorScheme: scheme }, opts: { classifierTier: 'safe', names: NAMES, persist: true }, session: { uid: 'c_zoe01' } });
+      await openSample(page);
+      // a jump to the last page is not a read; paging through every page is
+      await toLast(page);
+      const KEY = 'shelves/c_zoe01/books/sample-fox-camera';
+      await page.locator('.dot[data-i="0"]').click(); await waitPage(page, 0);
+      for (let n = 1; n <= LAST; n++) { await page.locator('#nextBtn').click(); await waitPage(page, n); }
+      await page.waitForFunction((k) => window.__stub.store[k] && window.__stub.store[k].reads === 1, KEY, { timeout: 6000 }).catch(() => failures.push(`v10 end ${tag}: paging through every page was not counted as one read`));
+      await page.locator('#toWonder').click(); await page.locator('#wonderH').waitFor();
+      check((await page.evaluate(() => document.body.dataset.step)) === 'wonder', `v10 end ${tag}: the step is not "wonder"`);
+      const dq = await demoQs(page), qs = await wq(page);
+      check((await page.locator('#wonderH').textContent()).trim() === 'I wonder…' && qs.length >= 2 && qs.length <= 3 && JSON.stringify(qs) === JSON.stringify(dq), `v10 end ${tag}: the questions are ${JSON.stringify(qs)}, expected ${JSON.stringify(dq)}`);
+      check(/Tap one to ask it, or ask your own!/.test(await bodyText(page)) && ((await page.locator('#askAnother').textContent()) || '').trim() === 'Ask another question' && ((await page.locator('#allDone').textContent()) || '').trim() === 'All done for now' && (await page.locator('#tellEnd').isVisible()), `v10 end ${tag}: the line, "Ask another question", "All done for now" or "Tell a grown-up" is missing`);
+      check((await page.locator('#wonderList .wonderq').count()) === qs.length && (await page.locator('#reader').isVisible()) && (await page.locator('#panel').isHidden()), `v10 end ${tag}: the question buttons are not in #wonderList, or the reader is not the screen`);
+      const lay = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), svg = r('#reader svg.scene'); return { vw: innerWidth, sw: document.documentElement.scrollWidth, svgW: svg.width, svgH: svg.height, qs: [...document.querySelectorAll('.wonderq')].map((n) => Math.round(n.getBoundingClientRect().height)), bar: r('.subs'), tell: r('#tellEnd') }; });
+      check(lay.sw <= vp.width && lay.svgW >= vp.width * 0.9 && lay.qs.every((h) => h >= 44) && lay.bar.bottom >= vp.height - 2 && lay.tell.height >= 40, `v10 end ${tag}: layout ${JSON.stringify(lay)}`);
+      for (const c of await visibleControls(page)) check(c.h >= 40 && c.w >= 40, `v10 end ${tag}: "${c.name}" is ${c.w}x${c.h}`);
+      for (const [name, sel] of Object.entries({ 'heading': '#wonderH', 'a question': '.wonderq', 'the line': '#wonderHint', 'Ask another question': '#askAnother', 'All done for now': '#allDone', 'Tell a grown-up': '#tellEnd', 'Voice button': '#voiceBtn' })) { const c = await contrastOf(page, sel); check(c !== null && c >= 4.5, `v10 end ${tag}: ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
+      await noOld(page, `${tag} wonder`);
+      await shot(page, `v10-wonder-${vp.width}x${vp.height}-${scheme}.png`);
+      // a tapped question: Home with exactly those words in the box, nothing sent yet
+      const first = dq[0];
+      await page.locator('.wonderq').first().click(); await page.locator('#q').waitFor();
+      check((await page.locator('#q').inputValue()) === first && (await page.evaluate(() => document.body.dataset.step)) === 'ask' && (await page.locator('#inTopic').count()) === 0, `v10 end ${tag}: a tapped question did not land in the box as "${first}"`);
+      await page.waitForTimeout(400);
+      check((await page.evaluate(() => window.__stub.log.prompts.length + window.__stub.log.classify.length + window.__stub.log.asks.length)) === 0, `v10 end ${tag}: something was sent before "Make my book"`);
+      // "Ask another question": Home, empty box
+      await openLibAndSample(page);
+      await toWonder(page);
+      await page.locator('#askAnother').click(); await page.locator('#q').waitFor();
+      check((await page.locator('#q').inputValue()) === '' && (await page.locator('#hello').textContent()) === 'Hello, Zoë-Test', `v10 end ${tag}: "Ask another question" did not show Home with an empty box`);
+      // "All done for now": the calm goodbye
+      await openLibAndSample(page);
+      await toWonder(page);
+      await page.locator('#allDone').click(); await page.locator('#backHome').waitFor();
+      const g = await page.evaluate(() => ({ step: document.body.dataset.step, text: document.body.innerText, svg: document.querySelectorAll('#reader svg.scene').length, sw: document.documentElement.scrollWidth, q: document.querySelectorAll('.wonderq, textarea').length }));
+      check(g.step === 'goodbye' && /See you next time!/.test(g.text) && g.svg === 1 && g.sw <= vp.width && g.q === 0 && (await page.locator('#tellEnd').isVisible()), `v10 end ${tag}: the goodbye screen is wrong ${JSON.stringify(g)}`);
+      for (const [name, sel] of Object.entries({ 'See you next time!': '#goodbyeH', 'the Home button': '#backHome', 'Tell a grown-up': '#tellEnd' })) { const c = await contrastOf(page, sel); check(c !== null && c >= 4.5, `v10 end ${tag}: goodbye ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
+      await noOld(page, `${tag} goodbye`);
+      await shot(page, `v10-goodbye-${vp.width}x${vp.height}-${scheme}.png`);
+      await page.locator('#backHome').click(); await page.locator('#q').waitFor();
+      check((await page.locator('#q').inputValue()) === '' && (await page.evaluate(() => document.body.dataset.step)) === 'ask', `v10 end ${tag}: the Home button on the goodbye screen did not lead Home`);
+      failures.push(...errs); await page.close();
+    }
+  }
+  // 2) the voice: with it on, the questions are read aloud (and the highlight moves); with it off nothing is said
+  const V = await openPageWith(browser, { viewport: { width: 1280, height: 800 }, opts: { names: NAMES }, session: { uid: 'c_zoe01' } });
+  await openSample(V.page);
+  const dq2 = await demoQs(V.page);
+  await toLast(V.page); await V.page.locator('#toWonder').click(); await V.page.locator('#wonderH').waitFor(); await V.page.waitForTimeout(500);
+  check((await V.page.evaluate(() => window.__stub.log.spoken.length)) === 0, 'v10 end: with the voice off the questions were read');
+  await V.page.locator('#voiceBtn').click();
+  await V.page.waitForFunction(() => window.__stub.log.spoken.length > 0, null, { timeout: 6000 }).catch(() => failures.push('v10 end: with the voice on the questions were not read'));
+  const said = await V.page.evaluate(() => window.__stub.log.spoken.flat().join(' '));
+  check(/I wonder/.test(said) && dq2.every((q) => said.includes(q.replace(/\s+/g, ' '))) && /Tap one to ask it/.test(said), `v10 end: the voice said "${said}"`);
+  await V.page.locator('.wonderq .w.reading, #wonderH .w.reading').first().waitFor({ timeout: 4000 }).catch(() => failures.push('v10 end: no word was highlighted while the questions were read'));
+  await V.page.locator('#allDone').click(); await V.page.locator('#backHome').waitFor();
+  failures.push(...V.errs); await V.page.close();
+  // with the voice on already (a book opened with it on), "I wonder…" reads when it opens, and the goodbye is read too
+  const V2 = await openPageWith(browser, { viewport: { width: 1280, height: 800 }, opts: { names: NAMES }, session: { uid: 'c_zoe01' } });
+  await openSample(V2.page); await V2.page.locator('#voiceBtn').click(); await toLast(V2.page);
+  await V2.page.waitForTimeout(600); const n0 = await V2.page.evaluate(() => window.__stub.log.spoken.length);
+  await V2.page.locator('#toWonder').click(); await V2.page.locator('#wonderH').waitFor();
+  await V2.page.waitForFunction((n) => window.__stub.log.spoken.length > n && window.__stub.log.spoken.flat().join(' ').includes('Tap one to ask it'), n0, { timeout: 6000 }).catch(() => failures.push('v10 end: with the voice on, "I wonder…" was not read when it opened'));
+  await V2.page.locator('#allDone').click(); await V2.page.locator('#backHome').waitFor();
+  await V2.page.waitForFunction(() => window.__stub.log.spoken.flat().join(' ').includes('See you next time'), null, { timeout: 6000 }).catch(() => failures.push('v10 end: with the voice on, the goodbye was not read'));
+  failures.push(...V2.errs); await V2.page.close();
+  // 3) books saved in other ways: an old book with only wonder_prompt, one with neither, one whose questions hold [HERO], a topic book
+  const OLDL = [{ id: 'l1', title: 'Old one', fact: 'Old fact one.' }, { id: 'l2', title: 'Old two', fact: 'Old fact two.' }, { id: 'l3', title: 'Old three', fact: 'Old fact three.' }];
+  const books = [
+    { uid: 'c_amira', id: 'book-oldp', title: 'The Old Prompt', lessons: OLDL, mode: 'with', createdAt: 10, bookFields: { wonder_questions: [], wonder_prompt: 'Why is the sky blue at noon?' } },
+    { uid: 'c_amira', id: 'book-none', title: 'The Plain One', lessons: OLDL, createdAt: 20, bookFields: { wonder_questions: [], wonder_prompt: '' } },
+    { uid: 'c_amira', id: 'book-hero', title: 'The Named One', createdAt: 30, bookFields: { wonder_questions: ['Where does [HERO] go?', 'Why do owls hoot?', 'Why is the moon white?', 'Why is snow cold?', 'Why is ice slippery?'] } },
+    { uid: 'c_amira', id: 'book-oldh', title: 'The Old Named One', lessons: OLDL, createdAt: 40, bookFields: { wonder_questions: [], wonder_prompt: 'What would [HERO] ask the moon?' } },
+    { uid: 'c_amira', id: 'book-top', title: '[HERO] and the Volcano', topicId: 't_volc1', createdAt: 50, bookFields: { wonder_questions: ['How hot is lava?', 'Can a volcano sleep?'] } }
+  ];
+  const O = await openPageWith(browser, { viewport: { width: 1280, height: 900 }, opts: { names: NAMES, classifierTier: 'safe' }, seed: { books, store: { 'topics/c_amira/items/t_volc1': { name: 'Volcanoes', createdAt: 5 } } }, session: { uid: 'c_amira' } });
+  const openId = async (page, id) => { await page.locator('#libBody').waitFor().catch(async () => { await page.locator('#libBtn').click(); await page.locator('#libBody').waitFor(); }); await page.locator(`[data-book-id="${id}"] [data-act="open"]`).first().click(); await page.waitForSelector('#page'); };
+  const backToLib = async (page) => { await page.locator('#allDone').click(); await page.locator('#backHome').click(); await page.locator('#q').waitFor(); await page.locator('#libBtn').click(); await page.locator('#libBody').waitFor(); };
+  await O.page.locator('#libBtn').click(); await O.page.locator('#libBody').waitFor();
+  await openId(O.page, 'book-oldp'); await toWonder(O.page);
+  check(JSON.stringify(await wq(O.page)) === JSON.stringify(['Why is the sky blue at noon?']) && (await O.page.locator('#wonderList .wonderq').count()) === 1 && /Tap one to ask it/.test(await bodyText(O.page)), `v10 end: an old book with only wonder_prompt shows ${JSON.stringify(await wq(O.page))}`);
+  await shot(O.page, 'v10-wonder-old-prompt.png');
+  await O.page.locator('.wonderq').click(); await O.page.locator('#q').waitFor();
+  check((await O.page.locator('#q').inputValue()) === 'Why is the sky blue at noon?', 'v10 end: the old prompt did not land in the box');
+  await O.page.locator('#libBtn').click(); await O.page.locator('#libBody').waitFor();
+  await openId(O.page, 'book-none'); await toWonder(O.page);
+  check((await O.page.locator('.wonderq').count()) === 0 && (await O.page.locator('#askAnother').isVisible()) && (await O.page.locator('#allDone').isVisible()) && !/Tap one to ask it/.test(await bodyText(O.page)) && (await O.page.locator('#reader button:visible').allTextContents()).map((x) => x.trim()).filter((x) => x && !/^(Back|Tell a grown-up|Voice o(n|ff))$/.test(x)).join('|') === 'Ask another question|All done for now', `v10 end: a book with neither shows more than the two buttons: ${JSON.stringify(await O.page.locator('#reader button:visible').allTextContents())}`);
+  await noOld(O.page, 'book with no questions'); await shot(O.page, 'v10-wonder-none.png');
+  await backToLib(O.page);
+  await openId(O.page, 'book-hero'); await toWonder(O.page);
+  const hq = await wq(O.page);
+  check(JSON.stringify(hq) === JSON.stringify(['Why do owls hoot?', 'Why is the moon white?', 'Why is snow cold?']) && !hq.some((q) => /Amira|\[/.test(q)), `v10 end: questions holding [HERO], and more than 3, were not cut: ${JSON.stringify(hq)}`);
+  await backToLib(O.page);
+  await openId(O.page, 'book-oldh'); await toWonder(O.page);
+  check((await O.page.locator('.wonderq').count()) === 0 && !/Amira/.test(await bodyText(O.page).then((t) => t.replace(/Hello, Amira/g, ''))), 'v10 end: an old wonder_prompt with [HERO] got the child\'s name or was shown');
+  await backToLib(O.page);
+  // a book read inside a topic: the tapped question is asked in that topic
+  await openId(O.page, 'book-top'); await toWonder(O.page);
+  await O.page.locator('.wonderq').first().click(); await O.page.locator('#q').waitFor();
+  check((await O.page.locator('#q').inputValue()) === 'How hot is lava?' && ((await O.page.locator('#inTopic').textContent()) || '').replace(/\s+/g, ' ').trim().startsWith('In my topic: Volcanoes'), 'v10 end: a question tapped at the end of a topic book is not asked in that topic');
+  await btn(O.page, 'Make my book').click(); await O.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const ts = await stubStore(O.page), tk = Object.keys(ts).filter((k) => /^reviews\/c_amira\/items\/book-r/.test(k));
+  check(tk.length === 1 && ts[tk[0]].topicId === 't_volc1' && ts[tk[0]].question === 'How hot is lava?', `v10 end: the topic question was filed as ${JSON.stringify(tk.map((k) => ({ t: ts[k].topicId, q: ts[k].question })))}`);
+  failures.push(...O.errs); await O.page.close();
+  // 4) a tapped question is only put in the box; "Make my book" sends it through the safety check, to the teacher's inbox and into the book prompt, like a typed one (the stand-in guards every AI call against the child's name)
+  const K = await openPageWith(browser, { viewport: { width: 1280, height: 800 }, opts: { names: NAMES, classifierTier: 'safe' }, session: { uid: 'c_zoe01' } });
+  await openSample(K.page); const first = (await demoQs(K.page))[0];
+  await toWonder(K.page); await K.page.locator('.wonderq').first().click(); await K.page.locator('#q').waitFor(); await K.page.waitForTimeout(500);
+  check((await K.page.evaluate(() => window.__stub.log.prompts.length + window.__stub.log.classify.length + window.__stub.log.asks.length)) === 0 && Object.keys(await stubStore(K.page)).every((k) => !/^(reviews|flags)\/c_zoe01\/items\//.test(k)), 'v10 end: something was sent or filed when a question was only tapped');
+  await btn(K.page, 'Make my book').click(); await K.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const kst = await stubStore(K.page), ik = Object.keys(kst).filter((k) => /^reviews\/c_zoe01\/items\//.test(k));
+  check(ik.length === 1 && kst[ik[0]].kind !== 'question' && !!kst[ik[0]].book && kst[ik[0]].status === 'pending' && kst[ik[0]].question === first && kst['reviews/c_zoe01'].pending === 1, `v10 end: the tapped question did not reach the teacher's inbox like a typed one: ${JSON.stringify(ik.map((k) => ({ kind: kst[k].kind, status: kst[k].status, q: kst[k].question })))}`);
+  check((await K.page.evaluate(() => window.__stub.log.prompts.length)) === 1 && (await K.page.evaluate(() => window.__stub.log.classify.length)) >= 1, 'v10 end: a tapped question did not go through the safety check and the book prompt once');
+  failures.push(...K.errs); await K.page.close();
+}
+async function openLibAndSample(page) { // from Home (or the goodbye) back into the sample book
+  if (await page.locator('#backHome').count()) { await page.locator('#backHome').click(); await page.locator('#q').waitFor(); }
+  await openSample(page);
 }
 
 // The teacher's inbox has a Refresh button: it reads everything again in place (scroll and typed notes stay), and the 2-minute check says how many items are new
@@ -6230,10 +6310,10 @@ async function deviceVoice(browser) {
   failures.push(...e2.errs); await e2.page.close();
 }
 
-const ALL_PARTS = [v10Book, v10Read, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming, reflectAndNote, phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { v10Read: 40, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, reflectAndNote: 3, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));

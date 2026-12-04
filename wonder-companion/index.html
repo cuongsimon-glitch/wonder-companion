@@ -269,15 +269,15 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 
 /* the reader */
 .reader { position: relative; height: 100vh; height: 100dvh; min-width: 0; overflow: hidden; background: var(--leaf); }
-body[data-step="read"] { padding: 0; }
-body[data-step="read"] .wrap { max-width: none; gap: 0; }
-body[data-step="read"] header, body[data-step="read"] .foot { display: none; } /* the reader brings its own Home and Tell a grown-up buttons */
+:is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) { padding: 0; }
+:is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) .wrap { max-width: none; gap: 0; }
+:is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) :is(header, .foot) { display: none; } /* the reader brings its own Home and Tell a grown-up buttons */
 /* the top buttons float over the picture; they are dark pills (and the Voice button a white one) so they read on any painting, in light and dark mode */
 .rbar { position: absolute; z-index: 6; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: start; padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); pointer-events: none; }
 .rbar > * { pointer-events: auto; }
 .rpill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 99px; background: rgba(22,28,50,.84); color: #fff; font-size: .95rem; font-family: var(--body); box-shadow: 0 0 0 1px rgba(255,255,255,.28), 0 2px 10px rgba(10,14,30,.35); white-space: nowrap; }
 .rpill svg { width: 20px; height: 20px; flex: none; }
-#toShelf { justify-self: start; } #tellRead { justify-self: center; } #voiceBtn { justify-self: end; }
+#toShelf, #backBook { justify-self: start; } #tellRead { justify-self: center; } #voiceBtn { justify-self: end; }
 #voiceBtn[aria-pressed="true"] { background: #fff; color: #1d2540; font-weight: 700; }
 .leafwrap { position: absolute; inset: 0; overflow: hidden; background: var(--leaf); touch-action: pan-y; }
 .leaf { position: absolute; inset: 0; background: var(--leaf); }
@@ -315,6 +315,15 @@ body[data-step="read"] header, body[data-step="read"] .foot { display: none; } /
 .athome b { font-family: var(--display); font-weight: 600; }
 .subs .row { gap: 10px; }
 .subs .btn.ghost { color: #fff7e6; box-shadow: inset 0 0 0 2px rgba(255,247,230,.6); }
+/* the end screens: "I wonder…" with its tappable questions, and the goodbye */
+.wonderh { font-family: var(--display); font-weight: 600; font-size: clamp(1.7rem, 4vw, 2.6rem); color: #fff; margin: 0; }
+.wonderlist { display: flex; flex-wrap: wrap; gap: 10px; }
+.wonderq { min-height: 48px; max-width: 100%; padding: 8px 20px; border-radius: 99px; background: #fbf7ec; color: #26314f; font-family: var(--read); font-size: calc(var(--rs, 26px) * .95); line-height: 1.3; text-align: left; box-shadow: 0 3px 0 rgba(0,0,0,.28); }
+.wonderq .w { cursor: inherit; }
+.wonderhint { text-align: left; }
+.wonderrow { gap: 14px; margin-top: 2px; padding-bottom: 12px; }
+.btn.bigend { min-height: 56px; font-size: 1.25rem; padding: 12px 28px; }
+.btn.white { background: #fff; color: #1f6e6a; box-shadow: inset 0 0 0 3px #25706c; }
 .nb { position: absolute; z-index: 6; top: 38%; width: 56px; height: 56px; border-radius: 50%; background: rgba(22,28,50,.8); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(255,255,255,.28), 0 2px 10px rgba(10,14,30,.35); }
 .nb svg { width: 28px; height: 28px; }
 #prevBtn { left: max(14px, env(safe-area-inset-left, 0px)); } #nextBtn { right: max(14px, env(safe-area-inset-right, 0px)); }
@@ -329,11 +338,6 @@ body[data-step="read"] header, body[data-step="read"] .foot { display: none; } /
 .nb-label { font-size: .8rem; color: var(--ink-soft); text-align: center; flex: 1 1 100%; order: 4; }
 .savednote { font-size: .8rem; color: var(--ink-soft); }
 
-.note-card { background: var(--paper); border: 2px dashed var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-.note-card dl { margin: 0; display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 8px 16px; }
-.note-card dt { color: var(--ink-soft); font-size: .88rem; }
-.note-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 520px) { .note-card dl { grid-template-columns: 1fr; } .note-card dd { margin-bottom: 6px; } }
 
 /* safety: the Tell a grown-up button, kind messages, the teacher inbox */
 .hbtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -3400,7 +3404,7 @@ const Store = {
     this.retracted.add(id);
     clearTimeout(this.timers.get(id)); this.timers.delete(id); this.pending.delete(id); this.queued.delete(id); this.force.delete(id); this.touched.delete(id);
     const had = this.docs.has(id); this.docs.delete(id); this.lastWrite.delete(id);
-    if (state.step === "read" && R.id === id) { R.id = null; R.book = null; renderLibrary(); const st = $("#libStatus"); if (st) st.textContent = "Your teacher is looking at this book again."; } /* calmly out of the reader */
+    if (READER_STEPS.has(state.step) && R.id === id) { R.id = null; R.book = null; renderLibrary(); const st = $("#libStatus"); if (st) st.textContent = "Your teacher is looking at this book again."; } /* calmly out of the reader */
     else if (had) this.changed();
     if (!fromWrite) { await (this.inflight.get(id) || Promise.resolve()); await (this.inflight.get(id + "\u0000now") || Promise.resolve()); } /* a write already on its way lands first, and then goes */
     if (dbCap && this.cid && this.role === "child") await dbTry(() => this.col().doc(id).delete());
@@ -3442,7 +3446,7 @@ const Store = {
     this.vanished.add(id);
     clearTimeout(this.timers.get(id)); this.timers.delete(id); this.pending.delete(id); this.queued.delete(id); this.force.delete(id); this.touched.delete(id);
     const had = this.docs.has(id); this.docs.delete(id); this.lastWrite.delete(id); this.src.delete(id);
-    if (state.step === "read" && R.id === id) { R.id = null; R.book = null; renderLibrary(); const st = $("#libStatus"); if (st) st.textContent = "This book isn’t on your shelf any more."; }
+    if (READER_STEPS.has(state.step) && R.id === id) { R.id = null; R.book = null; renderLibrary(); const st = $("#libStatus"); if (st) st.textContent = "This book isn’t on your shelf any more."; }
     else if (had) this.changed();
   },
   async writeAccount(id, data) {
@@ -3551,21 +3555,21 @@ window.addEventListener("pagehide", () => Store.flushAll());
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { Store.flushAll(); try { narStop(); } catch {} } }); /* a locked tablet or another app: the voice stops (Claude's or the tablet's own) */
 
 /* ---------- app state and chrome ---------- */
-const state = { step: "ask", age: "7–9", question: "", book: null, bookId: null, reflection: "", interest: "", teacherObs: "", ctl: null, askText: "", topicId: null }; /* topicId: the topic the child is asking inside, if any */
+const state = { step: "ask", age: "7–9", question: "", book: null, bookId: null, ctl: null, askText: "", topicId: null }; /* topicId: the topic the child is asking inside, if any */
 const panel = $("#panel"), reader = $("#reader");
+const READER_STEPS = new Set(["read", "wonder", "goodbye"]); /* the screens that fill the whole window: a book's pages, then "I wonder…" and the goodbye */
 const setPanel = (...kids) => panel.replaceChildren(...kids.flat().filter((k) => k != null));
 let msgTimer = null;
-function setStep(s) { /* ask (Home and the messages), library, check, read, reflect, note, teacher */
+function setStep(s) { /* ask (Home and the messages), library, check, read, wonder, goodbye, teacher */
   clearTimeout(msgTimer); peekStop();
-  if (state.step === "read" && s !== "read") { narStop(); stopPlayer(); R.run++; }
+  if (READER_STEPS.has(state.step) && !READER_STEPS.has(s)) { narStop(); stopPlayer(); R.run++; }
   state.step = s; document.body.dataset.step = s; delete document.body.dataset.home; panel.classList.remove("homepanel");
-  panel.hidden = s === "read"; reader.hidden = s !== "read";
-  if (s === "read") panel.replaceChildren();
+  panel.hidden = READER_STEPS.has(s); reader.hidden = !READER_STEPS.has(s);
+  if (READER_STEPS.has(s)) panel.replaceChildren();
   if (s !== "read") window.scrollTo(0, 0);
 }
 const joinList = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const MODE_LABEL = { self: "I’ll read", with: "Read with me", to: "Read to me" };
 const defaultMode = (book) => (book.age_band === "4–6" ? "with" : "self");
 const toneOf = (mood) => MOOD_TONE[mood] || "neutral";
 const MOOD_WORD = { up: "things go well", down: "a setback", neutral: "calm", low: "the low point", rising: "things look up", triumph: "triumph", warm: "warm", calm: "calm" };
@@ -3577,6 +3581,7 @@ const heroText = (s, child) => String(s ?? "").split("[HERO]").join(child && typ
 function heroBook(book, child) { /* a copy of the book with the hero's name in every string (the stored book keeps [HERO]); child undefined: keep the hero it already has, else this tablet's child */
   const who = child === undefined ? (book.hero || heroOf(tabletChild())) : heroOf(child);
   const copy = JSON.parse(JSON.stringify(book), (k, v) => (typeof v === "string" ? heroText(v, who) : v));
+  copy.wonder_questions = book.wonder_questions; copy.wonder_prompt = book.wonder_prompt; /* the child's name is never put into a question they can tap */
   copy.hero = who; return copy;
 }
 const sceneOpts = (book, page, extra = {}) => { const hh = book.hero || heroOf(tabletChild()); return { mood: page.mood, glow: page.glow, kind: page.kind, diagram: page.kind === "lesson" || page.kind === "answer", villain: book.villain, avatar: hh.avatar, heroName: hh.name, ...extra }; };
@@ -4076,7 +4081,6 @@ function bookQuestion(e) { if (e.state?.fromTeacher) return ""; return scrub(e.b
 function openBook(id, { fresh = false } = {}) {
   const e = Store.shelf().find((x) => x.id === id); if (!e) return;
   state.question = bookQuestion(e); state.bookId = id; state.book = e.book;
-  state.reflection = ""; state.interest = ""; state.teacherObs = "";
   if (e.sample) { Store.put(DEMO.id, { sample: true, question: DEMO.question, mode: Store.get(DEMO.id)?.mode || defaultMode(DEMO) }, { now: true }); startReading(e.book, id, fresh ? 0 : e.state.lastPage || 0, { fresh }); return; } /* the built-in sample is readable at once: no teacher check, no approval */
   if (!e.state?.approved) { if (Teacher.is) renderCheck(e.book, { id, saved: true }); else renderWaiting(heroText(e.book.title, tabletChild())); return; } /* only a teacher approves: a child's tablet shows "waiting"; the teacher's own try-out books are checked by the teacher */
   startReading(e.book, id, fresh ? 0 : e.state.lastPage || 0, { fresh });
@@ -4347,6 +4351,15 @@ capsReady.then(() => {
 const portrait = matchMedia("(max-aspect-ratio: 5/4)"); /* the same test as the CSS: upright, the picture sits whole above the bar; wide, it fills the screen behind the bar */
 const fitPic = (root) => { const sv = $("svg.scene", root); if (sv) sv.setAttribute("preserveAspectRatio", portrait.matches ? "xMidYMid meet" : "xMidYMax slice"); };
 portrait.addEventListener?.("change", () => { if (R.leaf) fitPic(R.leaf); });
+function wordSpans() { /* puts text into a parent as numbered word spans, so the voice and the tapped words can find them */
+  let wi = 0;
+  return (parent, text) => { const toks = splitWords(text); toks.forEach((t, i) => { parent.append(el("span", { class: "w", "data-word": String(wi++), text: t })); if (i < toks.length - 1) parent.append(" "); }); return parent; };
+}
+function indexWords(leaf) { /* the words and sentences of a screen, for read-aloud */
+  const ws = $$(".w", leaf), ss = []; let s0 = 0;
+  ws.forEach((w, i) => { if (endsSentence(w.textContent) || i === ws.length - 1) { ss.push({ start: s0, end: i }); s0 = i + 1; } });
+  leaf._words = ws; leaf._sents = ss;
+}
 function buildLeaf(idx) {
   const book = R.book, p = book.pages[idx], last = book.pages.length - 1;
   const built = sceneSvg(p.scene, sceneOpts(book, p));
@@ -4357,8 +4370,7 @@ function buildLeaf(idx) {
   replay.hidden = !p.scene.action || NOMOTION();
   pic.append(replay);
   const txt = el("div", { class: "subin" });
-  let wi = 0;
-  const words = (parent, text) => { const toks = splitWords(text); toks.forEach((t, i) => { parent.append(el("span", { class: "w", "data-word": String(wi++), text: t })); if (i < toks.length - 1) parent.append(" "); }); return parent; };
+  const words = wordSpans();
   if (p.kind === "lesson") { const n = book.lessons.findIndex((l) => l.id === p.lesson); if (n >= 0) txt.append(el("div", { class: "ribbon", text: `Lesson ${n + 1}: ${book.lessons[n].title}` })); }
   if (p.kind === "answer") txt.append(el("div", { class: "ribbon", text: "The answer" }));
   if (p.kind === "recap") txt.append(el("div", { class: "ribbon", text: "Recap" }));
@@ -4373,16 +4385,14 @@ function buildLeaf(idx) {
     })));
     if (book.at_home) txt.append(el("div", { class: "athome" }, el("b", { text: "Try at home: " }), el("span", { text: book.at_home })));
     txt.append(el("div", { class: "row" },
-      el("button", { class: "btn teal", type: "button", id: "toWonder", text: "I wonder…", onclick: () => renderReflect() }), /* Task 3 puts the "I wonder…" screen behind this */
+      el("button", { class: "btn teal", type: "button", id: "toWonder", text: "I wonder…", onclick: () => renderWonder() }),
       el("button", { class: "btn ghost", type: "button", id: "readAgain", text: "Read it again", onclick: () => { R.seen = new Set(); showPage(0, -1); } })));
   }
   txt.append(R.dots); /* the page dots sit under the words, inside the bar */
   const subs = el("div", { class: "subs txt" }, txt);
   leaf.append(pic, subs);
   if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (R.leaf === leaf || !R.leaf) reader.style.setProperty("--subsh", subs.offsetHeight + "px"); }).observe(subs); /* the bar's height, for the upright layout */
-  const ws = $$(".w", leaf), ss = []; let s0 = 0;
-  ws.forEach((w, i) => { if (endsSentence(w.textContent) || i === ws.length - 1) { ss.push({ start: s0, end: i }); s0 = i + 1; } });
-  leaf._words = ws; leaf._sents = ss; leaf._built = built;
+  indexWords(leaf); leaf._built = built;
   leaf.addEventListener("click", (e) => { const w = e.target.closest(".w"); if (w) wordTap(w); });
   return leaf;
 }
@@ -4420,7 +4430,7 @@ function buildShell() {
     R.voice);
   R.wrap = el("div", { class: "leafwrap", id: "leafwrap" });
   R.prev = el("button", { class: "nb", type: "button", id: "prevBtn", "aria-label": "Back", onclick: () => showPage(R.idx - 1, -1) }, icon("back"));
-  R.next = el("button", { class: "nb", type: "button", id: "nextBtn", "aria-label": "Next", onclick: () => { if (R.idx >= R.book.pages.length - 1) renderReflect(); else showPage(R.idx + 1, 1); } }, icon("next")); /* on the last page Next goes on to the end of the book */
+  R.next = el("button", { class: "nb", type: "button", id: "nextBtn", "aria-label": "Next", onclick: () => { if (R.idx >= R.book.pages.length - 1) renderWonder(); else showPage(R.idx + 1, 1); } }, icon("next")); /* on the last page Next goes on to the end of the book */
   R.dots = el("div", { class: "dots", role: "group", "aria-label": "Pages" }, book.pages.map((p, i) => {
     const tone = toneOf(p.mood), b = el("button", { class: "dot", type: "button", "data-i": String(i), "data-tone": tone, "aria-label": `${i === 0 ? "Cover" : "Page " + i}: ${MOOD_WORD[p.mood] || "calm"}`, onclick: () => showPage(i, i > R.idx ? 1 : -1) });
     b.innerHTML = TICK[tone]; return b;
@@ -4497,54 +4507,46 @@ function showPage(idx, dir = 0) {
   pageFlow(my);
 }
 
-/* ---------- after the last page: "What did you find out?", the family note, then Home ---------- */
-function renderReflect() {
-  setStep("reflect");
-  const b = state.book;
-  const ta = el("textarea", { id: "think", rows: "3", maxlength: "500", placeholder: "I found out…", "aria-labelledby": "thinkH" });
-  ta.value = state.reflection;
-  setPanel(
-    el("div", { class: "eyebrow", text: "Your turn" }),
-    el("h2", { id: "thinkH", text: "What did you find out?" }),
-    el("p", { class: "label", text: "Type it or say it. You can skip this too." }),
-    el("div", { class: "ask-box" }, ta, micBtn(ta)),
-    el("div", { class: "row" },
-      el("button", { class: "btn", type: "button", id: "makeNote", text: "Make the family note", onclick: () => { state.reflection = scrub(ta.value).text; renderNote(); } }),
-      el("button", { class: "link", type: "button", text: "Back to the book", onclick: () => startReading(b, state.bookId, Store.get(state.bookId)?.lastPage || 0, {}) }))
-  );
+/* ---------- after the last page: "I wonder…", then a calm goodbye ---------- */
+function endScreen(step, build) { /* both end screens sit in the reader: the book's last picture, a dark bar of words and buttons, Tell a grown-up and the one Voice button */
+  narStop(); stopPlayer();
+  setStep(step);
+  const book = R.book, p = book.pages[book.pages.length - 1], built = sceneSvg(p.scene, sceneOpts(book, p));
+  const pic = el("div", { class: "pic" }); pic.innerHTML = built.html; fitPic(pic);
+  const words = wordSpans(), txt = el("div", { class: "subin" });
+  const left = build(txt, words); /* fills the bar; says what goes top left, if anything */
+  const subs = el("div", { class: "subs txt" }, txt), leaf = el("article", { class: "leaf", id: "endpage", "aria-label": step === "wonder" ? "I wonder" : "Goodbye" }, pic, subs);
+  R.voice = el("button", { class: "rpill", type: "button", id: "voiceBtn", onclick: () => toggleVoice() }); paintVoice();
+  const bar = el("div", { class: "rbar" }, left || el("span"),
+    el("button", { class: "rpill", type: "button", id: "tellEnd", onclick: (e) => showTell(true, e.currentTarget) }, icon("heart"), el("span", { text: "Tell a grown-up" })), R.voice);
+  R.wrap = el("div", { class: "leafwrap", id: "leafwrap" }, leaf);
+  reader.replaceChildren(bar, R.wrap);
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (R.leaf === leaf) reader.style.setProperty("--subsh", subs.offsetHeight + "px"); }).observe(subs);
+  indexWords(leaf); R.leaf = leaf; mountStage($("svg.scene", leaf), built);
+  pageFlow(++R.run); /* with the voice on, the words are read when the screen opens */
 }
-function renderNote() {
-  setStep("note");
-  const b = state.book, st = Store.get(state.bookId) || {};
-  const reads = st.reads || 0, mode = MODE_LABEL[st.mode || defaultMode(b)] || "I’ll read";
-  const how = `Read in “${mode}” mode. ${reads ? `Read all the way through ${plural(reads, "time")}.` : "Not read all the way through yet."}`;
-  const lessonLines = b.lessons.map((l, i) => `${i + 1}. ${l.title}: ${l.fact}`);
-  const noteText = () => [
-    "Wonder note", `Question: ${state.question || "(asked at school with a teacher)"}`, `Book: ${b.title}`, `The answer: ${b.answer}`,
-    "What the book taught:", ...lessonLines.map((l) => "  " + l),
-    `In their own words: ${state.reflection || "(not recorded)"}`,
-    `How they read it: ${how}`, `Optional next step at home: ${b.at_home}`
-  ].join("\n");
-  const copyStatus = el("span", { class: "label", role: "status" });
-  setPanel(
-    el("div", { class: "eyebrow", text: "For your family" }),
-    el("h2", { text: "Note for the family" }),
-    el("div", { class: "note-card", id: "noteCard" },
-      el("dl", {},
-        el("dt", { text: "Question" }), el("dd", { text: state.question || "Asked at school with a teacher" }),
-        el("dt", { text: "Book" }), el("dd", { text: b.title }),
-        el("dt", { text: "The answer" }), el("dd", { id: "noteAnswer", text: b.answer }),
-        el("dt", { text: "What it taught" }), el("dd", {}, el("ol", { class: "pathlist", id: "noteLessons" }, lessonLines.map((l) => el("li", { text: l })))),
-        el("dt", { text: "In their own words" }), el("dd", { text: state.reflection || "Not recorded yet" }),
-        el("dt", { text: "How they read it" }), el("dd", { id: "noteHow", text: how }),
-        el("dt", { text: "Next step at home" }), el("dd", { text: b.at_home + " (optional)" }))),
-    el("div", { class: "row" },
-      el("button", { class: "btn teal", type: "button", id: "copyNote", text: "Copy note", onclick: async () => {
-        try { await navigator.clipboard.writeText(noteText()); copyStatus.textContent = "Copied."; } catch { copyStatus.textContent = "Copy didn’t work here. Select the note text instead."; }
-      } }),
-      el("button", { class: "btn", type: "button", id: "homeBtn", text: "Back to Home", onclick: () => { state.question = ""; state.reflection = ""; state.interest = ""; state.teacherObs = ""; renderAsk(""); } }),
-      copyStatus)
-  );
+function renderWonder() {
+  const book = R.book, qs = (Array.isArray(book.wonder_questions) && book.wonder_questions.length ? book.wonder_questions : [book.wonder_prompt]).filter((q) => typeof q === "string" && q.trim() && !q.includes("[")).slice(0, 3); /* an old book has one prompt; a name or a [HERO] never gets this far */
+  const topic = book.topicId || null;
+  endScreen("wonder", (txt, words) => {
+    const pick = (q) => { if (topic) state.topicId = Topics.canon(topic); renderAsk(q); }; /* Home with the words in the box: nothing is sent until "Make my book" */
+    txt.append(words(el("h2", { class: "wonderh", id: "wonderH" }), "I wonder…"));
+    if (qs.length) {
+      txt.append(el("div", { class: "wonderlist", id: "wonderList" }, qs.map((q) => el("button", { class: "wonderq", type: "button", onclick: () => pick(q) }, words(el("span", { class: "wq" }), q)))));
+      txt.append(words(el("p", { class: "read wonderhint", id: "wonderHint" }), "Tap one to ask it, or ask your own!"));
+    }
+    txt.append(el("div", { class: "row wonderrow" },
+      el("button", { class: "btn bigend", type: "button", id: "askAnother", text: "Ask another question", onclick: () => renderAsk("") }),
+      el("button", { class: "btn bigend white", type: "button", id: "allDone", text: "All done for now", onclick: () => renderGoodbye() })));
+    return el("button", { class: "rpill", type: "button", id: "backBook", "aria-label": "Back to the book", onclick: () => startReading(book, R.id, book.pages.length - 1, {}) }, icon("back"), el("span", { text: "Back" }));
+  });
+}
+function renderGoodbye() {
+  endScreen("goodbye", (txt, words) => {
+    txt.append(words(el("h2", { class: "wonderh", id: "goodbyeH" }), "See you next time!"));
+    txt.append(el("div", { class: "row wonderrow" }, el("button", { class: "btn bigend", type: "button", id: "backHome", text: "Back to Home", onclick: () => { state.question = ""; renderAsk(""); } })));
+    return null;
+  });
 }
 
 /* ---------- safety screens: kind messages, Tell a grown-up, the families' notice ---------- */
