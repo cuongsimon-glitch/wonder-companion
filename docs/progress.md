@@ -155,7 +155,7 @@
    - Home shows the question screen. Once the teacher approves a book, only that book's cover is on screen,
      glowing slowly (still with reduced motion); several new books stack behind the oldest. Tapping opens where the
      child stopped; after the last page the question screen returns and the book stays in the library. Before
-     approval a quiet line says "Your teacher is checking your book."
+     approval a quiet line says "Your book is being made. Come back soon to check!" (user's wording, 2026-12-04).
    - The child's tablet checks for approved books every 30 seconds, only while Home is on screen, never while a
      book is open, and waits while the child is typing a question.
    - The teacher's inbox checks every 30 seconds and shows new books in place without moving the screen; while the
@@ -170,7 +170,9 @@
      screening and teacher inbox. Nothing to type on the last screen itself. Buttons: "Ask another question" and
      "All done for now" (a calm "See you next time!" screen).
    - "Pip is pretend" lines removed wherever a child sees them; the teacher's fact check keeps its mention.
-   - Still to decide: whether the family note stays. Then a mockup, design, plan, build.
+   - The family note at the end of a book is dropped (families get the Wonder Journey report and keepsake copy).
+   - Mockup: the canvas's "Version 10" row (7 artboards, drafted after handoff #5) is approved with one wording
+     change (canvas version 1796411157-ecbe). Next: the written design, then plan and build (approach A, one build).
 3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
    resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
 4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
