@@ -164,8 +164,13 @@
      speaker button is on; subtitles show the line being read with words lighting up.
    - Lessons: no lesson box. Each lesson is one story line (about 12 everyday words at most) in the subtitles,
      marked gently (a soft glow or a small leaf); the recap shows the three lesson lines again.
-   - Still to decide: the end of the book (imagination prompt, then "ask another question" or "all done for now"),
-     whether the family note stays, removing the "Pip is pretend" lines. Then a mockup, design, plan, build.
+   - End of the book: no "What did you find out?". After the recap, a last screen where Pip and the hero say
+     "I wonder…" with two or three AI-written questions growing from the topic, meant to inspire the child to tap
+     one or ask their own. Tapping one puts it in the question box (the child can change it), then the normal
+     screening and teacher inbox. Nothing to type on the last screen itself. Buttons: "Ask another question" and
+     "All done for now" (a calm "See you next time!" screen).
+   - "Pip is pretend" lines removed wherever a child sees them; the teacher's fact check keeps its mention.
+   - Still to decide: whether the family note stays. Then a mockup, design, plan, build.
 3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
    resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
 4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
