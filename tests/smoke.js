@@ -923,6 +923,7 @@ async function v10Reader(browser) {
 // For every page of the sample and for an older book with one 100-word page, at a tablet, a small tablet, a phone and a phone on its side:
 // no bars; the whole cast, the named props, the labels and the glow lie inside the screen and above the strip; the arrows cover none of them;
 // the strip is never over 45% of the height, and a long page first shrinks to a minimum text size and then scrolls, with no word cut off.
+// V10_DUMP=1 prints each page's measurements (the painting's share on screen, strip top, the items in the painting's own units) while the part runs.
 const PICTURE_SIZES = [[1280, 800], [1024, 768], [390, 844], [844, 390]];
 const PICTURE_SHOTS = new Set([0, 3, 11, 12]);
 // the in-page audit: every box in screen pixels; items are what must stay in sight
