@@ -125,7 +125,8 @@
   `interact` get and `view` list found nothing; `interact` update and new write refused, record unchanged; then
   deleted, collection empty. Copied into `main`.
 - Version ids at the end of 2026-12-05: live app `1796511532-a4f7` (Version 10.1); mockup canvas
-  `1796412234-86c6`.
+  `1796479655-53ba` (it changed after this session's last canvas publish, `1796412234-86c6`, not by Claude;
+  read the canvas files before the next canvas publish).
 
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
