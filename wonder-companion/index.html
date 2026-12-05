@@ -595,7 +595,8 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .homebox .icon-btn.live { background: var(--rose); color: #fff; }
 .homego { display: flex; flex-direction: column; align-items: center; gap: 22px; margin-top: 4px; }
 .bigbtn { display: inline-flex; align-items: center; gap: 12px; min-height: 76px; padding: 12px 54px; font-size: clamp(1.4rem, 3.6vw, 2.1rem); box-shadow: 0 6px 0 var(--saffron-deep); }
-.libbtn { display: inline-flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 28px 8px 24px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 3px var(--teal-btn); color: var(--teal-text); font-family: var(--display); font-weight: 600; font-size: clamp(1.3rem, 3vw, 1.7rem); }
+.homeact { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 16px; min-width: 0; } /* "My library" and "Tell a grown-up", at the top right of Home */
+.libbtn { display: inline-flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 26px 8px 22px; border-radius: 99px; background: var(--teal-btn); box-shadow: 0 4px 0 var(--teal-btn-deep); color: var(--on-teal); font-family: var(--display); font-weight: 600; font-size: clamp(1.25rem, 2.6vw, 1.5rem); }
 .newbadge { display: inline-block; padding: 3px 12px; border-radius: 99px; background: var(--saffron); color: #2a1d05; font-family: var(--body); font-weight: 700; font-size: 1.05rem; }
 .homego .status { text-align: center; max-width: 52ch; }
 .making { margin: 0; max-width: 40ch; text-align: center; font-family: var(--display); font-weight: 600; font-size: 1.25rem; line-height: 1.3; color: var(--teal-text); }
@@ -3997,9 +3998,9 @@ function renderHome(prefill, keep) {
       el("div", { class: "who" }, fig, el("div", { class: "whotext" },
         child ? helloLine(child.name) : el("p", { class: "hello", id: teacher ? "helloPlain" : "helloWait", text: "Hello" }),
         el("button", { class: "ghostbtn", type: "button", id: "changeMe", onclick: () => openAvatarMaker() }, icon("pencil"), el("span", { text: "Change me" })))),
-      tell),
+      el("div", { class: "homeact" }, lib, tell)),
     el("div", { class: "homestage" }, zone),
-    el("div", { class: "homego" }, go, lib, status, makingNow() ? makingLine() : null),
+    el("div", { class: "homego" }, go, status, makingNow() ? makingLine() : null),
     teacher ? el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "toInbox", text: "Back to the inbox", onclick: () => renderTeacher() })) : null));
   homeBadge();
   refreshGo();

@@ -3294,7 +3294,7 @@ async function subjectsTopics(browser) {
   await tp.waitForFunction(() => !document.querySelector('[data-book-review]'), null, { timeout: 8000 }).catch(() => failures.push('teacher: the approved book is still listed'));
   const tst = await stubStore(tp); failures.push(...T.errs); await tp.close();
   const D = await openPageWith(browser, { opts: AMIRA, seed: { store: tst }, session: { uid: 'c_amira' } });
-  await D.page.locator('#q').waitFor(); await openLib(D.page);
+  await openLib(D.page); // the approved, unread book makes Home its glowing cover, so no #q: openLib goes through the cover
   await D.page.waitForFunction(() => document.querySelector('[data-topic="t_volc1"] [data-book-id^="book-r"]'), null, { timeout: 8000 }).catch(() => failures.push('topics: the approved book did not arrive on the topic shelf'));
   check((await D.page.locator('[data-topic="t_volc1"] [data-book-id^="book-r"]').count()) === 1, 'topics: the approved book is not on the Volcanoes shelf');
   failures.push(...D.errs); await D.page.close();
@@ -6572,10 +6572,55 @@ async function v10Home(browser) {
   failures.push(...T.errs); await T.page.close();
 }
 
-const ALL_PARTS = [v10Inbox, v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// libraryTop) "My library" is a solid button in the top section (.homehead), beside "Tell a grown-up", on a child's Home and the teacher's own; the glowing cover has none
+async function libraryTop(browser) {
+  const names = { c_test: 'Zoë-Test' };
+  const readOnly = { books: [{ uid: 'c_test', id: 'book-read', subject: 'dinosaurs', title: 'Pip and the Big Bones', reads: 1, lastPage: 12 }] };
+  const withNew = { books: [{ uid: 'c_test', id: 'book-new', subject: 'space', title: 'Pip and the Star Map', reads: 0 }, ...readOnly.books] };
+  const probe = (page) => page.evaluate(() => {
+    const r = (s) => { const n = document.querySelector(s); return n && n.getBoundingClientRect(); };
+    const b = document.querySelector('#libBtn'), lib = r('#libBtn'), tell = r('#tellHome'), who = r('.homehead .who'), box = r('#homeBox'), cs = b && getComputedStyle(b);
+    return { inHead: !!b && !!b.closest('.homehead'), inGo: !!document.querySelector('.homego #libBtn'), lib, tell, who, box, bg: cs && cs.backgroundColor, badge: !!document.querySelector('#libBtn #newBadge'), sw: document.documentElement.scrollWidth, iw: innerWidth };
+  });
+  for (const [w, h] of [[1280, 800], [390, 844]]) for (const scheme of ['light', 'dark']) for (const isNew of [true, false]) {
+    const tag = `library top ${w}x${h} ${scheme} ${isNew ? 'with' : 'without'} "n new"`;
+    const P = await openPageWith(browser, { opts: { names, dictation: true, shelfGetDelay: 600 }, seed: isNew ? withNew : readOnly, viewport: { width: w, height: h }, ctx: { colorScheme: scheme }, hash: '#fast' });
+    await P.page.locator('#q').waitFor(); await typeAhead(P.page);
+    if (isNew) await P.page.waitForFunction(() => document.querySelector('#newBadge'), null, { timeout: 8000 }).catch(() => failures.push(`${tag}: the badge never showed`));
+    else await P.page.waitForTimeout(1200);
+    const d = await probe(P.page);
+    check(d.inHead && !d.inGo, `${tag}: #libBtn is not in .homehead (or is still in .homego)`);
+    check(d.lib && d.box && d.lib.top < d.box.top, `${tag}: the library button is not above the question box`);
+    check(d.lib && d.lib.height >= 56, `${tag}: the library button is ${d.lib && d.lib.height}px tall, under 56`);
+    check(d.lib && d.tell && d.lib.right <= d.tell.left + 1 || d.lib && d.tell && d.lib.bottom <= d.tell.top + 1 || d.lib && d.tell && d.tell.right <= d.lib.left + 1, `${tag}: the library button overlaps "Tell a grown-up"`);
+    if (w > 700) check(d.lib && d.who && d.lib.top < d.who.bottom && d.lib.bottom > d.who.top, `${tag}: the library button is not on the row of the avatar and the name`);
+    check(d.lib && d.lib.left >= 0 && d.lib.right <= d.iw && d.tell.left >= 0 && d.tell.right <= d.iw && d.sw <= d.iw, `${tag}: the buttons run off the screen or the page scrolls sideways (${d.sw} > ${d.iw})`);
+    check(!!d.bg && d.bg !== 'rgba(0, 0, 0, 0)' && d.bg !== 'transparent', `${tag}: the library button's background is ${d.bg}`);
+    const c = await contrastOf(P.page, '#libBtn'); check(c !== null && c >= 4.5, `${tag}: the library button's contrast is ${c && c.toFixed(2)}`);
+    check(d.badge === isNew, `${tag}: the "n new" badge is ${d.badge ? 'shown' : 'missing'} on the button`);
+    if (isNew) { const cb = await contrastOf(P.page, '#newBadge'); check(cb !== null && cb >= 4.5, `${tag}: the badge's contrast is ${cb && cb.toFixed(2)}`); }
+    await noJunkText(P.page, tag);
+    await shot(P.page, `libtop-${w}-${scheme}-${isNew ? 'new' : 'none'}.png`);
+    failures.push(...P.errs); await P.page.close();
+  }
+  // the glowing cover still has no library button
+  const C = await openPageWith(browser, { opts: { names }, seed: withNew, hash: '#fast', waitFor: '#hello' });
+  await C.page.locator('#coverHome').waitFor({ timeout: 8000 }).catch(() => failures.push('library top: the waiting book did not show as the cover'));
+  check((await C.page.locator('#libBtn').count()) === 0, 'library top: the glowing cover has a library button');
+  failures.push(...C.errs); await C.page.close();
+  // the teacher's own Home
+  const T = await openPageWith(browser, { opts: { tablet: 'teacher' }, hash: '#fast' });
+  await T.page.locator('#teacherBack').waitFor(); await T.page.locator('#teacherBack').click(); await T.page.locator('#q').waitFor();
+  const d = await probe(T.page);
+  check(d.inHead && !d.inGo && d.lib && d.box && d.lib.top < d.box.top && d.lib.height >= 56, `teacher library top: ${JSON.stringify({ inHead: d.inHead, inGo: d.inGo, lib: d.lib && [d.lib.top, d.lib.height] })}`);
+  await shot(T.page, 'libtop-teacher.png');
+  failures.push(...T.errs); await T.page.close();
+}
+
+const ALL_PARTS = [v10Inbox, v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, libraryTop, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { v10Inbox: 40, v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { v10Inbox: 40, v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, libraryTop: 25, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
