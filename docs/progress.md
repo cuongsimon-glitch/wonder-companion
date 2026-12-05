@@ -106,7 +106,14 @@
   - How it was checked: each task by the engineer and the orchestrator's own full smoke run, fonts check and
     screenshots; a whole-branch review by the reviewer, then fixes. Screening code byte-identical since the
     plan (no held-out screening test needed). Final orchestrator run on `b93f6e2`: full smoke PASS (exit 0),
-    FONTS PASS. Not yet published.
+    FONTS PASS.
+  - Published 2026-12-05 as artifact Version 10 (version id 1796459529-2971, same URL, runtime contract 0.2.99,
+    the same six capabilities and one admin-only rule). The live copy was first checked: it was Version 9.
+  - Access check after publishing (user's permission): one record `probe/access-check-2026-12-05` written as
+    the owner; the owner could read and list it; at `as_level: "interact"` a get found nothing and at `"view"` a
+    list found nothing; at `"interact"` an update and a new write were both refused and the record was unchanged;
+    then it was deleted and the collection is empty.
+  - Copied into `main` (fast-forward) after the checks above.
 
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
@@ -164,8 +171,8 @@
 1. The user tries Version 9 on the iPhone: lesson text in whole lines, "Read to me" with the phone's own
    voice, and Refresh on the teacher's tablet. Then the rest of `docs/live-checks.md`. (The inbox gap is now
    covered by Refresh.)
-2. Publish Version 10 (built and checked, see Done) after the user says yes, with the probe-record live
-   access check; then the user tries it on the iPhone (cover, subtitles, Voice on, "I wonder…", page-turn speed).
+2. The user tries Version 10 on the iPhone: the glowing cover, subtitles, Voice on, "I wonder…", page-turn
+   speed, and the teacher's inbox showing new books by itself.
 3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
    resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
 4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and
