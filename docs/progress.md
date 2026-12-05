@@ -185,9 +185,14 @@
    oldest: deeper lessons, AI simulations and challenges), and later the collective of schools.
    Agreed 2026-12-04: not three fixed apps by age but one app whose level follows each child as and when they
    are ready. The three ranges become steps on a dial (small steps in between allowed). Readiness comes from
-   several signs (reads alone or uses "Read to me", words tapped for help, depth of questions, returning to a
+   several signs (reads alone or turns Voice on, words tapped for help, depth of questions, returning to a
    topic). When the criteria are met the app suggests a move up and the teacher confirms every move. The level is
    never shown to the child or the family. A child can be at different levels for different interests (later).
+
+6. **For future versions (user, 2026-12-05):** "the evolution of the app will be as dynamic as the person
+   when giving lessons." Children will also be able to ask questions and have a conversation, which is another
+   way to learn, alongside the picture books. Brainstorm with the school-run version (item 5), keeping every
+   safety rule: every question and every conversation reaches a teacher.
 
 ## Suggested, not agreed
 - "Wonder next": suggest follow-up questions from the book and the child's shelf.

@@ -268,3 +268,9 @@ Each entry gives the date, the decision and the reason.
   questions, since a child reads them; the lesson `line` is shown with its fact in the check and in the
   AI fact check. Page turns are capped at about half a second because the full-screen painting is heavy.
 - 2026-12-05: **The "I wonder" screen has a Back button** to the recap (the engineer's addition, kept).
+- 2026-12-05: **Future versions: learning by conversation too** (user: "the evolution of the app will be as
+  dynamic as the person when giving lessons. They can ask questions and have a conversation too which is another
+  way to learn"). Recorded for the school-run version; not part of the current build.
+- 2026-12-05: **The page footer sentence is removed** (user: it cleans the screen for the children). It read
+  "The facts are real, and a teacher checks them before a child reads. Each book answers the question through
+  three lessons."
