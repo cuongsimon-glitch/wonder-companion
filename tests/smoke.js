@@ -5936,7 +5936,7 @@ async function openLibAndSample(page) { // from Home (or the goodbye) back into 
   await openSample(page);
 }
 
-// The teacher's inbox has a Refresh button: it reads everything again in place (scroll and typed notes stay), and the 2-minute check says how many items are new
+// The teacher's inbox has a Refresh button: it reads everything again in place (scroll and typed notes stay), and the 30-second check says how many items are new (while the teacher is busy; v10Inbox covers the redraw by itself)
 async function inboxRefresh(browser) {
   const NAMES = { c_zoe01: 'Zoë-Test', c_ben01: 'Ben Test' };
   const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
@@ -5957,7 +5957,7 @@ async function inboxRefresh(browser) {
   // a note typed but not saved
   const note = p.locator('[data-question-review="qowl"] input[aria-label="Short note"]');
   await note.fill('seen');
-  // a second book arrives while the inbox is open: the 2-minute check says so, but the list does not change by itself
+  // a second book arrives while a note is being typed: the 30-second check says so, but the list does not change by itself
   await addBook('book-two', 'Why is the grass green?');
   await p.evaluate(() => window.__teacherRefresh());
   check((await label()) === 'Refresh (1 new)', `refresh: after a new book the button reads "${await label()}"`);
@@ -5982,6 +5982,8 @@ async function inboxRefresh(browser) {
   await p.locator('#approveBtn').click(); await p.locator('#undoBtn').waitFor({ timeout: 6000 });
   await p.locator('#checkBack').click(); await p.waitForSelector('#bookList [data-book-review]');
   check((await rows('[data-book-review]')) === 1 && (await label()) === 'Refresh', `refresh: after Approve the inbox has ${await rows('[data-book-review]')} books and the button reads "${await label()}"`);
+  const busyRow = () => p.locator('[data-book-review="book-two"] [data-act="raise-open"]').click(); // an open row keeps the teacher "busy": the 30-second check then only lights the button (v10Inbox covers the redraw by itself)
+  await busyRow();
   await p.evaluate(() => window.__teacherRefresh());
   check((await label()) === 'Refresh', `refresh: handling a book made the button read "${await label()}"`);
   await addBook('book-three', 'Why do cats purr?');
@@ -5993,6 +5995,7 @@ async function inboxRefresh(browser) {
   await p.waitForFunction(() => document.querySelectorAll('[data-book-review]').length === 2, null, { timeout: 6000 }).catch(() => {}); // the redraw lists the new book too
   await p.evaluate(() => window.__teacherRefresh());
   check((await label()) === 'Refresh', `refresh: after handling a question the button reads "${await label()}"`);
+  await busyRow();
   await addBook('book-four', 'Why is snow white?'); await p.evaluate(() => window.__teacherRefresh());
   check((await label()) === 'Refresh (1 new)', `refresh: the count after handling and one arrival is "${await label()}", not 1 new`);
   // a read that fails keeps what was shown and says so (never an emptier list)
@@ -6097,6 +6100,91 @@ async function inboxRefresh(browser) {
   const C = await openPageWith(browser, { opts: { names: NAMES }, session: { uid: 'c_zoe01' } });
   check((await C.page.locator('#inboxRefresh').count()) === 0, 'refresh: a child\'s tablet has a Refresh button');
   failures.push(...C.errs); await C.page.close();
+}
+
+// v10Inbox) the teacher's open inbox lists new books by itself every 30 seconds, but never while the teacher is busy (a note, an open row or check, a drawing or a refresh)
+async function v10Inbox(browser) {
+  const NAMES = { c_zoe01: 'Zoë-Test', c_ben01: 'Ben Test' };
+  const kid = await openPageWith(browser, { opts: { classifierTier: 'safe', names: NAMES }, session: { uid: 'c_zoe01' } });
+  await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
+  const base = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
+  const zoeKey = Object.keys(base).find((k) => /^reviews\/c_zoe01\/items\/book-r/.test(k)), zoeId = zoeKey.split('/').pop();
+  const seed = { ...base, 'reviews/c_ben01': { pending: 1, latestAt: 9 }, 'reviews/c_ben01/items/qowl': { kind: 'question', question: 'Why do owls hoot at night?', age: '7–9', createdAt: 9, status: 'pending', reason: 'ai_unavailable' } };
+  const iv = () => { const o = window.setInterval.bind(window); window.__ivs = []; window.setInterval = (f, ms, ...a) => { window.__ivs.push({ f, ms }); return o(f, ms, ...a); }; };
+  const T = await openPageWith(browser, { opts: { names: NAMES, facts: FACT_PLAN, classifierTier: 'safe', undoMs: 40000 }, seed: { store: seed }, session: { uid: 'u_teacher', tablet: 'teacher' }, waitFor: '#bookList [data-book-review]', init: iv });
+  const p = T.page, label = () => p.locator('#inboxRefresh').textContent().then((t) => (t || '').trim()), status = () => p.locator('#teacherStatus').textContent().then((t) => (t || '').trim());
+  const addBook = (id, q) => p.evaluate(([item, id, q]) => { window.__stub.store[`reviews/c_zoe01/items/${id}`] = { ...item, question: q, createdAt: Date.now() }; }, [base[zoeKey], id, q]);
+  const rows = (sel) => p.locator(sel).count(), tick = () => p.evaluate(() => window.__teacherRefresh());
+  const waitRows = (n, why) => p.waitForFunction((n) => document.querySelectorAll('[data-book-review]').length === n && !document.querySelector('#inboxRefresh').disabled, n, { timeout: 6000 }).then(() => true, () => { failures.push(`v10 inbox: ${why}`); return false; });
+  const still = async (n, why) => { await p.waitForTimeout(700); check((await rows('[data-book-review]')) === n, `v10 inbox: ${why} (the list has ${await rows('[data-book-review]')} books, not ${n})`); };
+  await p.waitForSelector('#questionList [data-question-review]'); await p.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled);
+  // (d) the timer: 30 seconds, not 2 minutes
+  const ms = await p.evaluate(() => window.__ivs.map((x) => x.ms));
+  check(ms.includes(30000) && !ms.includes(120000), `v10 inbox (d): the timers run every ${JSON.stringify(ms)} ms, not 30000`);
+  // (a) nothing is open: a new book is listed by itself, the scroll position stays, and the status line says it once
+  await p.evaluate(() => { window.scrollTo(0, 300); window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('#teacherStatus').textContent)).observe(document.querySelector('#teacherStatus'), { childList: true, characterData: true, subtree: true }); });
+  const s0 = await p.evaluate(() => scrollY); check(s0 > 100, `v10 inbox (a): the inbox is too short to test the scroll position (${s0})`);
+  await addBook('book-two', 'Why is the grass green?'); await tick();
+  await waitRows(2, '(a) a new book was not listed by itself');
+  check((await label()) === 'Refresh' && Math.abs((await p.evaluate(() => scrollY)) - s0) <= 60, `v10 inbox (a): the button reads "${await label()}" or the scroll moved from ${s0} to ${await p.evaluate(() => scrollY)}`);
+  const said = await p.evaluate(() => window.__said);
+  check(JSON.stringify(said) === JSON.stringify(['1 new item has arrived.']) && (await status()) === '1 new item has arrived.', `v10 inbox (a): the status line changed as ${JSON.stringify(said)}, not once to "1 new item has arrived."`);
+  check((await rows('[data-question-review]')) === 1 && (await rows('#inbox .warn')) === 0, 'v10 inbox (a): the question row went, or a warning showed');
+  await noJunkText(p, 'v10 inbox (a)');
+  // nothing new: nothing moves and the status line stays quiet
+  await p.evaluate(() => { window.__said.length = 0; }); await tick(); await p.waitForTimeout(300);
+  check((await p.evaluate(() => window.__said.length)) === 0 && (await label()) === 'Refresh', 'v10 inbox: a check with nothing new touched the status line or the button');
+  // (b) a note is typed (unsaved): a new book lights the button and nothing moves; the note stays
+  const note = p.locator('[data-question-review="qowl"] input[aria-label="Short note"]');
+  await note.fill('seen'); await addBook('book-three', 'Why do cats purr?'); await tick();
+  await still(2, '(b) the inbox was redrawn while a note was being typed');
+  check((await label()) === "Refresh (1 new)" && (await note.inputValue()) === "seen" && (await note.evaluate((n) => n === document.activeElement)), `v10 inbox (b): the button reads "${await label()}" or the note is "${await note.inputValue()}" or lost its focus`);
+  await p.evaluate(() => document.activeElement.blur()); await tick(); await still(2, '(b) a note with words but no focus was redrawn over');
+  check((await note.inputValue()) === 'seen' && (await label()) === 'Refresh (1 new)', 'v10 inbox (b): a typed note was lost, or the count changed with no new book');
+  // the note is cleared: nothing is busy, so the check lists the waiting book by itself
+  await note.fill(''); await p.evaluate(() => document.activeElement.blur()); await tick();
+  await waitRows(3, '(b) once the note was empty the waiting book was not listed');
+  check((await label()) === 'Refresh', `v10 inbox (b): after the redraw the button reads "${await label()}"`);
+  // (b) an open row (the safety-alert form on a question) is also busy
+  await p.locator('[data-question-review="qowl"] [data-act="raise-open"]').click();
+  await addBook('book-four', 'Why is snow white?'); await tick(); await still(3, '(b) the inbox was redrawn while a row was open');
+  check((await label()) === 'Refresh (1 new)' && (await p.locator('[data-question-review="qowl"] .raisebox').isVisible()), `v10 inbox (b): an open row closed, or the button reads "${await label()}"`);
+  await p.locator('[data-question-review="qowl"] .raisebox button:has-text("Cancel")').click(); await tick();
+  await waitRows(4, '(b) after the row closed the waiting book was not listed');
+  // a note typed somewhere that is not a row (the safety-check box) is never lost by the redraw
+  await p.locator('#tryText').fill('words I am trying'); await p.evaluate(() => document.activeElement.blur());
+  await addBook('book-five', 'Why is ice cold?'); await tick(); await waitRows(5, '(b) a new book was not listed beside the try-it box');
+  check((await p.locator('#tryText').inputValue()) === 'words I am trying', 'v10 inbox: the words in the try-it box were lost by the redraw');
+  // a book's check screen is open: nothing is drawn behind it
+  await p.locator(`[data-book-review="${zoeId}"] [data-act="open-book"]`).click(); await p.locator('#approveBtn').waitFor();
+  await addBook('book-six', 'Why is fire hot?'); await tick(); await p.waitForTimeout(700);
+  check((await p.locator('#approveBtn').count()) === 1 && (await p.locator('#inboxRefresh').count()) === 0 && (await p.locator('#bookList').count()) === 0, 'v10 inbox: the check screen was drawn over by the inbox');
+  await p.locator('#checkBack').click(); await p.waitForSelector('#bookList [data-book-review]'); await waitRows(6, 'leaving the check did not list every book');
+  check((await label()) === 'Refresh', `v10 inbox: after leaving the check the button reads "${await label()}"`);
+  // (c) a failed read: nothing moves and nothing is emptied
+  await p.evaluate(() => { window.__stub.failGets = ['reviews/c_zoe01/items']; }); await addBook('book-seven', 'Why is the sea salty?');
+  const html0 = await p.evaluate(() => document.querySelector('#bookList').innerHTML); await tick(); await p.waitForTimeout(500);
+  check((await p.evaluate(() => document.querySelector('#bookList').innerHTML)) === html0 && (await rows('#bookList .warn')) === 0, 'v10 inbox (c): a read that failed changed the books list');
+  await p.evaluate(() => { window.__stub.failGets = ['staff/settings']; }); await tick(); // the first read works, the redraw's read fails
+  await p.waitForFunction(() => /could not/i.test(document.querySelector('#teacherStatus')?.textContent || ''), null, { timeout: 6000 }).catch(() => failures.push('v10 inbox (c): a failed redraw did not say so'));
+  await p.waitForFunction(() => !document.querySelector('#inboxRefresh').disabled, null, { timeout: 6000 });
+  check((await rows('[data-book-review]')) === 6 && (await label()) === 'Refresh (1 new)' && (await rows('#bookList .warn')) === 0, `v10 inbox (c): after a failed redraw the inbox has ${await rows('[data-book-review]')} books and the button reads "${await label()}"`);
+  await p.evaluate(() => { window.__stub.failGets = []; }); await tick();
+  await waitRows(7, '(c) the next good check did not list the book');
+  check(!/could not/i.test(await status()) && (await label()) === 'Refresh', `v10 inbox (c): after a good read the status is "${await status()}" and the button "${await label()}"`);
+  // the count never goes below nothing: books handled on another tablet
+  await p.evaluate(() => { const st = window.__stub.store; for (const k of Object.keys(st)) if (/book-(two|three|four)$/.test(k)) delete st[k]; });
+  await tick(); await p.waitForTimeout(400);
+  check(/^Refresh$/.test(await label()) && !/-|NaN|undefined|null/.test(await label()), `v10 inbox: with books handled elsewhere the button reads "${await label()}"`);
+  // (d) the timer's own function: it does nothing while the page is hidden, and it redraws when it is shown
+  const g1 = await p.evaluate(() => window.__stub.log.gets.length);
+  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); window.__ivs.filter((x) => x.ms === 30000).forEach((x) => x.f()); });
+  await p.waitForTimeout(400);
+  check((await p.evaluate(() => window.__stub.log.gets.length)) === g1, 'v10 inbox (d): the timer read the school while the page was hidden');
+  await addBook('book-eight', 'Why is the moon bright?');
+  await p.evaluate(() => { delete document.visibilityState; window.__ivs.filter((x) => x.ms === 30000).forEach((x) => x.f()); });
+  await waitRows(5, '(d) the timer\'s own check did not list a new book by itself');
+  failures.push(...T.errs); await p.close();
 }
 
 // The tablet's own voice: a stand-in speechSynthesis and SpeechSynthesisUtterance, installed before the page loads (cfg = opts.speech).
@@ -6444,10 +6532,10 @@ async function v10Home(browser) {
   failures.push(...T.errs); await T.page.close();
 }
 
-const ALL_PARTS = [v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+const ALL_PARTS = [v10Inbox, v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { v10Inbox: 40, v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));

@@ -4831,7 +4831,11 @@ Teacher.refresh = async function () { /* the count on the button and the urgent 
     read = a && b && !miss.n; /* a read that failed, or skipped a child, says nothing about what is new */
   }
   updateTeacherBtn(); renderBanners();
-  if (read && gen === this.drawGen && this.shown != null) inboxRefreshLabel(newKeys(this.keys(alerts), this.shown), true); /* only when the inbox was not drawn again while this was reading */
+  if (read && gen === this.drawGen && this.shown != null) { /* only when the inbox was not drawn again while this was reading */
+    const n = newKeys(this.keys(alerts), this.shown), auto = n > 0 && !teacherBusy();
+    inboxRefreshLabel(n, !auto); /* a redraw by itself says so once, when it ends */
+    if (auto) await this.pressRefresh(true);
+  }
 };
 /* "Refresh" on the inbox: read everything again and, only if every read worked, redraw the lists in place. The scroll position, any note a teacher has typed but not saved (matched by its item, not its place) and which rows are open stay. A read that fails keeps what was shown and says so. */
 const INBOX_ROW = /^data-(flag-id|question-review|book-review|held-noalert)$/;
@@ -4851,10 +4855,20 @@ function inboxRestore(snap) {
     if (was.raise && r) r.hidden = false;
   }
 }
-Teacher.pressRefresh = async function () {
+/* Is the teacher in the middle of something the inbox must not move under? A note being typed (focused, or with words in it), a row opened (its form or its detail), a save in progress, a drawing or a refresh. The check screen and Set-up are not the inbox, so nothing is drawn behind them. */
+function teacherBusy(own) { /* own: asked by the refresh itself, which is the one refreshing */
+  if (state.step !== "teacher" || Teacher.drawing || (Teacher.refreshing && !own) || !$("#inboxRefresh")) return true;
+  const rows = $$(INBOX_ROWS), a = document.activeElement;
+  return rows.some((r) => r.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)
+    || $$("input[type=text],textarea", r).some((f) => f.value.trim())
+    || $$(".flag-detail:not([hidden])", r).length > 0
+    || (!r.hasAttribute("data-held-noalert") && $$(".raisebox:not([hidden])", r).length > 0)
+    || $$("[role=status]", r).some((m) => m.textContent === "Saving…"));
+}
+Teacher.pressRefresh = async function (auto) { /* auto: the 30-second check found new items and the teacher is not busy */
   const b = $("#inboxRefresh"); if (!b || this.refreshing || this.drawing) return; /* not while the inbox is still being drawn: that drawing lists everything itself */
   const hadFocus = document.activeElement === b, status0 = $("#teacherStatus");
-  this.refreshing = true; b.disabled = true; b.setAttribute("aria-busy", "true"); if (status0) status0.textContent = "Refreshing…";
+  this.refreshing = true; b.disabled = true; b.setAttribute("aria-busy", "true"); if (status0 && !auto) status0.textContent = "Refreshing…";
   const gen = this.drawGen, miss = { n: 0 }, was = { rows: this.rows, all: this.all, dsl: this.dsl, names: this.names, books: this.books, questions: this.questions, held: this.held };
   try {
     let ok = false;
@@ -4863,12 +4877,14 @@ Teacher.pressRefresh = async function () {
     if (state.step !== "teacher" || !status || gen !== this.drawGen) return; /* the inbox was left or drawn again while this read: that drew everything already */
     if (!ok) { Object.assign(this, was); status.textContent = "The inbox could not be refreshed. What you see is from earlier, so something new may be missing. Check the connection and press Refresh again."; return; }
     const snap = inboxSnapshot(), alerts = this.all.filter((r) => OPEN.includes(r.status)), before = this.shown;
+    if (auto && teacherBusy(true)) { const n = newKeys(this.keys(alerts), before); Object.assign(this, was); inboxRefreshLabel(n, true); return; } /* the teacher began something while this read: leave the screen alone and keep the button lit */
     paintAlerts(true); paintBooks(true);
     inboxRestore(snap);
     this.drawGen++;
     this.open = alerts.length; this.urgent = this.all.some((r) => r.tier === "risk" && r.status === "new");
     this.shown = this.keys(alerts);
-    status.textContent = before && before.size === this.shown.size && newKeys(this.shown, before) === 0 ? "Up to date." : ""; /* nothing arrived, nothing went: say so, for a screen reader */
+    const fresh = before ? newKeys(this.shown, before) : 0;
+    status.textContent = auto ? (fresh === 1 ? "1 new item has arrived." : fresh > 1 ? `${fresh} new items have arrived.` : "") : before && before.size === this.shown.size && fresh === 0 ? "Up to date." : ""; /* nothing arrived, nothing went: say so, for a screen reader (a redraw by itself says only what arrived, once) */
     updateTeacherBtn(); renderBanners(); inboxRefreshLabel(0);
     Teacher.curious().then((per) => { if (state.step === "teacher") drawCurious(per); }).catch(() => {});
   } finally {
@@ -6848,7 +6864,7 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
 }
 
 $("#teacherBtn").addEventListener("click", () => renderTeacher());
-if (HASHFAST()) window.__teacherRefresh = () => Teacher.refresh(); /* for tests only: the 2-minute check, now */
+if (HASHFAST()) window.__teacherRefresh = () => Teacher.refresh(); /* for tests only: the 30-second check, now */
 async function teacherInit() {
   Teacher.is = Store.role === "teacher"; /* the teacher's own tablet, signed in with an account that can edit */
   if (!Teacher.is) { updateTeacherBtn(); renderBanners(); return; }
@@ -6857,7 +6873,7 @@ async function teacherInit() {
   if (!held && state.step === "ask" && !($("#q") && $("#q").value.trim())) renderTeacher(); /* the teacher's tablet opens on the inbox ("Back to the bookshelf" leads to the Ask screen) */
   await Teacher.refresh();
   if (!held) sweepIfDue().catch(() => {}); /* the first visit on or after the end-of-year date: clear what teachers have handled, then show what it did */
-  clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 120000);
+  clearInterval(Teacher.timer); Teacher.timer = setInterval(() => { if (document.visibilityState === "visible") Teacher.refresh(); }, 30000);
 }
 
 Store.ready = Store.init();
