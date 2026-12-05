@@ -600,6 +600,20 @@ body[data-home] #tellBtn { display: none; } /* Home has its own "Tell a grown-up
 .libbtn { display: inline-flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 28px 8px 24px; border-radius: 99px; background: var(--card); box-shadow: inset 0 0 0 3px var(--teal-btn); color: var(--teal-text); font-family: var(--display); font-weight: 600; font-size: clamp(1.3rem, 3vw, 1.7rem); }
 .newbadge { display: inline-block; padding: 3px 12px; border-radius: 99px; background: var(--saffron); color: #2a1d05; font-family: var(--body); font-weight: 700; font-size: 1.05rem; }
 .homego .status { text-align: center; max-width: 52ch; }
+.making { margin: 0; max-width: 40ch; text-align: center; font-family: var(--display); font-weight: 600; font-size: 1.25rem; line-height: 1.3; color: var(--teal-text); }
+/* Home with a book waiting: only its cover, glowing slowly (a still glow with reduced motion), the other waiting books peeking out behind */
+.coverstage { position: relative; width: min(560px, calc(100% - 80px)); margin: 60px auto 24px; }
+.newcover { position: relative; z-index: 2; display: block; width: 100%; padding: 0; border-radius: 26px; background: var(--card); text-align: left; box-shadow: 0 0 0 4px var(--saffron), 0 0 36px 10px rgba(245,180,83,.5); animation: coverglow 5s ease-in-out infinite; }
+.newcover:focus-visible { outline: 4px solid var(--teal-btn); outline-offset: 6px; }
+@keyframes coverglow { 50% { box-shadow: 0 0 0 4px var(--saffron), 0 0 60px 20px rgba(245,180,83,.8); } }
+.newcover .cover { width: 100%; aspect-ratio: 4 / 3; border-radius: 22px; overflow: hidden; background: var(--leaf); }
+.newcover .cover svg { display: block; width: 100%; height: 100%; }
+.covertitle { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 14px; border-radius: 0 0 22px 22px; background: rgba(20,24,40,.86); color: #fff; font-family: var(--display); font-weight: 600; font-size: clamp(1.25rem, 3.4vw, 2rem); line-height: 1.15; overflow-wrap: anywhere; }
+.coverstack { position: absolute; inset: 0; z-index: 1; }
+.coverback { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; background: var(--leaf); box-shadow: 0 6px 16px -8px rgba(20,30,60,.55), 0 0 0 3px var(--card); z-index: calc(4 - var(--i)); transform: translate(calc(var(--i) * 18px), calc(var(--i) * -16px)) rotate(calc(var(--i) * 2deg)); filter: brightness(.93); }
+.coverback:nth-child(even) { transform: translate(calc(var(--i) * -18px), calc(var(--i) * -16px)) rotate(calc(var(--i) * -2deg)); }
+@media (max-width: 700px) { .coverback { transform: translate(calc(var(--i) * 9px), calc(var(--i) * -12px)) rotate(calc(var(--i) * 1.5deg)); } .coverback:nth-child(even) { transform: translate(calc(var(--i) * -9px), calc(var(--i) * -12px)) rotate(calc(var(--i) * -1.5deg)); } }
+.coverback svg { display: block; width: 100%; height: 100%; }
 @media (max-width: 700px) {
   .homestage { padding-top: 112px; }
   .homebox { padding: 12px 14px 84px 16px; min-height: 190px; }
@@ -3640,7 +3654,8 @@ function renderUnreachable() {
 }
 /* ---------- Home: the child's first screen ---------- */
 const ageNow = () => (Store.role === "child" && School.child() ? School.child().age : "7–9"); /* the child's own age band from their profile; the teacher's tablet, trying Home out, uses 7–9 */
-const isNew = (e) => !e.sample && !!e.state && e.state.approved === true && !(e.state.reads > 0) && !(e.state.lastPage > 0); /* approved by a teacher and not opened yet */
+const waitingCover = (e) => !e.sample && e.state?.approved === true && !(e.state.reads > 0); /* approved by a teacher and not read to the last page yet: its cover waits on Home */
+const isNew = waitingCover;
 const newCount = () => Store.shelf().filter(isNew).length;
 /* ---------- "Start a topic": the name is scrubbed and screened exactly like a question ---------- */
 /* ok is true only when a topic now exists. A flagged name follows handleFlagged as the same words asked as a question would (the same alert, the same kind message), and makes no topic. When the AI check can't run, no topic is made and the child is asked to try again; the words still go to a teacher to read, as a question's would. */
@@ -3943,9 +3958,27 @@ function renderAsk(prefill, opt = {}) {
   if (Store.role === "unreachable") { renderUnreachable(); return; }
   renderHome(prefill, keep);
 }
+const waitingCovers = () => Store.shelf().filter(waitingCover).sort((a, b) => (a.state.createdAt || 0) - (b.state.createdAt || 0)); /* the oldest approved book first: it goes in the middle */
+let homeKey = ""; /* the covers Home was drawn with */
+const makingNow = () => [...Store.reviews.values()].some((r) => r.kind !== "question" && r.status === "pending"); /* a sent question's book a teacher has not approved yet */
+const makingLine = () => el("p", { class: "making", id: "bookMaking", role: "status", text: "Your book is being made. Come back soon to check!" });
+function renderCovers(child, covers) { /* a book is waiting: its cover alone, glowing; no question box until it has been read to the end */
+  const first = covers[0], hb = heroBook(first.book, child), cover = el("div", { class: "cover" }); cover.innerHTML = thumbHtml(hb, hb.pages[0]);
+  const back = covers.slice(1, 4).map((e, i) => { const b = heroBook(e.book, child), n = el("div", { class: "coverback", style: `--i:${i + 1}` }); n.innerHTML = thumbHtml(b, b.pages[0]); return n; }); /* the other waiting books peek out behind */
+  const fig = el("div", { class: "avatarfig", id: "avatarFig" }); fig.innerHTML = avatarFigHtml();
+  const tell = el("button", { class: "quiet", type: "button", id: "tellHome", onclick: (e) => showTell(true, e.currentTarget) }, icon("heart"), el("span", { text: "Tell a grown-up" }));
+  setPanel(el("div", { class: "home", id: "coverHome" }, el("h1", { class: "vh", text: "Wonder time" }),
+    el("div", { class: "homehead" }, el("div", { class: "who" }, fig, el("div", { class: "whotext" }, helloLine(child.name))), tell),
+    el("div", { class: "coverstage" },
+      back.length ? el("div", { class: "coverstack", "aria-hidden": "true" }, back) : null,
+      el("button", { class: "newcover", type: "button", id: "newCover", "aria-label": `Open ${heroText(first.book.title, child)}`, onclick: () => openBook(first.id) }, cover, el("span", { class: "covertitle", text: heroText(first.book.title, child) })))));
+  Store.refreshFlags(); Store.refreshReviews(); renderBanners(); /* both are read at most every 20 seconds */
+}
 function renderHome(prefill, keep) {
   const child = Store.role === "child" ? School.child() : null, teacher = Store.role === "teacher";
   document.body.dataset.home = "1"; panel.classList.add("homepanel");
+  const covers = child ? waitingCovers() : []; homeKey = covers.map((e) => e.id).join(",");
+  if (covers.length) { renderCovers(child, covers); return; }
   const ta = el("textarea", { id: "q", rows: "2", maxlength: "500", placeholder: "Type here, or tap the microphone" });
   ta.value = prefill ?? state.question;
   const status = el("p", { class: "status", id: "askStatus" });
@@ -3967,7 +4000,7 @@ function renderHome(prefill, keep) {
         el("button", { class: "ghostbtn", type: "button", id: "changeMe", onclick: () => openAvatarMaker() }, icon("pencil"), el("span", { text: "Change me" })))),
       tell),
     el("div", { class: "homestage" }, zone),
-    el("div", { class: "homego" }, go, lib, status),
+    el("div", { class: "homego" }, go, lib, status, makingNow() ? makingLine() : null),
     teacher ? el("div", { class: "row" }, el("button", { class: "link", type: "button", id: "toInbox", text: "Back to the inbox", onclick: () => renderTeacher() })) : null));
   homeBadge();
   refreshGo();
@@ -3978,6 +4011,15 @@ function renderHome(prefill, keep) {
     if (keep.focus) { try { ta.focus({ preventScroll: true }); ta.setSelectionRange(keep.a, keep.b); } catch {} }
   }
 }
+function homeSync() { /* something about the books became known: the waiting line and the library badge change in place; Home becomes (or stops being) the cover only when the waiting covers changed and the question box is empty and not focused */
+  if (state.step !== "ask" || Store.role !== "child") return;
+  const q = $("#q");
+  if (($("#coverHome") || q) && coverKey() !== homeKey && (!q || (q.value === "" && document.activeElement !== q))) { renderAsk(""); return; }
+  const line = $("#bookMaking"), go = $("#askStatus");
+  if (go && makingNow() !== !!line) { if (line) line.remove(); else go.after(makingLine()); }
+  homeBadge();
+}
+const coverKey = () => waitingCovers().map((e) => e.id).join(",");
 function homeBadge() { /* "2 new" on the library button when teachers have passed books the child has not opened */
   const b = $("#libBtn"); if (!b) return;
   const n = newCount(); let badge = $("#newBadge");
@@ -3992,8 +4034,16 @@ Store.listeners.add(() => {
   if (askRole !== Store.role && ($("#q") || $("#setUpH") || $("#offlineH"))) renderAsk($("#q") ? $("#q").value : undefined, { keep: true }); /* who the tablet belongs to became known: draw the screen again, keeping what was typed, where the cursor was and what the child was told */
   else if ($("#setUpH") && unsetSigNow !== unsetSig()) renderAsk(); /* the class list arrived (or could not be read) */
   else if ($("#shelfBox")) refreshShelf();
-  else if ($("#libBtn")) homeBadge();
+  else if ($("#libBtn") || $("#coverHome")) homeSync();
 });
+/* every 30 seconds, only while Home is on screen and the page is seen: read the teachers' answers quietly. A slow or failed read changes nothing; the listener above draws what was found, if it is safe to. */
+const CHILD_CHECK_MS = 30000;
+async function childCheck(force = false) {
+  if (Store.role !== "child" || state.step !== "ask" || document.visibilityState !== "visible" || !($("#q") || $("#coverHome"))) return;
+  try { await Promise.all([Store.refreshFlags(force), Store.refreshReviews(force)]); } catch {}
+}
+setInterval(() => childCheck(), CHILD_CHECK_MS);
+if (HASHFAST()) { window.__childCheck = () => childCheck(true); window.__childMs = CHILD_CHECK_MS; } /* for tests only: the 30-second check, now */
 /* capabilities arrive after the first paint: draw Home again, keeping what was typed */
 capsReady.then(() => { if (state.step === "ask" && $("#q")) renderAsk($("#q").value, { keep: true }); });
 /* ---------- the library: one shelf for each subject that has books, all the same size ---------- */

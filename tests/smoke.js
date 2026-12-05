@@ -497,7 +497,7 @@ function installStubs() {
   };
   window.__mk = mk;
   const older = (b) => { b.pages = b.pages.slice(1, 11); b.pages[0].text = 'This is a long page for older readers. '.repeat(18).trim(); return b; }; /* 10 pages, no cover entry, 700 characters */
-  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.bookFields || {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads || 0, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
+  for (const b of seed.books || []) store['shelves/' + b.uid + '/books/' + b.id] = { book: { ...(b.older ? older(mk('10–11')) : mk(b.age || '7–9')), ...(b.subject ? { subject: b.subject } : {}), ...(b.title ? { title: b.title } : {}), ...(b.topicId ? { topicId: b.topicId } : {}), ...(b.lessons ? { lessons: b.lessons } : {}), ...(b.bookFields || {}), ...(b.squirrel ? { pages: mk('7–9').pages.map((pg, i) => (i === 1 ? { ...pg, text: 'A squirrel sat on the fence with an acorn.', scene: { ...pg.scene, cast: [{ who: 'pip', at: 'left', pose: 'stand' }, { who: 'squirrel', at: 'right', pose: 'sit' }] } } : pg)) } : {}) }, question: b.question || 'Why is the sky blue?', createdAt: b.createdAt || 1, lastPage: b.lastPage || 0, reads: b.reads ?? 1, ...(b.mode === null ? {} : { mode: b.mode || 'self' }), approved: b.approved !== false, ...(b.extra || {}) };
   /* the names guard: nothing a child is called, their id or their class may ever reach the AI. It remembers everything seeded at any time in this page (a record that is later removed is still remembered). */
   const seen = { names: new Set(), cids: new Set(), classes: new Set() };
   const remember = () => { for (const [k, v] of Object.entries(store)) { const m = /^children\/(.+)$/.exec(k); if (!m || !v || typeof v !== 'object') continue; seen.cids.add(m[1]); if (typeof v.name === 'string' && v.name.trim()) seen.names.add(v.name.trim()); if (typeof v.cls === 'string' && v.cls.trim().length >= 3) seen.classes.add(v.cls.trim()); } };
@@ -2608,20 +2608,27 @@ async function pinBootstrap(browser) {
 
 // the child's Home and library (Task 4): minimal Home, the peeking characters, the library, the reading bar and the end of a book
 const PEEKER_ORDER = ['pip', 'teacup', 'fox', 'pencil', 'robot', 'clock', 'owl', 'acorn', 'hero', 'hedgehog', 'cloud', 'squirrel', 'boot'];
-async function openLib(page) { // from Home to the library
-  await page.locator('#libBtn').click(); await page.locator('#libBody').waitFor();
+async function openLib(page) { // from Home to the library. While an approved book has not been read, Home is only its cover: the library is then reached through that book (its "My library" button).
+  await page.locator('#libBtn, #newCover, #libBody').first().waitFor();
+  for (let i = 0; i < 20 && !(await page.locator('#libBody').count()); i++) {
+    if (await page.locator('#newCover').count()) { await page.locator('#newCover').click({ timeout: 1500 }).catch(() => {}); if (await page.locator('#toShelf').waitFor({ timeout: 1500 }).then(() => true, () => false)) await page.locator('#toShelf').click(); }
+    else if (await page.locator('#libBtn').count()) await page.locator('#libBtn').click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(100);
+  }
+  await page.locator('#libBody').waitFor();
 }
 const visibleControls = (page) => page.evaluate(() => {
   const vis = (n) => { const r = n.getBoundingClientRect(), cs = getComputedStyle(n); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !n.closest('[hidden],[aria-hidden="true"]'); };
   const name = (n) => (n.getAttribute('aria-label') || (n.labels && n.labels[0] && n.labels[0].textContent) || n.textContent || '').replace(/\s+/g, ' ').trim();
   return [...document.querySelectorAll('button, [role="button"], a[href], input, textarea, select, summary')].filter(vis).map((n) => ({ name: name(n), id: n.id, h: Math.round(n.getBoundingClientRect().height), w: Math.round(n.getBoundingClientRect().width), tag: n.tagName }));
 });
+const typeAhead = (page) => page.locator('#q').evaluate((q) => { q.value = 'x'; }); /* no focus, so the characters keep their turns */ // words in the box before the books arrive keep Home as the question screen (an approved, unread book would otherwise show only its cover)
 async function homeAndLibrary(browser) {
   const names = { c_test: 'Zoë-Test' };
-  const seed = { books: [{ uid: 'c_test', id: 'book-new', subject: 'space', title: 'Pip and the Star Map' }, { uid: 'c_test', id: 'book-read', subject: 'dinosaurs', title: 'Pip and the Big Bones', reads: 1, lastPage: 12 }, { uid: 'c_test', id: 'book-squirrel', title: 'Pip and the Acorn Thief', subject: 'nature', squirrel: true, reads: 1 }] };
-  const H = await openPageWith(browser, { opts: { names, dictation: true }, seed, hash: '#test-peek', viewport: { width: 1100, height: 900 } }); // #test-peek: the characters take turns at 25 times the speed
+  const seed = { books: [{ uid: 'c_test', id: 'book-new', subject: 'space', title: 'Pip and the Star Map', reads: 0 }, { uid: 'c_test', id: 'book-read', subject: 'dinosaurs', title: 'Pip and the Big Bones', reads: 1, lastPage: 12 }, { uid: 'c_test', id: 'book-squirrel', title: 'Pip and the Acorn Thief', subject: 'nature', squirrel: true, reads: 1 }] };
+  const H = await openPageWith(browser, { opts: { names, dictation: true, shelfGetDelay: 2500 }, seed, hash: '#test-peek', viewport: { width: 1100, height: 900 } }); // #test-peek: the characters take turns at 25 times the speed
   const page = H.page;
-  await page.locator('#q').waitFor();
+  await page.locator('#q').waitFor(); await typeAhead(page);
   await page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('home: the library button never showed the new books'));
   // Home: exactly these controls
   check(((await page.locator('#hello').textContent()) || '') === 'Hello, Zoë-Test', `home: the greeting is "${await page.locator('#hello').textContent().catch(() => '')}"`);
@@ -2687,9 +2694,12 @@ async function homeAndLibrary(browser) {
   check(!/Zoë/.test(prompts.join(' ')), 'ask: the child\'s name went into the prompt');
   check(((await page.locator('#steps').count()) === 0) && (await page.evaluate(() => document.body.dataset.step)) === 'check', 'ask: the waiting screen is not the "check" step');
   await btn(page, 'Back to Home').click();
-  await page.locator('#q').waitFor();
+  // the approved, unread book is waiting: Home is only its glowing cover (the full set of checks is in v10Home); the library is reached from the book
+  await page.locator('#newCover').waitFor();
+  check((await page.locator('#q').count()) === 0 && (await page.locator('#libBtn').count()) === 0 && ((await page.locator('#newCover').getAttribute('aria-label')) || '') === 'Open Pip and the Star Map', 'ask: after the question was sent, Home is not the cover of the waiting book');
+  await page.locator('#newCover').click(); await page.waitForSelector('#page');
+  await page.locator('#toShelf').click(); await page.locator('#libBody').waitFor();
   // the library
-  await openLib(page);
   check((await page.locator('#libH').textContent()).trim() === 'My library', 'library: the heading is not "My library"');
   check((await page.locator('#topicsH').textContent()).trim() === 'My topics' && (await btn(page, 'Start a topic').count()) === 1, 'library: "My topics" and "Start a topic" are missing');
   const order = await page.evaluate(() => [...document.querySelectorAll('#libBody [data-subject]')].map((n) => n.dataset.subject));
@@ -2732,7 +2742,7 @@ async function homeAndLibrary(browser) {
   await page.locator('#toWonder').click();
   check((await page.locator('#wonderH').textContent()).trim() === 'I wonder…' && (await page.locator('#allDone').count()) === 1, 'end: "I wonder…" is not shown after the recap');
   await page.locator('#allDone').click(); await page.locator('#backHome').click();
-  check((await page.locator('#q').count()) === 1 && (await page.locator('#hello').textContent()) === 'Hello, Zoë-Test', 'end: "All done for now" does not lead Home');
+  check((await page.locator('#coverHome').count()) === 1 && (await page.locator('#hello').textContent()) === 'Hello, Zoë-Test', 'end: "All done for now" does not lead Home (the waiting book\'s cover)');
   failures.push(...H.errs); await page.close();
 
   // no microphone when there is no dictation
@@ -2741,7 +2751,7 @@ async function homeAndLibrary(browser) {
   failures.push(...nd.errs); await nd.page.close();
 
   // dark mode and phone width
-  const dk = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 1100, height: 900 }, ctx: { colorScheme: 'dark' }, hash: '#fast' });
+  const dk = await openPageWith(browser, { opts: { names, dictation: true, shelfGetDelay: 2500 }, seed, viewport: { width: 1100, height: 900 }, ctx: { colorScheme: 'dark' }, hash: '#fast' }); await typeAhead(dk.page);
   await dk.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('home dark: the library button never showed the new books'));
   for (const [name, sel] of Object.entries({ greeting: '#hello', 'Change me': '#changeMe', 'question label': '#qLabel', 'Make my book': '#goBtn', 'My library': '#libLabel', 'new badge': '#newBadge', 'Tell a grown-up': '#tellHome span' })) {
     const c = await contrastOf(dk.page, sel); check(c !== null && c >= 4.5, `home dark: ${name} contrast ${c && c.toFixed(2)} < 4.5`);
@@ -2753,7 +2763,7 @@ async function homeAndLibrary(browser) {
   }
   await shot(dk.page, 'library-dark.png', true);
   failures.push(...dk.errs); await dk.page.close();
-  const lt = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 1100, height: 900 }, hash: '#fast' });
+  const lt = await openPageWith(browser, { opts: { names, dictation: true, shelfGetDelay: 2500 }, seed, viewport: { width: 1100, height: 900 }, hash: '#fast' }); await typeAhead(lt.page);
   await lt.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('home light: the library button never showed the new books'));
   for (const [name, sel] of Object.entries({ greeting: '#hello', 'Change me': '#changeMe', 'question label': '#qLabel', 'Make my book': '#goBtn', 'My library': '#libLabel', 'new badge': '#newBadge', 'Tell a grown-up': '#tellHome span' })) {
     const c = await contrastOf(lt.page, sel); check(c !== null && c >= 4.5, `home light: ${name} contrast ${c && c.toFixed(2)} < 4.5`);
@@ -2763,7 +2773,7 @@ async function homeAndLibrary(browser) {
     const c = await contrastOf(lt.page, sel); check(c !== null && c >= 4.5, `library light: ${name} contrast ${c && c.toFixed(2)} < 4.5`);
   }
   failures.push(...lt.errs); await lt.page.close();
-  const ph = await openPageWith(browser, { opts: { names, dictation: true }, seed, viewport: { width: 390, height: 844 }, hash: '#test-peek' });
+  const ph = await openPageWith(browser, { opts: { names, dictation: true, shelfGetDelay: 2500 }, seed, viewport: { width: 390, height: 844 }, hash: '#test-peek' }); await typeAhead(ph.page);
   await ph.page.waitForFunction(() => document.querySelector('#libBtn')?.textContent.includes('new'), null, { timeout: 8000 }).catch(() => failures.push('phone home: the library button never showed the new books'));
   const psw = () => ph.page.evaluate(() => document.documentElement.scrollWidth);
   check((await psw()) <= 390, `phone home: scrollWidth ${await psw()} > 390`);
@@ -6310,10 +6320,134 @@ async function deviceVoice(browser) {
   failures.push(...e2.errs); await e2.page.close();
 }
 
-const ALL_PARTS = [v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
+// v10Home) Home on a child's tablet: the question screen, "Your book is being made", the glowing cover of an approved unfinished book, and the quiet 30-second check
+const addApproved = (page, id, title, createdAt) => page.evaluate(([i, t, c]) => { // a teacher has approved this book: the review item the child's tablet will take
+  const b = window.__mk('7–9'); b.title = t;
+  window.__stub.store[`reviews/c_test/items/${i}`] = { title: t, question: 'Why is the sky blue?', age: '7–9', createdAt: c, status: 'approved', subject: 'other', topicId: null, book: b };
+}, [id, title, createdAt]);
+const settled = async (page) => { await page.waitForFunction(() => window.__stub.log.gets.includes('reviews/c_test/items'), null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(400); }; // the first read of the teachers' answers is done
+const shelfHas = (page, id) => page.waitForFunction((i) => !!window.__stub.store[`shelves/c_test/books/${i}`], id, { timeout: 8000 }).then(() => true, () => false);
+async function v10Home(browser) {
+  const names = { c_test: 'Zoë-Test' };
+  const gets = (page) => page.evaluate(() => window.__stub.log.gets.filter((g) => g === 'reviews/c_test/items').length);
+  for (const [w, h, scheme, tag] of [[1280, 800, 'light', 'desk'], [390, 844, 'light', 'phone'], [1280, 800, 'dark', 'desk-dark'], [390, 844, 'dark', 'phone-dark']]) {
+    const full = scheme === 'light' && w === 1280;
+    const iv = () => { const o = window.setInterval.bind(window); window.__ivs = []; window.setInterval = (f, ms, ...a) => { window.__ivs.push(ms); return o(f, ms, ...a); }; };
+    const H = await openPageWith(browser, { opts: { names }, viewport: { width: w, height: h }, ctx: { colorScheme: scheme }, init: iv });
+    const page = H.page;
+    await page.locator('#q').waitFor();
+    // (a) no books: the question screen
+    check((await page.locator('#coverHome').count()) === 0 && (await page.locator('#bookMaking').count()) === 0 && (await page.locator('#q').count()) === 1, `${tag} (a): no books, but Home is not the plain question screen`);
+    // (b) a question sent, the book not approved yet: the question screen and a quiet line
+    await page.locator('#q').fill('Why is the sky blue?'); await btn(page, 'Make my book').click(); await page.locator('#waitH').waitFor();
+    await btn(page, 'Back to Home').click(); await page.locator('#q').waitFor();
+    check((await page.locator('#bookMaking').count()) === 1 && ((await page.locator('#bookMaking').textContent()) || '').trim() === 'Your book is being made. Come back soon to check!', `${tag} (b): the waiting line is "${await page.locator('#bookMaking').textContent().catch(() => '')}"`);
+    check((await page.locator('#coverHome').count()) === 0 && (await page.locator('#q').count()) === 1, `${tag} (b): the question screen went while the book was still waiting`);
+    if (full) await shot(page, 'v10home-making-desk.png'); else await shot(page, `v10home-making-${tag}.png`);
+    // (c) a teacher approves it; the next check shows the cover and nothing to ask with
+    const id = await page.evaluate(() => { const k = Object.keys(window.__stub.store).find((x) => /^reviews\/c_test\/items\//.test(x)); window.__stub.store[k].status = 'approved'; return k.split('/').pop(); });
+    await page.evaluate(() => window.__childCheck());
+    await page.locator('#newCover').waitFor({ timeout: 8000 }).catch(() => failures.push(`${tag} (c): Home never showed the approved book's cover`));
+    check((await page.locator('#coverHome').count()) === 1 && (await page.locator('#q').count()) === 0 && (await page.locator('#goBtn').count()) === 0 && (await page.locator('#libBtn').count()) === 0, `${tag} (c): the cover screen still has a question box, "Make my book" or the library`);
+    check((await page.locator('#tellHome').isVisible()) && (await page.locator('#bookMaking').count()) === 0 && ((await page.locator('#newCover').getAttribute('aria-label')) || '') === 'Open Pip and the Blue Sky', `${tag} (c): "Tell a grown-up" missing, or the waiting line is still there, or the cover is not named (${await page.locator('#newCover').getAttribute('aria-label')})`);
+    check((await page.locator('.coverstack').count()) === 0 && (await page.locator('#newCover svg').count()) === 1 && ((await page.locator('#hello').textContent()) || '') === 'Hello, Zoë-Test', `${tag} (c): one cover alone with the hello line is wrong`);
+    await noJunkText(page, `${tag} cover home`);
+    check((await page.evaluate(() => document.documentElement.scrollWidth)) <= w, `${tag} (c): the cover screen scrolls sideways`);
+    for (const c of await visibleControls(page)) check(c.h >= 44, `${tag} (c): "${c.name}" is ${c.h}px tall`);
+    for (const [name, sel] of Object.entries({ greeting: '#hello', 'Tell a grown-up': '#tellHome span', title: '.covertitle' })) { const c = await contrastOf(page, sel); check(c !== null && c >= 4.5, `${tag} (c): ${name} contrast ${c && c.toFixed(2)} < 4.5`); }
+    await shot(page, `v10home-cover-${tag}.png`);
+    // (e) open it, stop on page 4, go back: the cover stays and opens at page 4; read to the end: the question screen
+    await page.locator('#newCover').click(); await page.waitForSelector('#page');
+    check((await pageNo(page)) === '0', `${tag} (e): the first time the book did not open on page 0`);
+    await page.locator('.dot[data-i="4"]').click(); await waitPage(page, 4);
+    await page.locator('#toShelf').click(); await page.locator('#libBody').waitFor(); await page.locator('#libBack').click();
+    await page.locator('#newCover').waitFor();
+    check((await page.locator('#q').count()) === 0, `${tag} (e): a half-read book left the question box on Home`);
+    await page.locator('#newCover').click(); await page.waitForSelector('#page');
+    check((await pageNo(page)) === '4', `${tag} (e): the cover opened on page ${await pageNo(page)}, not 4`);
+    check(await page.evaluate(() => window.__stub.log.gets.length > 0) && (await gets(page)) >= 1, `${tag} (h): nothing to count`);
+    const g0 = await gets(page); await page.evaluate(() => window.__childCheck()); await page.waitForTimeout(150);
+    check((await gets(page)) === g0, `${tag} (h): the check read the reviews while a book was open`);
+    for (const n of [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]) { await page.locator(`.dot[data-i="${n}"]`).click(); await waitPage(page, n); } // a read counts when every page has been shown
+    await page.locator('#toWonder').click(); await page.locator('#allDone').click(); await page.locator('#backHome').click();
+    await page.locator('#q').waitFor();
+    check((await page.locator('#coverHome').count()) === 0 && (await page.locator('#bookMaking').count()) === 0, `${tag} (e): after the last page Home is not the plain question screen`);
+    // (d) two approved books: the older in the middle, the other behind it
+    await addApproved(page, 'book-rold', 'The Old Book', 1000); await addApproved(page, 'book-rnew', 'The Newer Book', 2000);
+    await page.evaluate(() => window.__childCheck());
+    await page.locator('#newCover').waitFor({ timeout: 8000 }).catch(() => failures.push(`${tag} (d): the cover did not come back with two approved books`));
+    check(((await page.locator('#newCover').getAttribute('aria-label')) || '') === 'Open The Old Book' && (await page.locator('.coverstack .coverback').count()) === 1, `${tag} (d): the older book is not in the middle with one behind it (${await page.locator('#newCover').getAttribute('aria-label')}, ${await page.locator('.coverstack .coverback').count()} behind)`);
+    await shot(page, `v10home-stack-${tag}.png`);
+    if (w === 390) check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, `${tag} (d): the stack of covers scrolls sideways`);
+    // (h) the 30-second timer, and the check does nothing while the page is hidden
+    check((await page.evaluate(() => window.__ivs.includes(30000) && window.__childMs === 30000)), `${tag} (h): no 30000 ms timer`);
+    await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); });
+    const g1 = await gets(page); await page.evaluate(() => window.__childCheck()); await page.waitForTimeout(150);
+    check((await gets(page)) === g1, `${tag} (h): the check read the reviews while the page was hidden`);
+    failures.push(...H.errs); await page.close();
+  }
+
+  // (f) Review Focus 1: a child is typing when the check finds an approved book
+  const F = await openPageWith(browser, { opts: { names }, viewport: { width: 1280, height: 800 } });
+  await settled(F.page); await F.page.locator('#q').click(); await F.page.keyboard.type('why is');
+  await addApproved(F.page, 'book-rf1', 'Typing Book', 1000);
+  await F.page.evaluate(() => window.__childCheck());
+  check(await shelfHas(F.page, 'book-rf1'), '(f): the approved book never reached the shelf');
+  await F.page.waitForTimeout(300);
+  const typing = await F.page.evaluate(() => ({ v: document.querySelector('#q')?.value, focus: document.activeElement?.id, cover: !!document.querySelector('#coverHome'), badge: document.querySelector('#newBadge')?.textContent || '' }));
+  check(typing.v === 'why is' && typing.focus === 'q' && !typing.cover, `(f): the check disturbed a child who was typing: ${JSON.stringify(typing)}`);
+  await F.page.locator('#q').fill(''); await F.page.locator('#q').blur();
+  await F.page.evaluate(() => window.__childCheck());
+  await F.page.locator('#newCover').waitFor({ timeout: 8000 }).catch(() => failures.push('(f): once the box was empty and not focused the cover never came'));
+  // a box with words but no focus keeps its words too
+  failures.push(...F.errs); await F.page.close();
+  const F2 = await openPageWith(browser, { opts: { names }, viewport: { width: 1280, height: 800 } });
+  await settled(F2.page); await F2.page.locator('#q').fill('why is the moon'); await F2.page.locator('#q').blur();
+  await addApproved(F2.page, 'book-rf2', 'Typed Book', 1000); await F2.page.evaluate(() => window.__childCheck());
+  check(await shelfHas(F2.page, 'book-rf2'), '(f): the second approved book never reached the shelf'); await F2.page.waitForTimeout(300);
+  check(await F2.page.evaluate(() => document.querySelector('#q')?.value === 'why is the moon' && !document.querySelector('#coverHome')), '(f): words in the box (without focus) were thrown away');
+  failures.push(...F2.errs); await F2.page.close();
+
+  // (g) Review Focus 5: the read fails: nothing changes and no error shows; when it works the cover comes
+  const G = await openPageWith(browser, { opts: { names }, viewport: { width: 1280, height: 800 } });
+  await G.page.locator('#q').waitFor(); await settled(G.page); await addApproved(G.page, 'book-rg1', 'Failing Read', 1000);
+  await G.page.evaluate(() => { window.__stub.failGets.push('reviews/c_test/items'); });
+  const before = await G.page.evaluate(() => document.body.innerText);
+  await G.page.evaluate(() => window.__childCheck()); await G.page.waitForTimeout(400);
+  check((await G.page.evaluate(() => document.body.innerText)) === before && (await G.page.locator('#q').count()) === 1 && (await G.page.locator('#coverHome').count()) === 0, '(g): a failed read changed the screen');
+  await G.page.evaluate(() => { window.__stub.failGets.length = 0; window.__stub.hangGets.push('reviews/c_test/items'); });
+  await G.page.evaluate(() => { window.__childCheck(); }); await G.page.waitForTimeout(400); // not awaited: the read never answers
+  check((await G.page.evaluate(() => document.body.innerText)) === before && (await G.page.locator('#coverHome').count()) === 0, '(g): a read that never answers changed the screen');
+  failures.push(...G.errs); await G.page.close();
+
+  // (i) a book already on the shelf when the page opens: the cover is there with no check; reduced motion has a still glow, otherwise it pulses
+  const seed = { books: [{ uid: 'c_test', id: 'book-s1', reads: 0, title: 'Seeded One', createdAt: 5 }, { uid: 'c_test', id: 'book-s2', reads: 0, title: 'Seeded Two', createdAt: 6 }, { uid: 'c_test', id: 'book-s3', reads: 0, title: 'Seeded Three', createdAt: 7 }, { uid: 'c_test', id: 'book-s4', reads: 0, title: 'Seeded Four', createdAt: 8 }] };
+  const R = await openPageWith(browser, { opts: { names }, seed, ctx: { reducedMotion: 'reduce' }, viewport: { width: 1280, height: 800 }, waitFor: '#newCover' });
+  await R.page.locator('#newCover').waitFor();
+  const still = await R.page.evaluate(() => ({ anims: document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#coverHome')).length, glow: getComputedStyle(document.querySelector('#newCover')).boxShadow, back: document.querySelectorAll('.coverback').length, who: document.querySelector('#newCover').getAttribute('aria-label') }));
+  check(still.anims === 0 && /rgba\(245, 180, 83/.test(still.glow) && still.back === 3 && still.who === 'Open Seeded One', `(i): reduced motion: ${JSON.stringify(still)}`);
+  await shot(R.page, 'v10home-stack3-reduced.png');
+  failures.push(...R.errs); await R.page.close();
+  const M = await openPageWith(browser, { opts: { names }, seed, hash: '#test', viewport: { width: 1280, height: 800 }, waitFor: '#newCover' }); // #fast switches every animation off
+  await M.page.locator('#newCover').waitFor();
+  check(await M.page.evaluate(() => document.getAnimations().some((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.id === 'newCover')), '(i): the cover does not glow slowly');
+  failures.push(...M.errs); await M.page.close();
+
+  // (j) the teacher's own tablet: Home is the question screen, even with a book of their own approved and unread
+  const T = await openPageWith(browser, { opts: { tablet: 'teacher' }, viewport: { width: 1280, height: 800 } });
+  await T.page.locator('#teacherBack').waitFor(); await T.page.locator('#teacherBack').click(); await T.page.locator('#q').waitFor();
+  await T.page.locator('#q').fill('How do magnets work?'); await btn(T.page, 'Make my book').click();
+  await T.page.waitForSelector('#approve', { timeout: 8000 }); await T.page.locator('#approve').click(); await T.page.waitForSelector('#page');
+  await T.page.locator('#toShelf').click(); await T.page.locator('#libBack').click(); await T.page.locator('#q').waitFor();
+  await T.page.evaluate(() => window.__childCheck()); await T.page.waitForTimeout(300);
+  check((await T.page.locator('#coverHome').count()) === 0 && (await T.page.locator('#q').count()) === 1 && (await T.page.locator('#toInbox').count()) === 1, '(j): the teacher\'s own Home changed');
+  failures.push(...T.errs); await T.page.close();
+}
+
+const ALL_PARTS = [v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));
