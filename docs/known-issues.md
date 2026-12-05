@@ -217,3 +217,8 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
 - **A tapped "I wonder" question while another book is waiting** is kept in memory only and appears in
   the box after the waiting books; a reload loses it (by design: nothing new is stored).
 - **`resuming (slow database)`** smoke part still fails now and then in full runs and passes alone.
+- **On a phone with the "n new" badge** the library button and "Tell a grown-up" stack, right-aligned under the
+  left-aligned name, which looks slightly uneven (2026-12-05 screenshots). Cosmetic.
+- **`subjectsTopics` waited for the question box** after a teacher's approval, but Home now shows the glowing
+  cover then, so the wait timed out depending on timing (fixed 2026-12-05 in `1ce7273`). Tests that act on a
+  child's Home after an approval must expect the cover.

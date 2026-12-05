@@ -115,7 +115,16 @@
     then it was deleted and the collection is empty.
   - Copied into `main` (fast-forward) after the checks above.
 
-- Version ids at the end of 2026-12-05: live app `1796459529-2971` (Version 10); mockup canvas
+- 2026-12-05: **Version 10.1**, two small changes the user asked for: the page footer sentence ("The facts are
+  real, and a teacher checks them…") removed (`18cf781`), and "My library" moved to the top of Home beside
+  "Tell a grown-up" as a solid teal button with its "n new" badge (`1ce7273`, new smoke part `libraryTop`; the
+  glowing-cover screen still has no library button). Also fixed a stale wait in `subjectsTopics`. Orchestrator's
+  full smoke PASS (exit 0) and FONTS PASS on `1ce7273`; screenshots looked at (tablet and phone, light and dark).
+  Published 2026-12-05 as version id 1796511532-a4f7 (same URL, contract 0.2.99, same six capabilities and
+  admin-only rule). Access check repeated with `probe/access-check-2026-12-05b`: owner could read and list it;
+  `interact` get and `view` list found nothing; `interact` update and new write refused, record unchanged; then
+  deleted, collection empty. Copied into `main`.
+- Version ids at the end of 2026-12-05: live app `1796511532-a4f7` (Version 10.1); mockup canvas
   `1796412234-86c6`.
 
 ## Repository

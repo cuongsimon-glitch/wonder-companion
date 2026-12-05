@@ -274,3 +274,6 @@ Each entry gives the date, the decision and the reason.
 - 2026-12-05: **The page footer sentence is removed** (user: it cleans the screen for the children). It read
   "The facts are real, and a teacher checks them before a child reads. Each book answers the question through
   three lessons."
+- 2026-12-05: **"My library" at the top of Home** (user: "make the library button more obvious and move it to the
+  top section", placement left to Claude): a solid teal button beside "Tell a grown-up" in the header row; below
+  the question box only "Make my book" and the waiting line remain. Not on the glowing-cover screen.
