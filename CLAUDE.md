@@ -18,9 +18,10 @@ the hero. The stored text says `[HERO]`, the page puts the child's name in when 
 and the AI never receives the name. Pip (a leaf-sprout head, a saffron raincoat and a lantern) is
 the hero's sidekick, and Pip, a robot, real animals and friendly objects peek in and out around the
 question box. Every page has a pen-and-wash watercolour illustration built from what its text says,
-with gentle animation. The child reads alone or with captions ("I'll read", "Read with me", "Read to
-me") and can tap a word to hear it. Each reading ends with an optional reflection and a note for the
-family. Books live in a separate library with shelves by subject (made automatically) and the child's
+with gentle animation. Reading is a full-screen picture with the words as subtitles and one "Voice on / Voice
+off" button; each lesson is one short marked line, and the child can tap a word to hear it. A book ends
+with "I wonder…": 2-3 questions the child can tap to ask next. When a teacher approves a book, the
+child's Home shows only its glowing cover until they reach the last page. Books live in a separate library with shelves by subject (made automatically) and the child's
 own topics, where each new book builds on the earlier ones.
 
 **Safety and the teacher.** Every question (and every topic name) is scrubbed of personal details and
@@ -46,8 +47,9 @@ writing and the fact check), `tts` (read-aloud), `dictation` (voice input), `use
 `db` (all storage, with one admin-only rule) and `downloads` (keepsake copies). These work only when
 the page is opened in Claude. The built-in sample book about the fox camera works anywhere. The
 design basis for the books is `docs/storybook.md`, which builds on `docs/storytelling.md`.
-To republish from a new chat: publish once (it is refused and the live copy is saved), Read a few lines
-of that saved copy, diff it against the last published commit, then publish again.
+To republish: check with `get_artifact` that the live version is the last one recorded in `docs/progress.md`,
+then `publish_files` with that `base_version`. If someone else published in between, read and diff the live
+copy first.
 
 ## Folder map
 - `wonder-companion/index.html`: the whole app. It holds the styles, the painted SVG scenes, the
@@ -117,6 +119,8 @@ Every brief states:
 - If a Haiku worker fails the same check twice, give the job to `engineer` instead.
 - Never pass on a worker's report unchecked.
 - For any change to screening or word lists, test it yourself on a fresh set of questions the worker has never seen, kept outside the scratchpad; a worker's score on its own lists doesn't count.
+- Before handing out a plan, check every function name it gives against the code (grep) and every rule it states against the design's exact words.
+- Any text the AI writes that a child will see must be listed in the teacher's book check.
 - Safety screening: nothing may lower a tier, and every question a child asks must reach a teacher; reject any change that adds an exception. The one exception is the school's own choice of sensitive topics on the set-up screen; harm and disclosure checks can never be switched off.
 - Before ruling on dates, deletion or retention, list the cases the rule must handle (a brand-new school, a correction, the year boundary) and put them in the fix's "Done when:".
 - When asking the user to publish, ask in the same question for permission to write and delete one probe record for the live access check.
@@ -127,4 +131,5 @@ Every brief states:
 - **End of every session:** update `docs/progress.md`, add new decisions to `docs/decisions.md`
   and new gotchas to `docs/known-issues.md`. Then run the `reflect` skill to propose skill or
   CLAUDE.md edits, with evidence from this session. The user approves them before you apply them.
+  Record the live app's and the mockup canvas's current version ids in `docs/progress.md`.
 - Write a check's result into the docs only after it has finished.

@@ -115,6 +115,9 @@
     then it was deleted and the collection is empty.
   - Copied into `main` (fast-forward) after the checks above.
 
+- Version ids at the end of 2026-12-05: live app `1796459529-2971` (Version 10); mockup canvas
+  `1796412234-86c6`.
+
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
