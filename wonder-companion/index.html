@@ -235,7 +235,6 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .warn ul { margin: 6px 0 0; padding-left: 20px; }
 .status { color: var(--ink-soft); font-size: .92rem; min-height: 1.4em; }
 .loading-dots::after { content: ""; animation: dots 1.4s steps(4) infinite; }
-.foot { color: var(--ink-soft); font-size: .82rem; text-align: center; margin: 0 auto; }
 .pathlist { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; list-style: disc; }
 
 /* bookshelf */
@@ -271,7 +270,7 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .reader { position: relative; height: 100vh; height: 100dvh; min-width: 0; overflow: hidden; background: var(--leaf); }
 :is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) { padding: 0; }
 :is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) .wrap { max-width: none; gap: 0; }
-:is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) :is(header, .foot) { display: none; } /* the reader brings its own Home and Tell a grown-up buttons */
+:is(body[data-step="read"], body[data-step="wonder"], body[data-step="goodbye"]) header { display: none; } /* the reader brings its own Home and Tell a grown-up buttons */
 /* the top buttons float over the picture; they are dark pills (and the Voice button a white one) so they read on any painting, in light and dark mode */
 .rbar { position: absolute; z-index: 6; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: start; padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); pointer-events: none; }
 .rbar > * { pointer-events: auto; }
@@ -917,7 +916,6 @@ body[data-fast] *, body[data-fast] *::before, body[data-fast] *::after { animati
 
   <main class="panel" id="panel" aria-live="polite"></main>
   <section class="reader" id="reader" hidden aria-label="Storybook"></section>
-  <p class="foot">The facts are real, and a teacher checks them before a child reads. Each book answers the question through three lessons.</p>
 </div>
 <script>
 (() => {

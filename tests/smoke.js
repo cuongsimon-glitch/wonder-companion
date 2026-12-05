@@ -5649,7 +5649,7 @@ async function v10Book(browser) {
       wq: wq(['Do owls see at night?', 'Where does [HERO] go?', 'Q3?', 'Q4?']), wq5: wq(['A?', 'B?', 'C?', 'D?', 'E?']), wqBad: wq([5, '', null, 'Hi [x]', 'Ok?']),
       noLine: { line: noLine.lessons[0].line, same: lessonLine(noLine.lessons[0]) === noLine.lessons[0].fact }, oldPrompt: old.wonder_prompt, oldWq: old.wonder_questions.length,
       demoWords: DEMO.lessons.map((l) => (l.line || '').split(/\s+/).filter(Boolean).length), demoWq: DEMO.wonder_questions.length, demoWqName: DEMO.wonder_questions.some((q) => /\[/.test(q)),
-      demoPretend: DEMO.pages.some((p) => /Pip is pretend/.test(p.text)), fbText: fb.pages.find((p) => p.kind === 'answer').text, foot: document.querySelector('.foot').textContent
+      demoPretend: DEMO.pages.some((p) => /Pip is pretend/.test(p.text)), fbText: fb.pages.find((p) => p.kind === 'answer').text, foot: document.querySelector('.foot')?.textContent || ''
     };
   });
   check(o.hasLine && o.hasWq && !o.pretendInAsk, `v10 book: the prompt lacks "line" (${o.hasLine}) or "wonder_questions" (${o.hasWq}), or the book's own instructions still say Pip is pretend (${o.pretendInAsk})`);
@@ -5658,6 +5658,7 @@ async function v10Book(browser) {
   check(o.noLine.line === '' && o.noLine.same && o.oldWq === 0 && o.oldPrompt === 'Why is the sky blue?', `v10 book: an old book (no line, wonder_prompt) did not read as before ${JSON.stringify([o.noLine, o.oldWq, o.oldPrompt])}`);
   check(o.demoWords.every((n) => n >= 1 && n <= 12) && o.demoWq >= 2 && o.demoWq <= 3 && !o.demoWqName, `v10 book: DEMO lines have ${o.demoWords} words, ${o.demoWq} questions`);
   check(!o.demoPretend && !/Pip is pretend/.test(o.fbText) && !/Pip is pretend/.test(o.foot), 'v10 book: "Pip is pretend" is still on the sample page, the fallback answer page or the footer');
+  check(!(await kid.page.evaluate(() => /The facts are real/.test(document.body.innerText))), 'v10 book: the footer sentence is still on the page');
   // the book the child's tablet gets: lines kept, questions cleaned, and nothing about the child went to the AI (the guard throws on a leak)
   await ask(kid.page, 'Why is the sky blue?'); await kid.page.locator('#waitH').waitFor({ timeout: 8000 });
   const st = await stubStore(kid.page); failures.push(...kid.errs); await kid.page.close();
