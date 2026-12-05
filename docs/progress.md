@@ -95,6 +95,19 @@
     permission check, so the rule is not yet proven with a record in it.
   - Merged into `main` (fast-forward to 0762825) after a full smoke PASS and FONTS PASS on the merged result.
 
+- 2026-12-04 to 2026-12-05: **Version 10, the child's screens** (branch `claude/clever-ritchie-rfoody`, final app
+  commit `b93f6e2`). Design `docs/superpowers/specs/2026-12-04-version-10-child-screens-design.md`, plan
+  `docs/superpowers/plans/2026-12-04-version-10-child-screens.md`, mockup canvas version 1796412234-86c6.
+  - Built: lesson lines and "I wonder" questions in the book prompt (no "Pip is pretend"); full-screen reading
+    with subtitles and one Voice on/off button; the "I wonder…" and "See you next time!" end screens (reflection
+    and family note removed); the glowing cover on Home with the 30-second child check; the teacher's inbox
+    showing new items by itself every 30 seconds; review fixes (dictation guard, finished at the last page,
+    tapped question kept, focus-safe inbox, wonder questions in the teacher's check).
+  - How it was checked: each task by the engineer and the orchestrator's own full smoke run, fonts check and
+    screenshots; a whole-branch review by the reviewer, then fixes. Screening code byte-identical since the
+    plan (no held-out screening test needed). Final orchestrator run on `b93f6e2`: full smoke PASS (exit 0),
+    FONTS PASS. Not yet published.
+
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
   2026-11-27. Push new commits with `git push`.
@@ -151,28 +164,8 @@
 1. The user tries Version 9 on the iPhone: lesson text in whole lines, "Read to me" with the phone's own
    voice, and Refresh on the teacher's tablet. Then the rest of `docs/live-checks.md`. (The inbox gap is now
    covered by Refresh.)
-2. The child's screens redesign, Version 10 (brainstorming, decided so far on 2026-12-04):
-   - Home shows the question screen. Once the teacher approves a book, only that book's cover is on screen,
-     glowing slowly (still with reduced motion); several new books stack behind the oldest. Tapping opens where the
-     child stopped; after the last page the question screen returns and the book stays in the library. Before
-     approval a quiet line says "Your book is being made. Come back soon to check!" (user's wording, 2026-12-04).
-   - The child's tablet checks for approved books every 30 seconds, only while Home is on screen, never while a
-     book is open, and waits while the child is typing a question.
-   - The teacher's inbox checks every 30 seconds and shows new books in place without moving the screen; while the
-     teacher is typing a note or has an item open it lights "Refresh (n new)" instead.
-   - Moving through the book: option C, "a mix". The child turns the pages; the voice reads by itself when the one
-     speaker button is on; subtitles show the line being read with words lighting up.
-   - Lessons: no lesson box. Each lesson is one story line (about 12 everyday words at most) in the subtitles,
-     marked gently (a soft glow or a small leaf); the recap shows the three lesson lines again.
-   - End of the book: no "What did you find out?". After the recap, a last screen where Pip and the hero say
-     "I wonder…" with two or three AI-written questions growing from the topic, meant to inspire the child to tap
-     one or ask their own. Tapping one puts it in the question box (the child can change it), then the normal
-     screening and teacher inbox. Nothing to type on the last screen itself. Buttons: "Ask another question" and
-     "All done for now" (a calm "See you next time!" screen).
-   - "Pip is pretend" lines removed wherever a child sees them; the teacher's fact check keeps its mention.
-   - The family note at the end of a book is dropped (families get the Wonder Journey report and keepsake copy).
-   - Mockup: the canvas's "Version 10" row (7 artboards, drafted after handoff #5) is approved with one wording
-     change (canvas version 1796411157-ecbe). Next: the written design, then plan and build (approach A, one build).
+2. Publish Version 10 (built and checked, see Done) after the user says yes, with the probe-record live
+   access check; then the user tries it on the iPhone (cover, subtitles, Voice on, "I wonder…", page-turn speed).
 3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
    resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
 4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and

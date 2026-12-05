@@ -65,7 +65,8 @@ user can change.
 - "My books" is a button that opens a separate library.
 - Books are organised by subject automatically, and a child can start their own topics, where each
   new book builds on the earlier ones (user's choice of "subject shelves + child's own topics").
-- After reading: one short reflection and the family note, both simplified.
+- After reading (Version 10): the recap, then "I wonder…" with 2-3 questions the child can tap to ask, then
+  "Ask another question" or "All done for now". The reflection and family note were removed.
 - Harm and disclosure checks are locked on; the school ticks which sensitive topics are held for a
   teacher chat. An unticked topic still gets a book, which a teacher checks first. This is a
   deliberate, school-controlled exception to "nothing may lower a tier", for the topic list only.
@@ -143,10 +144,10 @@ child per tablet).
 - **The library** (from "My library"; Back returns Home): "My topics" first, with each of the
   child's topics as a shelf and a "Start a topic" button; then one shelf per subject that has books.
   Books still with the teacher show as "With your teacher".
-- **Reading**: the page and its painting, Back and Next, one small control for "I'll read / Read with
-  me / Read to me", and tap a word to hear it.
-- **After reading**: one reflection question ("What did you find out?", typed or spoken, optional),
-  then the family note with one button to copy or send it. Then back to Home.
+- **Reading** (Version 10): a full-screen painting with the words as subtitles, Back and Next, one
+  "Voice on / Voice off" button, and tap a word to hear it.
+- **After reading** (Version 10): "I wonder…" with tappable questions, "Ask another question" or "All
+  done for now". No reflection, no family note.
 - Safety messages for flagged questions are unchanged.
 - Motion respects "reduce motion": Pip then stays still beside the box.
 

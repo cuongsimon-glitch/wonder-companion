@@ -104,7 +104,7 @@ Track: `clues` (how many distinct facts found, and which kinds), `pipCondition` 
 | Muddle-through | Some clues found, some setbacks | Pip wins with a scrape and a laugh; the child's answer is partial and Pip notes what is still unknown |
 | Second-try | Few clues, many setbacks | Pip does not solve it yet, but knows the next thing to try; the story ends on "tomorrow we look again" with a clear next question |
 
-None of the endings says "wrong". The reflection and family note follow all three.
+None of the endings says "wrong". The "I wonder…" questions follow all three (Version 10).
 
 ### Rules for the AI story prompt
 

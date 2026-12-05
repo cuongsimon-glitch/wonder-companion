@@ -101,7 +101,6 @@ Causes: offline, the tablet not set up, no `db` storage, storage quota full, or 
 | Held (sensitive) | Alert plus held item | Until released or declined; deleted at the year-end sweep once handled |
 | Risk alert | Staff inbox only | Until the DSL marks it "Recorded in our safeguarding system"; the sweep then deletes it |
 | Voice | Not saved. Text from dictation only | None |
-| Reflections and family notes | Not stored (the family note is copied by the child) | None |
 | Read counts and settings | Child's shelf | With the books (keepsake copy, then deleted) |
 | Children's first names, avatars | Teacher-only storage (`children`) | Until the child leaves or the school deletes them |
 

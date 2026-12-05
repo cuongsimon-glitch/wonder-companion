@@ -66,8 +66,6 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   "my friend" (or `[HERO]` on their own tablet) in text sent to the AI, so a question about a rose
   may read oddly. Privacy wins over meaning (decided 2026-12-01). The same happens in the AI fact
   check's text.
-- The optional "What did you find out?" reflection is not screened and never reaches a teacher. By
-  design (see `docs/safety.md`).
 - The page on a child's tablet runs with the teacher's account, so someone using browser tools on it
   could read teacher-only storage. The PIN and the page's own screens keep children out in normal
   use; they are not a lock.
@@ -85,7 +83,10 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
   than 40 characters typed twice may be filed twice (errs towards the teacher seeing it). A child
   tablet that cannot read its records files with age 7-9.
 - The teacher's fact-check summary shows only after the book has been opened once (by design).
-- **The open inbox does not add new items by itself.** The teacher's tablet reads every child's waiting
+- **Version 10 (2026-12-05): the open inbox now adds new items by itself** every 30 seconds when the
+  teacher is not busy (typing a note, a row or check open, keyboard focus on a row); while busy, the
+  Refresh button lights as below. The history of the problem follows.
+- **(Before Version 10) The open inbox did not add new items by itself.** The teacher's tablet reads every child's waiting
   books, questions and alerts when the inbox is drawn. While it stays open, the 2-minute refresh updates
   only the "Teacher (n)" count (and urgent banners). A new book appears in the list after the teacher
   leaves and reopens the inbox, or does something that redraws it. Seen 2026-12-01 with
@@ -197,3 +198,22 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
 - The test for the side peekers having no hard cut at 1100 px is a screenshot to look at, not an
   assertion. A child named like a common word (such as "Pip") would trip the name-leak guard.
 - PASS doesn't judge whether a picture matches its text: look at the screenshots.
+
+## Version 10 (2026-12-05)
+- **The watercolour painting is heavy full-screen.** On this test machine a page turn took 1-1.5 s before
+  the fix; page turns are now capped at about half a second (the new page simply appears on a slow
+  tablet) and the picture's action starts after the turn. Idle pages still repaint the full-screen
+  filtered picture for the gentle loops. Check page turns and idling on a real iPhone/iPad.
+- **The subtitle bar covers the bottom of the picture** on a wide screen (feet and ground on wordy
+  pages), as in the mockup. On a phone the picture sits whole above the bar, with empty space around it.
+- **Picture labels near the top can sit under the top buttons** (e.g. "warmth sensor" under "Voice off"
+  on the sample's answer page at 1280x800). Cosmetic; seen in the final screenshots.
+- **A database read that never answers** (rather than failing) holds the child's 30-second check (the
+  existing `reviewBusy` guard), so a newly approved book only shows after a reload. Safe: nothing
+  changes on screen.
+- **A waiting cover blocks new questions** until the child reaches the book's last page (user's
+  choice). A child who does not want to finish can only be helped by the teacher. If this proves a
+  problem, the alternative was a small "Ask something else" link.
+- **A tapped "I wonder" question while another book is waiting** is kept in memory only and appears in
+  the box after the waiting books; a reload loses it (by design: nothing new is stored).
+- **`resuming (slow database)`** smoke part still fails now and then in full runs and passes alone.

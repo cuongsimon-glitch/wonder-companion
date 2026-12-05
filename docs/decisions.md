@@ -199,7 +199,7 @@ Each entry gives the date, the decision and the reason.
   the design's "from 1 July"; with no end date the inbox would be cluttered for ever. The page asks
   for the `downloads` capability at start-up; the teacher is asked for consent at the first save. The
   save call is `save({filename, data})` (checked against `downloads.d.ts`).
-- 2026-12-01: **The child's reflection is optional and not screened.** It is scrubbed of personal
+- 2026-12-01 (superseded by Version 10, 2026-12-04: the reflection and family note were removed): **The child's reflection is optional and not screened.** It is scrubbed of personal
   details, not stored, not sent to the AI and never reaches a teacher; it only goes into the family
   note the child copies. By design (the question was already read by a teacher); documented in
   `docs/safety.md`.
@@ -261,3 +261,10 @@ Each entry gives the date, the decision and the reason.
 - 2026-12-04: **Version 10 child's screens, decided so far:** the glowing cover replaces the question screen once a
   book is approved; 30-second background checks that never move the screen while someone is typing or reading;
   option C for reading; lessons as one short story line in the subtitles with a gentle marker. Details in progress.md.
+- 2026-12-05: **Version 10 build calls** (from the review): a waiting cover counts as finished once the
+  child reaches the last page (stored `lastPage`), not only when every page was seen; no Home redraw
+  while dictation is listening; a tapped "I wonder" question is kept in memory if another cover is
+  waiting; keyboard focus on an inbox row counts as busy; the teacher's book check lists the "I wonder"
+  questions, since a child reads them; the lesson `line` is shown with its fact in the check and in the
+  AI fact check. Page turns are capped at about half a second because the full-screen painting is heavy.
+- 2026-12-05: **The "I wonder" screen has a Back button** to the recap (the engineer's addition, kept).
