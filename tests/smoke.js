@@ -5675,6 +5675,8 @@ async function v10Book(browser) {
   await t.page.locator('#approve').waitFor();
   const lis = await t.page.locator('#lessonList li').allTextContents();
   check(lis.length === 3 && /Sunlight looks white but is made of many colours/.test(lis[0]) && /Sunlight hides every colour/.test(lis[0]) && /Blue light comes from everywhere/.test(lis[2]), `v10 book: the check's lessons do not show each fact and line: ${JSON.stringify(lis)}`);
+  const wqs = await t.page.locator('#wonderQs li').allTextContents(); // the questions at the end of the book are child-facing words the teacher also reads
+  check(JSON.stringify(wqs) === JSON.stringify(['Do owls see at night?', 'Why is the sunset red?', 'Why is grass green?']) && /Questions at the end of the book/.test((await t.page.locator('.check-grid').textContent()) || '') && (await t.page.locator('#wonderQs input').count()) === 0, `v10 book: the check lists the end-of-book questions as ${JSON.stringify(wqs)}`);
   await noJunkText(t.page, 'v10 book check'); failures.push(...t.errs); await t.page.close();
   // the sample book on a child's tablet: no "Pip is pretend" on the answer page
   const { page, errs } = await openPageWith(browser, {}); await openSample(page);
@@ -5930,6 +5932,18 @@ async function v10End(browser) {
   check(ik.length === 1 && kst[ik[0]].kind !== 'question' && !!kst[ik[0]].book && kst[ik[0]].status === 'pending' && kst[ik[0]].question === first && kst['reviews/c_zoe01'].pending === 1, `v10 end: the tapped question did not reach the teacher's inbox like a typed one: ${JSON.stringify(ik.map((k) => ({ kind: kst[k].kind, status: kst[k].status, q: kst[k].question })))}`);
   check((await K.page.evaluate(() => window.__stub.log.prompts.length)) === 1 && (await K.page.evaluate(() => window.__stub.log.classify.length)) >= 1, 'v10 end: a tapped question did not go through the safety check and the book prompt once');
   failures.push(...K.errs); await K.page.close();
+  // 5) a question tapped while another approved book still waits is kept (words and topic, in memory) and lands in the box when the question screen shows
+  const W = await openPageWith(browser, { viewport: { width: 1280, height: 900 }, opts: { names: NAMES, classifierTier: 'safe' }, session: { uid: 'c_amira' }, seed: { books: [
+    { uid: 'c_amira', id: 'book-w1', title: 'First Waiting', topicId: 't_volc1', reads: 0, createdAt: 10, bookFields: { wonder_questions: ['How hot is lava?', 'Can a volcano sleep?'] } },
+    { uid: 'c_amira', id: 'book-w2', title: 'Second Waiting', reads: 0, createdAt: 20, bookFields: { wonder_questions: ['Why is snow cold?'] } }], store: { 'topics/c_amira/items/t_volc1': { name: 'Volcanoes', createdAt: 5 } } }, waitFor: '#newCover' });
+  await W.page.locator('#newCover').click(); await W.page.waitForSelector('#page'); await toWonder(W.page);
+  await W.page.locator('.wonderq').first().click(); await W.page.locator('#newCover').waitFor({ timeout: 6000 }).catch(() => failures.push('v10 end: with a second book waiting, its cover did not show after a tapped question'));
+  check((await W.page.locator('#newCover').getAttribute('aria-label')) === 'Open Second Waiting' && (await W.page.locator('#q').count()) === 0, 'v10 end: the second waiting cover is not the screen after a tapped question');
+  await W.page.locator('#newCover').click(); await W.page.waitForSelector('#page'); await toWonder(W.page);
+  await W.page.locator('#askAnother').click(); await W.page.locator('#q').waitFor({ timeout: 6000 }).catch(() => failures.push('v10 end: after the last waiting book Home did not show the question box'));
+  check((await W.page.locator('#q').inputValue()) === 'How hot is lava?' && ((await W.page.locator('#inTopic').textContent().catch(() => '')) || '').replace(/\s+/g, ' ').trim().startsWith('In my topic: Volcanoes'), `v10 end: the tapped question and topic were lost while another book waited: "${await W.page.locator('#q').inputValue().catch(() => '')}"`);
+  check((await W.page.evaluate(() => window.__stub.log.prompts.length + window.__stub.log.classify.length + window.__stub.log.asks.length)) === 0, 'v10 end: something was sent before "Make my book"');
+  failures.push(...W.errs); await W.page.close();
 }
 async function openLibAndSample(page) { // from Home (or the goodbye) back into the sample book
   if (await page.locator('#backHome').count()) { await page.locator('#backHome').click(); await page.locator('#q').waitFor(); }
@@ -6184,6 +6198,10 @@ async function v10Inbox(browser) {
   await addBook('book-eight', 'Why is the moon bright?');
   await p.evaluate(() => { delete document.visibilityState; window.__ivs.filter((x) => x.ms === 30000).forEach((x) => x.f()); });
   await waitRows(5, '(d) the timer\'s own check did not list a new book by itself');
+  // review fix: keyboard focus on a row's button (not a field) is also busy: no redraw, the button lights, the focus stays
+  const rowBtn = p.locator('[data-question-review="qowl"] [data-act="raise-open"]'); await rowBtn.focus();
+  await addBook('book-nine', 'Why is the sky dark at night?'); await tick(); await still(5, 'the inbox was redrawn while a keyboard user had focus on a row button');
+  check((await label()) === 'Refresh (1 new)' && (await rowBtn.evaluate((n) => n === document.activeElement)), `v10 inbox: focus on a row button: the button reads "${await label()}" or the focus moved`);
   failures.push(...T.errs); await p.close();
 }
 
@@ -6495,6 +6513,27 @@ async function v10Home(browser) {
   check(await shelfHas(F2.page, 'book-rf2'), '(f): the second approved book never reached the shelf'); await F2.page.waitForTimeout(300);
   check(await F2.page.evaluate(() => document.querySelector('#q')?.value === 'why is the moon' && !document.querySelector('#coverHome')), '(f): words in the box (without focus) were thrown away');
   failures.push(...F2.errs); await F2.page.close();
+
+  // (f2) review fix: the microphone is listening (the box looks empty and unfocused): Home stays; once dictation stops the cover shows
+  const D = await openPageWith(browser, { opts: { names, dictation: true }, viewport: { width: 1280, height: 800 } });
+  await settled(D.page); await btn(D.page, 'Say it out loud').click();
+  check(await D.page.evaluate(() => window.__stub.log.dictStops === 0 && document.activeElement?.id !== 'q' && document.querySelector('#q').value === ''), '(f2): the box is not empty and unfocused while the microphone listens');
+  await addApproved(D.page, 'book-rd1', 'Dictating Book', 1000); await D.page.evaluate(() => window.__childCheck());
+  check(await shelfHas(D.page, 'book-rd1'), '(f2): the approved book never reached the shelf'); await D.page.waitForTimeout(300);
+  check(await D.page.evaluate(() => !!document.querySelector('#q') && !document.querySelector('#coverHome')), '(f2): Home was redrawn under a child who is dictating');
+  await btn(D.page, 'Say it out loud').click({ timeout: 2000 }).catch(() => {}); await D.page.waitForFunction(() => window.__stub.log.dictStops > 0, null, { timeout: 4000 }).catch(() => {});
+  await D.page.evaluate(() => window.__childCheck());
+  await D.page.locator('#newCover').waitFor({ timeout: 8000 }).catch(() => failures.push('(f2): after dictation stopped the cover never came'));
+  failures.push(...D.errs); await D.page.close();
+
+  // (k) review fix: a book counts as finished once its last page was reached (by its dot, not every page seen): after "I wonder…" and "Ask another question" Home asks
+  const Lk = await openPageWith(browser, { opts: { names }, seed: { books: [{ uid: 'c_test', id: 'book-k1', reads: 0, title: 'Last Page Book', createdAt: 5 }] }, viewport: { width: 1280, height: 800 }, waitFor: '#newCover' });
+  await Lk.page.locator('#newCover').click(); await Lk.page.waitForSelector('#page');
+  await Lk.page.locator('.dot[data-i="12"]').click(); await waitPage(Lk.page, 12);
+  await Lk.page.locator('#toWonder').click(); await Lk.page.locator('#askAnother').click();
+  await Lk.page.locator('#q').waitFor({ timeout: 6000 }).catch(() => failures.push('(k): after the last page, "I wonder…" and "Ask another question", Home still showed the same cover'));
+  check((await Lk.page.locator('#coverHome').count()) === 0, '(k): the cover came back after the last page was reached');
+  failures.push(...Lk.errs); await Lk.page.close();
 
   // (g) Review Focus 5: the read fails: nothing changes and no error shows; when it works the cover comes
   const G = await openPageWith(browser, { opts: { names }, viewport: { width: 1280, height: 800 } });

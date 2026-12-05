@@ -140,7 +140,7 @@
   The teacher PIN is a gate in the page (press and hold the child's name for 3 seconds, then the PIN): it keeps set-up and tablet assignment away from children, but the account behind the page is the teacher's. The PIN is never stored; only its salted hash is, and 5 wrong tries lock the box for 5 minutes.
   Because the page on a child's tablet runs with the teacher's account, the rules cannot tell a child's page from the teacher's: nothing in the page lets a child reach a teacher screen, but this is a limit of the prototype and not a lock. -->
 <style>
-/* An animated storybook. Home -> Library -> Teacher check -> Read the book -> What did you find out? -> Family note.
+/* An animated storybook. Home -> Library -> Teacher check -> Read the book -> I wonder... -> Goodbye.
    UI colours are tokens (light and dark). The painted pictures use their own literal colours. */
 :root {
   --paper: #f4f6f1;
@@ -335,7 +335,6 @@ button { font: inherit; cursor: pointer; border: none; color: inherit; }
 .dot[data-tone="down"] { color: #f4a3a0; }
 .dot[aria-current="page"]::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 4px; border-radius: 99px; background: #fff7e6; }
 .dot[aria-current="page"] svg { transform: scale(1.3); }
-.nb-label { font-size: .8rem; color: var(--ink-soft); text-align: center; flex: 1 1 100%; order: 4; }
 .savednote { font-size: .8rem; color: var(--ink-soft); }
 
 
@@ -3654,7 +3653,7 @@ function renderUnreachable() {
 }
 /* ---------- Home: the child's first screen ---------- */
 const ageNow = () => (Store.role === "child" && School.child() ? School.child().age : "7–9"); /* the child's own age band from their profile; the teacher's tablet, trying Home out, uses 7–9 */
-const waitingCover = (e) => !e.sample && e.state?.approved === true && !(e.state.reads > 0); /* approved by a teacher and not read to the last page yet: its cover waits on Home */
+const waitingCover = (e) => !e.sample && e.state?.approved === true && !(e.state.reads > 0) && e.state.lastPage !== e.book.pages.length - 1; /* approved by a teacher and the child has not yet reached its last page: its cover waits on Home */
 const isNew = waitingCover;
 const newCount = () => Store.shelf().filter(isNew).length;
 /* ---------- "Start a topic": the name is scrubbed and screened exactly like a question ---------- */
@@ -3960,6 +3959,7 @@ function renderAsk(prefill, opt = {}) {
 }
 const waitingCovers = () => Store.shelf().filter(waitingCover).sort((a, b) => (a.state.createdAt || 0) - (b.state.createdAt || 0)); /* the oldest approved book first: it goes in the middle */
 let homeKey = ""; /* the covers Home was drawn with */
+let tapped = null; /* an "I wonder" question the child tapped: { q, tid }, in memory only, put in the box when the question screen next shows (maybe after more waiting books) */
 const makingNow = () => [...Store.reviews.values()].some((r) => r.kind !== "question" && r.status === "pending"); /* a sent question's book a teacher has not approved yet */
 const makingLine = () => el("p", { class: "making", id: "bookMaking", role: "status", text: "Your book is being made. Come back soon to check!" });
 function renderCovers(child, covers) { /* a book is waiting: its cover alone, glowing; no question box until it has been read to the end */
@@ -3979,6 +3979,7 @@ function renderHome(prefill, keep) {
   document.body.dataset.home = "1"; panel.classList.add("homepanel");
   const covers = child ? waitingCovers() : []; homeKey = covers.map((e) => e.id).join(",");
   if (covers.length) { renderCovers(child, covers); return; }
+  if (tapped) { if (!prefill) prefill = tapped.q; if (tapped.tid) state.topicId = tapped.tid; tapped = null; }
   const ta = el("textarea", { id: "q", rows: "2", maxlength: "500", placeholder: "Type here, or tap the microphone" });
   ta.value = prefill ?? state.question;
   const status = el("p", { class: "status", id: "askStatus" });
@@ -4013,8 +4014,8 @@ function renderHome(prefill, keep) {
 }
 function homeSync() { /* something about the books became known: the waiting line and the library badge change in place; Home becomes (or stops being) the cover only when the waiting covers changed and the question box is empty and not focused */
   if (state.step !== "ask" || Store.role !== "child") return;
-  const q = $("#q");
-  if (($("#coverHome") || q) && coverKey() !== homeKey && (!q || (q.value === "" && document.activeElement !== q))) { renderAsk(""); return; }
+  const q = $("#q"); let mic = false; try { mic = !!dict?.active(); } catch {} /* the microphone is listening: the box looks empty and unfocused, but the child is speaking into it */
+  if (($("#coverHome") || q) && coverKey() !== homeKey && (!q || (q.value === "" && document.activeElement !== q && !mic))) { renderAsk(""); return; }
   const line = $("#bookMaking"), go = $("#askStatus");
   if (go && makingNow() !== !!line) { if (line) line.remove(); else go.after(makingLine()); }
   homeBadge();
@@ -4291,6 +4292,7 @@ function renderLoading(note) {
 
 /* ---------- teacher check ---------- */
 /* what a teacher checks: the flags, the question and answer, the lessons with their facts, the materials and the pages. pfx is null (no ids) or a prefix for the ids. */
+const wonderQs = (book) => (Array.isArray(book.wonder_questions) && book.wonder_questions.length ? book.wonder_questions : [book.wonder_prompt]).filter((q) => typeof q === "string" && q.trim() && !q.includes("[")).slice(0, 3); /* an old book has one prompt; a name or a [HERO] never gets this far */
 function checkSections(book, pfx = "", { ticks = true } = {}) { /* ticks: false on the teacher's check screen, where each fact has its own "I've checked this" in the fact check */
   const I = (n) => (pfx == null ? {} : { id: pfx + n });
   const flags = book.flags || bookFlags(book);
@@ -4309,7 +4311,8 @@ function checkSections(book, pfx = "", { ticks = true } = {}) { /* ticks: false 
     el("div", { class: "check-grid" },
       el("div", {}, el("b", { text: "The question" }), el("p", { text: book.question || state.question }), el("b", { text: "Learning aim" }), el("p", { text: book.learning_aim || "Not given" })),
       el("div", { ...I("answerBox") }, el("b", { text: "The plain answer the book gives" }), el("p", { class: "answer-box", text: book.answer })),
-      el("div", {}, el("b", { text: "The lessons (tick each fact you have checked)" }), lessons),
+      el("div", {}, el("b", { text: "The lessons (tick each fact you have checked)" }), lessons,
+        wonderQs(book).length ? el("b", { text: "Questions at the end of the book" }) : null, wonderQs(book).length ? el("ul", { ...I("wonderQs") }, wonderQs(book).map((q) => el("li", { text: q }))) : null), /* child-facing words the AI wrote: plain text, nothing to tick */
       el("div", {}, el("b", { text: "Facts behind the book" }), facts),
       el("div", {}, el("b", { text: "Materials" }), el("ul", {}, (book.materials.length ? book.materials : ["None needed"]).map((m) => el("li", { text: m }))), el("b", { text: "Away-from-screen activity" }), el("p", { text: book.at_home }))),
     el("div", {}, el("b", { text: "Page by page" }), outline)
@@ -4576,10 +4579,10 @@ function endScreen(step, build) { /* both end screens sit in the reader: the boo
   pageFlow(++R.run); /* with the voice on, the words are read when the screen opens */
 }
 function renderWonder() {
-  const book = R.book, qs = (Array.isArray(book.wonder_questions) && book.wonder_questions.length ? book.wonder_questions : [book.wonder_prompt]).filter((q) => typeof q === "string" && q.trim() && !q.includes("[")).slice(0, 3); /* an old book has one prompt; a name or a [HERO] never gets this far */
+  const book = R.book, qs = wonderQs(book);
   const topic = book.topicId || null;
   endScreen("wonder", (txt, words) => {
-    const pick = (q) => { if (topic) state.topicId = Topics.canon(topic); renderAsk(q); }; /* Home with the words in the box: nothing is sent until "Make my book" */
+    const pick = (q) => { tapped = { q, tid: topic ? Topics.canon(topic) : null }; renderAsk(q); }; /* Home with the words in the box: nothing is sent until "Make my book" */
     txt.append(words(el("h2", { class: "wonderh", id: "wonderH" }), "I wonder…"));
     if (qs.length) {
       txt.append(el("div", { class: "wonderlist", id: "wonderList" }, qs.map((q) => el("button", { class: "wonderq", type: "button", onclick: () => pick(q) }, words(el("span", { class: "wq" }), q)))));
@@ -4855,11 +4858,11 @@ function inboxRestore(snap) {
     if (was.raise && r) r.hidden = false;
   }
 }
-/* Is the teacher in the middle of something the inbox must not move under? A note being typed (focused, or with words in it), a row opened (its form or its detail), a save in progress, a drawing or a refresh. The check screen and Set-up are not the inbox, so nothing is drawn behind them. */
+/* Is the teacher in the middle of something the inbox must not move under? A control in a row has the keyboard focus, or a note has words in it, a row opened (its form or its detail), a save in progress, a drawing or a refresh. The check screen and Set-up are not the inbox, so nothing is drawn behind them. */
 function teacherBusy(own) { /* own: asked by the refresh itself, which is the one refreshing */
   if (state.step !== "teacher" || Teacher.drawing || (Teacher.refreshing && !own) || !$("#inboxRefresh")) return true;
   const rows = $$(INBOX_ROWS), a = document.activeElement;
-  return rows.some((r) => r.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)
+  return rows.some((r) => r.contains(a) /* focus on any control in a row, a button too: a keyboard user keeps their place */
     || $$("input[type=text],textarea", r).some((f) => f.value.trim())
     || $$(".flag-detail:not([hidden])", r).length > 0
     || (!r.hasAttribute("data-held-noalert") && $$(".raisebox:not([hidden])", r).length > 0)
@@ -6659,7 +6662,7 @@ function renderTabletChecks(kind, cid) {
   const nm = kind === "child" ? School.children.get(cid)?.name || "This child" : "";
   const rows = {
     saving: { good: "Saving works", bad: "Saving doesn’t work", fix: "Check this tablet is signed in to claude.ai with your teacher account and is online, then press Check again.", ok: "Books and questions can be saved from this tablet." },
-    tts: { good: "Read-aloud works", bad: "Read-aloud isn’t available", fix: CHROME_FIX, ok: "“Read to me” can speak the pages." },
+    tts: { good: "Read-aloud works", bad: "Read-aloud isn’t available", fix: CHROME_FIX, ok: "Voice on can read the pages aloud." },
     dictation: { good: "Voice typing works", bad: "Voice typing isn’t available", fix: CHROME_FIX, ok: "The microphone button will show next to the question box." }
   };
   const nodes = {};
