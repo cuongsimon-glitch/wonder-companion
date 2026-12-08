@@ -4051,7 +4051,7 @@ const unsetIdle = () => Store.role === "unset" && state.step === "ask" && docume
 async function unsetCheck() {
   if (!unsetIdle()) return;
   await School.load();
-  if (unsetIdle()) Store.changed(); /* the teacher may have begun a pick while the read was out: then leave the screen alone */
+  if (unsetIdle() && unsetSigNow !== unsetSig()) Store.changed(); /* only when the names changed (else the sample book would be redrawn under a tap), and never if the teacher began a pick while the read was out */
 }
 setInterval(() => unsetCheck(), CHILD_CHECK_MS);
 document.addEventListener("visibilitychange", () => unsetCheck());
