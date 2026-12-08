@@ -284,3 +284,10 @@ Each entry gives the date, the decision and the reason.
   no child's name sent). Not in this version: the page makes no outside requests, to keep children's data in.
 - 2026-12-08: **Set-up's "This tablet" names update at once** when children are added or removed (user found a new
   child missing from "Who is this tablet for?" until Set-up was reopened).
+- 2026-12-08: **A "Class" button on the teacher's inbox** (user: "adding an option for the teacher to add and remove
+  students after the set up will be useful"; chose the recommended Class button). It opens Set-up's own class part
+  alone ("Your class": add, age range, Books, Remove), without the town, safety, PIN or "This tablet" parts, behind
+  the same guard as Set-up. One copy of the class code, not two.
+- 2026-12-08: **A tablet waiting to be set up re-reads the class list** every 30 seconds and when its screen comes
+  back (found while fixing the "This tablet" names: names added on another tablet only appeared after a reload). It
+  redraws only when the names changed, and never while the PIN box is open or a pick is under way.

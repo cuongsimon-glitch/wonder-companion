@@ -127,6 +127,26 @@
 - Version ids at the end of 2026-12-05: live app `1796511532-a4f7` (Version 10.1); mockup canvas
   `1796479655-53ba` (it changed after this session's last canvas publish, `1796412234-86c6`, not by Claude;
   read the canvas files before the next canvas publish).
+- 2026-12-08: **Version 10.2** (branch `claude/adoring-cori-s0mwyn`). From the user's iPhone test and two requests:
+  - Set-up's "This tablet" names ("Who is this tablet for?") update at once when children are added or removed
+    (user: a new child didn't show there until Set-up was reopened). Builder, `6417e24`.
+  - Read-aloud: where Claude's voice isn't offered, the tablet's own voice prefers a downloaded "Premium", then
+    "Enhanced" voice (on-device only, `en-GB` first). Builder, `3848ac4`. Real iPhone voices not tested yet.
+  - A **Class** button on the teacher's inbox (Set-up · Class · Refresh) opens "Your class" alone: add children,
+    change an age range, Books, Remove, and "Back to the inbox" (user asked for adding and removing children after
+    set-up to be easier). A tablet waiting to be set up re-reads the class list every 30 seconds and when the screen
+    comes back, only redrawing if the names changed and never while the PIN box is open or a pick is under way.
+    Engineer, `60cecea`; reviewer: nothing must-fix, one minor fix applied (`bc459f1`); smoke part `classView`.
+  - The page's search description added (`e45716e`), as the publishing guide asks.
+  - Checked by the orchestrator: full smoke PASS (exit 0) on `bc459f1`, FONTS PASS and the `setupFlow`, `classView`,
+    `deviceVoice` parts PASS on `e45716e`; class view screenshots looked at (1280 and 390, light and dark).
+  - Published 2026-12-08 as version id 1796739535-88c1 (same URL, contract 0.2.99, same six capabilities and
+    admin-only rule). Before publishing, the live version was the recorded `1796511532-a4f7`; its file differs from
+    `1ce7273` only by a short head line the server adds. Access check with `probe/access-check-2026-12-08`: owner
+    could read and list it; `interact` get and `view` list found nothing; `interact` update and new write refused,
+    record unchanged; then deleted, collection empty. The live database held 21 documents before the check.
+- Version ids at the end of 2026-12-08: live app `1796739535-88c1` (Version 10.2); mockup canvas not changed by this
+  session (last seen `1796479655-53ba`).
 
 ## Repository
 - GitHub: https://github.com/cuongsimon-glitch/wonder-companion (public since 2026-11-27), `main` pushed
@@ -184,8 +204,9 @@
 1. The user tries Version 9 on the iPhone: lesson text in whole lines, "Read to me" with the phone's own
    voice, and Refresh on the teacher's tablet. Then the rest of `docs/live-checks.md`. (The inbox gap is now
    covered by Refresh.)
-2. The user tries Version 10 on the iPhone: the glowing cover, subtitles, Voice on, "I wonder…", page-turn
-   speed, and the teacher's inbox showing new books by itself.
+2. The user tries Version 10.2 on the iPhone: the glowing cover, subtitles, Voice on (with a downloaded
+   Premium or Enhanced voice), "I wonder…", page-turn speed, the teacher's inbox showing new books by itself,
+   the Class button, and a new child appearing straight away in "This tablet".
 3. Worries about home: a record of worries a child mentions, patterns over time, the designated person
    resolves or escalates, and a page per child on the teacher's tablet with comments. Must keep every safety rule.
 4. School decisions still open: the safety lead's (DSL's) name, a DPIA with retention periods, and

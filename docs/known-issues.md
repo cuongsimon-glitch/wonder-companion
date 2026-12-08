@@ -222,3 +222,17 @@ Grouped by topic. "Teacher" means the person on the teacher's own tablet.
 - **`subjectsTopics` waited for the question box** after a teacher's approval, but Home now shows the glowing
   cover then, so the wait timed out depending on timing (fixed 2026-12-05 in `1ce7273`). Tests that act on a
   child's Home after an approval must expect the cover.
+
+## Version 10.2 (2026-12-08)
+- On a brand-new school's very first tablet, "This is the teacher's tablet" waits up to 8 seconds for the PIN
+  check with no PIN box open. If the class list changes during that wait, the 30-second re-read can redraw the
+  screen and a "could not be set up" message would be lost (success is unaffected). Narrow; left as is.
+- Adding or removing a child in Set-up redraws "This tablet", so an old "That tablet could not be set up" message
+  there disappears. Harmless.
+- Test gaps (reviewer): the class view's PIN guard is the same as Set-up's but no test opens it directly on a
+  child's tablet; the re-read's "pick under way" guard and its 30-second timer are not exercised by a test.
+- The live copy's file never matches the repo's byte for byte: the server adds a short head line at the top. Check
+  the live version id (and read the top lines if in doubt), not the file's hash.
+- Whether the Claude iPhone app lets the page use a downloaded Premium or Enhanced voice is not known yet (stand-in
+  voices only).
+
