@@ -6252,6 +6252,10 @@ function installSpeech() {
   if (cfg.late) setTimeout(() => { voices = cfg.voices.map((v) => ({ ...v })); synth.dispatchEvent(new Event('voiceschanged')); }, 300);
 }
 const DANIEL = { name: 'Daniel', lang: 'en-GB', localService: true }, GOOGLE = { name: 'Google UK English Female', lang: 'en-GB', localService: false };
+const DANIEL_E = { name: 'Daniel (Enhanced)', voiceURI: 'com.apple.voice.enhanced.en-GB.Daniel', lang: 'en-GB', localService: true };
+const SERENA_P = { name: 'Serena (Premium)', voiceURI: 'com.apple.voice.premium.en-GB.Serena', lang: 'en-GB', localService: true };
+const AVA_P = { name: 'Ava (Premium)', voiceURI: 'com.apple.voice.premium.en-US.Ava', lang: 'en-US', localService: true };
+const NET_P = { name: 'Premium Network Voice', voiceURI: 'network.premium.en-GB', lang: 'en-GB', localService: false };
 async function deviceVoice(browser) {
   const open = (speech, extra = {}) => openPageWith(browser, { opts: { speech, noTts: true, ...extra }, init: installSpeech, viewport: { width: 1100, height: 760 } });
   const log = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__speech || { speaks: [], primers: [], cancels: 0, queued: 0 })));
@@ -6370,6 +6374,16 @@ async function deviceVoice(browser) {
   check(cc.ok === 'false' && /Read-aloud isn’t available/.test(cc.text) && /Chrome/.test(cc.text), `device voice: with only a network voice the check reads "${cc.text}"`);
   check((await log(c3.page)).speaks.length === 0, 'device voice: the checks spoke with a network voice');
   failures.push(...c3.errs); await c3.page.close();
+  // (f) the most natural on-device voice: en-GB first, then Premium, then Enhanced; a network voice is never used, however good its name
+  const pickVoice = async (voices) => { const p = await open({ voices }); await openSample(p.page); await p.page.locator('#nextBtn').click(); await waitPage(p.page, 1); await voiceOn(p.page); await p.page.waitForFunction(() => window.__speech && window.__speech.speaks.length > 0, null, { timeout: 4000 }).catch(() => {}); const l = await log(p.page); failures.push(...p.errs); await p.page.close(); return l; };
+  const fa = await pickVoice([DANIEL, DANIEL_E, SERENA_P, NET_P]);
+  check(fa.speaks.length > 0 && fa.speaks.every((x) => x.voice === 'Serena (Premium)'), `device voice: with Daniel, Daniel (Enhanced), Serena (Premium) and a network voice it spoke with ${JSON.stringify(fa.speaks.slice(0, 1).map((x) => x.voice))}, expected Serena (Premium)`);
+  const fb = await pickVoice([DANIEL, DANIEL_E]);
+  check(fb.speaks.length > 0 && fb.speaks.every((x) => x.voice === 'Daniel (Enhanced)'), `device voice: with Daniel and Daniel (Enhanced) it spoke with ${JSON.stringify(fb.speaks.slice(0, 1).map((x) => x.voice))}, expected Daniel (Enhanced)`);
+  const fc = await pickVoice([AVA_P, DANIEL]);
+  check(fc.speaks.length > 0 && fc.speaks.every((x) => x.voice === 'Daniel'), `device voice: with Ava (Premium, en-US) and Daniel it spoke with ${JSON.stringify(fc.speaks.slice(0, 1).map((x) => x.voice))}, expected Daniel (en-GB first)`);
+  const fd = await pickVoice([NET_P]);
+  check(fd.speaks.length === 0, `device voice: with only a network Premium voice ${fd.speaks.length} utterances were spoken, expected none (as with a network voice alone)`);
   // (d) Claude's tts is there as well: it speaks, and the device voice is never touched
   const d = await open({ voices: [DANIEL] }, { noTts: false });
   await openSample(d.page); await d.page.locator('#nextBtn').click(); await waitPage(d.page, 1);

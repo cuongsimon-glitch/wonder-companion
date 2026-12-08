@@ -3022,7 +3022,8 @@ let sampleFn = null, tts = null, dict = null, dbCap = null, userCap = null, dlCa
 let ttsKind = null; /* "claude" (Claude's own voice), "device" (this tablet's own on-device voice) or null (no voice: captions only) */
 
 /* The tablet's own voice, for where Claude's "tts" is not there (the Claude phone apps, Safari). It uses the browser's speechSynthesis with on-device voices
-   only (localService), so no words leave the tablet. It has the same shape as Claude's tts, so the reader does not know the difference. Returns null if there is no such voice. */
+   only (localService), so no words leave the tablet. It has the same shape as Claude's tts, so the reader does not know the difference. Returns null if there is no such voice.
+   Prefers en-GB, then Premium, then Enhanced voices. */
 async function deviceVoice() {
   let synth, Utt;
   try { synth = window.speechSynthesis; Utt = window.SpeechSynthesisUtterance; } catch { return null; }
@@ -3036,7 +3037,9 @@ async function deviceVoice() {
   });
   const local = voicesNow().filter((v) => v && v.localService === true); /* never a voice that sends the words to a server */
   const langOf = (v) => String(v.lang || "").toLowerCase().replace("_", "-");
-  const voice = local.find((v) => /^en-gb/.test(langOf(v))) || local.find((v) => /^en(-|$)/.test(langOf(v))) || null;
+  const q = (v) => { const s = `${v.voiceURI || ""} ${v.name || ""}`.toLowerCase(); return /premium/.test(s) ? 0 : /enhanced/.test(s) ? 1 : 2; }; /* quality rank: Premium, then Enhanced, then any */
+  const best = (list) => list.reduce((b, v) => (!b || q(v) < q(b) ? v : b), null); /* ties keep the browser's order */
+  const voice = best(local.filter((v) => /^en-gb/.test(langOf(v)))) || best(local.filter((v) => /^en(-|$)/.test(langOf(v)))) || null;
   if (!voice) return null;
   const H = { line: [], pos: [], state: [] };
   const fire = (k, a) => H[k].forEach((f) => { try { f(a); } catch {} });
