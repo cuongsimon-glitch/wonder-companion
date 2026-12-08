@@ -198,6 +198,9 @@
    several signs (reads alone or turns Voice on, words tapped for help, depth of questions, returning to a
    topic). When the criteria are met the app suggests a move up and the teacher confirms every move. The level is
    never shown to the child or the family. A child can be at different levels for different interests (later).
+   Also for this version (agreed 2026-12-08): a professional storyteller voice for read-aloud (a natural-sounding
+   voice service run from the school's own server). Needs a DPIA and a contract with the voice company, and the
+   child's name must not be sent to it.
 
 6. **For future versions (user, 2026-12-05):** "the evolution of the app will be as dynamic as the person
    when giving lessons." Children will also be able to ask questions and have a conversation, which is another

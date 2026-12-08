@@ -277,3 +277,10 @@ Each entry gives the date, the decision and the reason.
 - 2026-12-05: **"My library" at the top of Home** (user: "make the library button more obvious and move it to the
   top section", placement left to Claude): a solid teal button beside "Tell a grown-up" in the header row; below
   the question box only "Make my book" and the waiting line remain. Not on the glowing-cover screen.
+- 2026-12-08: **A more natural read-aloud voice** (user: "Is there space in the programme where i can slot in a
+  more realistic voice over?"; chose "A now + C later"). Now: when Claude's voice isn't offered (phone apps,
+  Safari), the tablet's own voice prefers a downloaded "Premium" then "Enhanced" voice, still on-device only and
+  `en-GB` first. Later: a professional storyteller voice service in the school-run version (school's server, DPIA,
+  no child's name sent). Not in this version: the page makes no outside requests, to keep children's data in.
+- 2026-12-08: **Set-up's "This tablet" names update at once** when children are added or removed (user found a new
+  child missing from "Who is this tablet for?" until Set-up was reopened).
