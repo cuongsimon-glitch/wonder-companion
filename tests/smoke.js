@@ -6634,10 +6634,95 @@ async function libraryTop(browser) {
   failures.push(...T.errs); await T.page.close();
 }
 
-const ALL_PARTS = [v10Inbox, v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, libraryTop, peekEdges];
+// the teacher's "Class" button (add and remove children after set-up) and a tablet nobody has set up reading the class list again by itself
+async function classView(browser) {
+  const SALT = '0123456789abcdef0123456789abcdef';
+  const school = { 'children/c_zoe01': { name: 'Zoë-Test', age: '7–9', status: 'active', cls: 'Robins' }, 'children/c_ben01': { name: 'Ben Test', age: '7–9', status: 'active', cls: 'Robins' }, 'staff/settings': { pinSalt: SALT, pinHash: sha256(SALT + '2468') } };
+  for (const [w, h, dark] of [[1280, 800, false], [390, 800, false], [1280, 800, true], [390, 800, true]]) {
+    const T = await openPageWith(browser, { opts: { tablet: 'teacher' }, seed: { store: school }, session: { uid: 'u_teacher' }, viewport: { width: w, height: h }, ctx: dark ? { colorScheme: 'dark' } : {}, waitFor: '#classOpen' });
+    const p = T.page, tag = `class view (${w} wide${dark ? ', dark' : ''})`;
+    await p.locator('#inboxRefresh').waitFor();
+    if (!(await p.locator('#classOpen').count())) { failures.push(`${tag}: the inbox has no Class button`); failures.push(...T.errs); await p.close(); continue; }
+    const bx = await Promise.all(['#setupOpen', '#classOpen', '#inboxRefresh'].map((s) => p.locator(s).boundingBox()));
+    const [s0, c0, r0] = bx, apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+    check(c0.height >= 44 && apart(s0, c0) && apart(c0, r0) && apart(s0, r0), `${tag}: the Class button is under 44px or overlaps a neighbour: ${JSON.stringify(bx)}`);
+    check(w < 600 || [s0, r0].every((b) => Math.abs(b.y - c0.y) < 30), `${tag}: the Class button is not in the same row as Set-up and Refresh: ${JSON.stringify(bx)}`);
+    check(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `${tag}: the inbox is wider than the screen`);
+    if (dark) check((await contrastOf(p, '#classOpen')) >= 4.5, `${tag}: the Class button has too little contrast`);
+    await p.locator('#classOpen').click();
+    await p.locator('#classBack').waitFor({ timeout: 6000 }).catch(() => failures.push(`${tag}: the Class button did not open the class view`));
+    if (w === 1280 && !dark) {
+      check(((await p.locator('h2').allTextContents()).map((t) => t.trim())).join('|') === 'Your class', `${tag}: the heading is not just "Your class"`);
+      check((await p.locator('#classNames').count()) === 1 && (await p.locator('#addChildren').count()) === 1 && (await p.locator('#classList [data-child-row]').count()) === 2, `${tag}: the names box, "Add these children" or the two children are missing`);
+      check((await p.locator('[data-part="safety"], [data-part="pin"], #thisTablet, #schoolArea, #pinPrompt, #setupTitle').count()) === 0, `${tag}: a Set-up part is shown (Safety, Teacher PIN, This tablet or the town or area)`);
+      const tx = (await p.locator('#panel').textContent()) || '';
+      check(!/Teacher PIN|Safety|Once a year|town or area/.test(tx) && /Add new children, change an age range, or remove a child who has left\./.test(tx) && (await p.locator('#classBack').textContent()) === 'Back to the inbox', `${tag}: the page text is wrong: ${tx.slice(0, 200)}`);
+      await noJunkText(p, 'class view');
+      // add Nadia: she shows at once, with the age range chosen
+      await p.locator('#classNames').fill('Nadia'); await p.locator('#classAge button', { hasText: '4–6' }).click(); await btn(p, 'Add these children').click();
+      await p.locator('#classList [data-child-row]').nth(2).waitFor({ timeout: 5000 }).catch(() => failures.push(`${tag}: Nadia did not show in the class list`));
+      check(/Nadia/.test((await p.locator('#classList').textContent()) || '') && /Added 1 child/.test((await p.locator('#setupStatus').textContent()) || ''), `${tag}: Nadia is not listed, or the status is wrong`);
+      const nad = Object.entries(await stubStore(p)).find(([k, v]) => /^children\//.test(k) && v.name === 'Nadia');
+      check(nad && nad[1].age === '4–6' && nad[1].status === 'active', `${tag}: Nadia was saved as ${JSON.stringify(nad)}`);
+      // remove Ben here, as in Set-up
+      await p.locator('[data-child-row="c_ben01"] [data-act="child-remove"]').click();
+      await p.locator('[data-remove-box="c_ben01"] [data-act="remove-yes"]').click();
+      await p.waitForFunction(() => /Ben Test/.test(document.querySelector('#leftList')?.textContent || ''), null, { timeout: 5000 }).catch(() => failures.push(`${tag}: Ben did not move to "Children who have left"`));
+      check(!/Ben Test/.test((await p.locator('#classList').textContent()) || '') && !(await p.locator('#leftBox').isHidden()) && (await p.evaluate(() => window.__stub.store['children/c_ben01'].status)) === 'left', `${tag}: Ben was not removed`);
+      // back to the inbox: Nadia is in the Reports list, Ben is not
+      await p.locator('#classBack').click(); await p.locator('#reports').waitFor({ timeout: 6000 });
+      await p.waitForFunction(() => document.querySelectorAll('#reports [data-report-row]').length === 2 && ![...document.querySelectorAll('#reports [data-report-row]')].some((r) => r.dataset.state === 'loading'), null, { timeout: 8000 }).catch(() => failures.push(`${tag}: the Reports list has not got two children`));
+      const who = (await p.locator('#reports [data-report-row] .fwho').allTextContents()).sort();
+      check(JSON.stringify(who) === JSON.stringify(['Nadia', 'Zoë-Test']), `${tag}: the Reports list is ${JSON.stringify(who)}`);
+      check((await p.locator('#setupOpen').count()) === 1 && (await p.locator('#classOpen').count()) === 1, `${tag}: the inbox did not come back`);
+      await p.locator('#classOpen').click(); await p.locator('#classBack').waitFor();
+    }
+    await shot(p, `class-view-${w}${dark ? '-dark' : ''}.png`, true);
+    failures.push(...T.errs); await p.close();
+  }
+  // Set-up still has its own parts (and the town or area), and the PIN still guards a child's tablet
+  const S = await openPageWith(browser, { opts: { tablet: 'teacher' }, seed: { store: school }, session: { uid: 'u_teacher' }, waitFor: '#setupOpen' });
+  await S.page.locator('#setupOpen').click(); await S.page.locator('[data-part]').first().waitFor();
+  check(JSON.stringify(await S.page.locator('[data-part] > h3').allTextContents()) === JSON.stringify(['Your class', 'Safety', 'Teacher PIN']) && (await S.page.locator('#schoolArea').count()) === 1 && (await S.page.locator('#thisTablet').count()) === 1 && (await S.page.locator('#classOpen').count()) === 0, 'class view: Set-up lost a part or got a Class button');
+  failures.push(...S.errs); await S.page.close();
+  const C = await openPageWith(browser, { opts: { tablet: 'child', uid: 'c_zoe01' }, seed: { store: school }, session: { uid: 'c_zoe01' } });
+  check((await C.page.locator('#classOpen').count()) === 0, 'class view: a child\'s tablet has a Class button');
+  failures.push(...C.errs); await C.page.close();
+
+  // c) a tablet nobody has set up: a child the teacher adds later shows by itself
+  const one = { 'children/c_zoe01': school['children/c_zoe01'], 'staff/settings': school['staff/settings'] };
+  const names = (page) => page.locator('[data-child-pick]').allTextContents().then((a) => a.sort());
+  const U = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: one }, waitFor: '[data-child-pick]' });
+  check(JSON.stringify(await names(U.page)) === JSON.stringify(['Zoë-Test']), 'unset tablet (reread): the first name is not shown');
+  await U.page.evaluate(() => { window.__stub.store['children/c_nad01'] = { name: 'Nadia', age: '4–6', status: 'active', cls: 'Robins', createdAt: 5 }; });
+  await U.page.evaluate(() => window.__unsetCheck && window.__unsetCheck());
+  await U.page.waitForFunction(() => document.querySelectorAll('[data-child-pick]').length === 2, null, { timeout: 5000 }).catch(() => failures.push('unset tablet (reread): the new name did not show without a reload'));
+  check(JSON.stringify(await names(U.page)) === JSON.stringify(['Nadia', 'Zoë-Test']), 'unset tablet (reread): the names are wrong after the check');
+  // a name taken off the list goes too
+  await U.page.evaluate(() => { window.__stub.store['children/c_nad01'].status = 'left'; });
+  await U.page.evaluate(() => window.__unsetCheck && window.__unsetCheck());
+  await U.page.waitForFunction(() => document.querySelectorAll('[data-child-pick]').length === 1, null, { timeout: 5000 }).catch(() => failures.push('unset tablet (reread): a child who left is still offered'));
+  failures.push(...U.errs); await U.page.close();
+
+  // d) with the PIN box open, the check changes nothing on screen
+  const V = await openPageWith(browser, { opts: { tablet: 'none' }, seed: { store: one }, waitFor: '[data-child-pick]' });
+  await pickBtn(V.page, 'Zoë-Test').click(); await V.page.locator('#pinBox').waitFor();
+  await V.page.waitForFunction(() => !document.querySelector('#pinInput').disabled, null, { timeout: 4000 });
+  await V.page.locator('#pinInput').pressSequentially('2');
+  await V.page.evaluate(() => { window.__stub.store['children/c_nad01'] = { name: 'Nadia', age: '4–6', status: 'active', cls: 'Robins', createdAt: 5 }; window.__marker = document.querySelector('#chooser'); });
+  await V.page.evaluate(() => window.__unsetCheck && window.__unsetCheck()); await V.page.waitForTimeout(400);
+  check((await V.page.locator('#pinBox').count()) === 1 && (await V.page.locator('#pinInput').inputValue()) === '2' && (await V.page.evaluate(() => window.__marker === document.querySelector('#chooser'))), 'unset tablet (reread): the check redrew under the open PIN box, or lost the digit');
+  check((await V.page.locator('[data-child-pick]').count()) === 1, 'unset tablet (reread): a name was added under the open PIN box');
+  // closing the box lets the next check show the new name
+  await V.page.locator('#pinCancel').click(); await V.page.evaluate(() => window.__unsetCheck && window.__unsetCheck());
+  await V.page.waitForFunction(() => document.querySelectorAll('[data-child-pick]').length === 2, null, { timeout: 5000 }).catch(() => failures.push('unset tablet (reread): the name did not show after the PIN box was closed'));
+  failures.push(...V.errs); await V.page.close();
+}
+
+const ALL_PARTS = [v10Inbox, v10Home, v10Book, v10Read, v10End, deviceVoice, inboxRefresh, lessonBox, followUpFixes,finalFixes, keepingData, reportData, reportScreens, reportShow, schoolYear, vanishingBooks, libraryDelete, teacherTablet, undoReally, bannersFirst, checkLayout, subjectsTopics, oddNames, nameGuard, avatarHero, tabletRoles, setupFlow, classView, pinBootstrap, recordsUnreachable, firstMoments, questionCannotBeStored, shelfAndCheck, everyPage, defaultsAndModes, readWithMe, resuming,  phone, darkMode, reducedMotion, accountAndVoice, writeABook, lateCapabilities, hearAgain, sharedTablet, lateAndRefused, screeningCases, schoolTopics, riskFlow, sensitiveFlow, alertFailure, scrubFlow, tellAndNotice, inboxFlow, alertTimeout, immediateAlert, dictationStops, inboxReconcile, reviewFlow, reviewExtras, questionFlow, homeAndLibrary, libraryTop, peekEdges];
 // The parts are independent (each opens its own pages), so a plain run shares them between SMOKE_JOBS worker processes (3 by default; SMOKE_JOBS=1 runs one after another).
 // Roughly how long each part takes in seconds, so the work is shared evenly (a part not listed counts as 5).
-const PART_SECONDS = { v10Inbox: 40, v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, libraryTop: 25, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
+const PART_SECONDS = { v10Inbox: 40, v10Home: 150, v10Read: 40, v10End: 25, followUpFixes: 50, finalFixes: 60, keepingData: 130, reportData: 20, reportScreens: 40, reportShow: 40, schoolYear: 60, vanishingBooks: 25, libraryDelete: 4, teacherTablet: 90, undoReally: 70, bannersFirst: 25, checkLayout: 20, subjectsTopics: 70, oddNames: 40, nameGuard: 4, avatarHero: 30, tabletRoles: 36, setupFlow: 26, classView: 25, pinBootstrap: 19, recordsUnreachable: 19, firstMoments: 9, questionCannotBeStored: 11, everyPage: 6, readWithMe: 25, resuming: 7, lateAndRefused: 11, alertFailure: 21, scrubFlow: 10, inboxFlow: 31, alertTimeout: 9, immediateAlert: 7, inboxReconcile: 8, reviewFlow: 37, reviewExtras: 138, questionFlow: 90, homeAndLibrary: 31, libraryTop: 25, peekEdges: 7, shelfAndCheck: 1, defaultsAndModes: 2, phone: 1, darkMode: 1, reducedMotion: 2, lateCapabilities: 1, screeningCases: 1, sensitiveFlow: 2, tellAndNotice: 2, dictationStops: 1 };
 async function runInWorkers(names, jobs) {
   const { spawn } = require('child_process');
   const groups = Array.from({ length: jobs }, () => ({ names: [], secs: 0 }));

@@ -4046,6 +4046,16 @@ async function childCheck(force = false) {
   try { await Promise.all([Store.refreshFlags(force), Store.refreshReviews(force)]); } catch {}
 }
 setInterval(() => childCheck(), CHILD_CHECK_MS);
+/* the same on a tablet nobody has set up: read the class list again so a child the teacher added since shows at once. Never while the PIN box is open or a pick is under way; the listener above redraws only if the list changed. */
+const unsetIdle = () => Store.role === "unset" && state.step === "ask" && document.visibilityState === "visible" && !!$("#setUpH") && !$("#pinBox") && !/…$/.test($("#pickMsg")?.textContent || ""); /* "Setting up…" means a pick is under way */
+async function unsetCheck() {
+  if (!unsetIdle()) return;
+  await School.load();
+  if (unsetIdle()) Store.changed(); /* the teacher may have begun a pick while the read was out: then leave the screen alone */
+}
+setInterval(() => unsetCheck(), CHILD_CHECK_MS);
+document.addEventListener("visibilitychange", () => unsetCheck());
+if (HASHFAST()) window.__unsetCheck = () => unsetCheck(); /* for tests only */
 if (HASHFAST()) { window.__childCheck = () => childCheck(true); window.__childMs = CHILD_CHECK_MS; } /* for tests only: the 30-second check, now */
 /* capabilities arrive after the first paint: draw Home again, keeping what was typed */
 capsReady.then(() => { if (state.step === "ask" && $("#q")) renderAsk($("#q").value, { keep: true }); });
@@ -5508,7 +5518,7 @@ async function drawTeacher(msg) {
     el("div", { class: "tmain" },
       el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { text: "Teacher inbox" }),
       el("p", { class: "lead", text: "Alerts from children appear here, urgent ones first. This page prompts you. It does not replace your school’s child protection procedure or your DSL." }),
-      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() }), el("button", { class: "btn small ghost", type: "button", id: "inboxRefresh", text: "Refresh", disabled: true, onclick: () => Teacher.pressRefresh() })), dslWarn, status, just, sweepBox(), newYearNote(),
+      el("div", { class: "row" }, el("button", { class: "btn small teal", type: "button", id: "setupOpen", text: "Set-up", onclick: () => renderSetup() }), el("button", { class: "btn small ghost", type: "button", id: "classOpen", text: "Class", onclick: () => renderSetup("", { classOnly: true }) }), el("button", { class: "btn small ghost", type: "button", id: "inboxRefresh", text: "Refresh", disabled: true, onclick: () => Teacher.pressRefresh() })), dslWarn, status, just, sweepBox(), newYearNote(),
       el("section", { class: "tsec", "aria-labelledby": "alertsH" }, el("h3", { id: "alertsH", text: "Safety alerts" }), el("div", { class: "row" }, all), list, unrecordedLine()),
       books, questions, reports ? reports.node : null, keep ? keep.node : null, tryBox(),
       el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "teacherBack", text: "Back to the bookshelf", onclick: () => renderAsk("") }))),
@@ -6701,10 +6711,10 @@ function renderTabletChecks(kind, cid) {
 
 /* the set-up screen: three short parts with the sensible answers already filled in */
 const TOPIC_LABEL = { death: "Death and grief", illness: "Illness and injury", bodies: "Bodies and growing up", babies: "Where babies come from", war: "War and violence", family: "Family changes", religion: "Religion and belief", identity: "Identity" };
-async function renderSetup(msg = "", { focusPin = false } = {}) {
+async function renderSetup(msg = "", { focusPin = false, classOnly = false } = {}) { /* classOnly: just "Your class" (add, change an age range, remove), from the inbox's Class button */
   if (!Setup.open()) { renderAsk(""); return; } /* never on a child's tablet without the PIN */
   setStep("setup");
-  setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "setupTitle", text: "Set-up" }), el("p", { class: "label", text: "Loading what is saved…" }));
+  setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "setupTitle", text: classOnly ? "Your class" : "Set-up" }), el("p", { class: "label", text: "Loading what is saved…" }));
   await School.load();
   if (state.step !== "setup" || !Setup.open()) return;
   const status = el("p", { class: "status", id: "setupStatus", role: "status", text: msg });
@@ -6783,11 +6793,18 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
     done: !!S.area,
     save: () => { const a = areaOk(areaIn.value); if (a == null) { areaIn.focus(); return "Just the town or area, please."; } return saveSettings({ area: a }); }
   });
-  const part1 = el("section", { class: "part", "data-part": "class", "aria-labelledby": "partClassH" }, el("h3", { id: "partClassH", text: "Your class" }),
+  const part1 = el("section", { class: "part", "data-part": "class", "aria-labelledby": classOnly ? "classTitle" : "partClassH" }, classOnly ? null : el("h3", { id: "partClassH", text: "Your class" }), /* the class view's own heading already says "Your class" */
     el("p", { class: "label", text: "Type or paste the children’s first names, one on each line, and choose their age range. You can change any child’s range below." }),
-    clsIn, names, el("div", { class: "row" }, el("span", { class: "label", text: "Age range" }), ageSeg), el("div", { class: "row" }, add), areaItem,
+    clsIn, names, el("div", { class: "row" }, el("span", { class: "label", text: "Age range" }), ageSeg), el("div", { class: "row" }, add), classOnly ? null : areaItem,
     el("h4", { text: "Children in the school" }), list, leftBox);
   drawList();
+  if (classOnly) {
+    setPanel(el("div", { class: "eyebrow", text: "For teachers" }), el("h2", { id: "classTitle", text: "Your class" }),
+      el("p", { class: "lead", text: "Add new children, change an age range, or remove a child who has left." }),
+      unreadable ? el("div", { class: "banner info", id: "setupUnreadable" }, el("span", { text: "The school’s records can’t be read just now, so nothing can be saved. Try again in a moment." })) : null,
+      status, part1, el("div", { class: "row" }, el("button", { class: "btn ghost", type: "button", id: "classBack", text: "Back to the inbox", onclick: () => renderTeacher() })));
+    window.scrollTo(0, 0); return;
+  }
 
   /* part 2: safety. Each item has one "Looks good" (Childline: "Approve"). */
   const dn = el("input", { class: "setup-in", type: "text", id: "dslName", maxlength: "120", "aria-label": "Safeguarding lead’s name", placeholder: "Name" }), dc = el("input", { class: "setup-in", type: "text", id: "dslContact", maxlength: "160", "aria-label": "Safeguarding lead’s phone or email", placeholder: "Phone or email" });
