@@ -6764,6 +6764,7 @@ async function renderSetup(msg = "", { focusPin = false } = {}) {
     const kids = [...School.children.values()], gone = kids.filter((c) => c.status === "left").sort(byClass);
     list.replaceChildren(...kids.filter((c) => c.status === "active").sort(byClass).map((c) => kidRow(c, false)));
     $("#leftList", leftBox).replaceChildren(...gone.map((c) => kidRow(c, true))); leftBox.hidden = !gone.length;
+    document.querySelector("#thisTablet #chooser")?.replaceWith(tabletPicker({ pinChecked: true })); /* new or removed children show at once in "This tablet" */
   };
   const add = el("button", { class: "btn small teal", type: "button", id: "addChildren", text: "Add these children", onclick: async () => {
     if (!names.value.trim()) { say("Type or paste some first names first."); names.focus(); return; }

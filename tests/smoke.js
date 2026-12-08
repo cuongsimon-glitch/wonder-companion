@@ -2206,6 +2206,8 @@ async function setupFlow(browser) {
   check(made.every((c) => c.age === '4–6' && c.cls === 'Class 2' && c.status === 'active' && CID_SHAPE.test(c.cid)), `set-up: the children are wrong: ${JSON.stringify(made)}`);
   check(new Set(made.map((c) => c.cid)).size === made.length, 'set-up: two children share an id');
   check((await page.locator('[data-child-row]').count()) === 3, 'set-up: the class list does not show three children');
+  const picks = await page.locator('#thisTablet [data-child-pick]').allTextContents();
+  check(['Zoë-Test', "D'Arcy", 'Mary-Jane'].every((n) => picks.includes(n)), `set-up: "This tablet" does not offer the children just added: ${JSON.stringify(picks)}`);
   // a name already used gets " 2"; a name over 40 characters is cut; the age of one child can be changed later
   await page.locator('#classNames').fill(`D'Arcy\n${'x'.repeat(45)}`);
   await page.locator('#classAge button', { hasText: '7–9' }).click();
@@ -4269,6 +4271,7 @@ async function keepingData(browser) {
   const rst = await stubStore(R1.page);
   check(rst['children/c_leah1'].name === 'Leah' && sh('c_leah1', rst) === 1 && 'flags/c_leah1/items/fleah' in rst, 'remove: removing a child changed more than their status (books and alerts stay)');
   check((await R1.page.locator('#classList [data-child-row="c_leah1"]').count()) === 0, 'remove: the child is still in the class list');
+  check((await R1.page.locator('#thisTablet [data-child-pick="c_leah1"]').count()) === 0, 'remove: the removed child can still be picked in "This tablet"');
   // in March (not the keepsake season) the left child's books can still be given or deleted, from "Children who have left"
   const lrow = R1.page.locator('#leftList [data-child-row="c_leah1"]');
   check((await lrow.count()) === 1 && (await R1.page.locator('#leftH').count()) === 1, 'left: a child who has left is not under "Children who have left" in Set-up');
